@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Analytics — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Analytics' });
+  const content = document.getElementById('page-content');
+
+  const summary = await api.get('/admin/analytics/summary');
+  const { teachers } = await api.get('/admin/analytics/teacher-ratings');
+  const t = summary.totals;
+  const maxRoomBookings = Math.max(1, ...summary.topRooms.map((r) => r.bookings));
+  const maxStatusCount = Math.max(1, ...summary.byStatus.map((s) => s.count));
+
+  const stat = (icon, label, value, tint) => `
+    <div class="card flex items-center gap-4">
+      <div class="w-11 h-11 rounded-xl ${tint} grid place-items-center shrink-0"><i class="ti ${icon} text-xl"></i></div>
+      <div>
+        <p class="text-2xl font-semibold text-tx leading-tight">${value}</p>
+        <p class="text-xs text-tx3">${label}</p>
+      </div>
+    </div>`;
+
+  const stars = (avg) => avg == null
+    ? '<span class="text-xs text-tx3">No ratings</span>'
+    : `<span class="text-warn text-sm tracking-tight">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span> <span class="text-xs text-tx3">${avg.toFixed(1)}</span>`;
+
+  content.innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      ${stat('ti-calendar-event', 'Total bookings', t.BOOKINGS, 'bg-accent/15 text-accent2')}
+      ${stat('ti-door', 'Active rooms', t.ACTIVEROOMS, 'bg-ok/15 text-ok')}
+      ${stat('ti-users', 'Registered students', t.STUDENTS, 'bg-warn/15 text-warn')}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card">
+        <h2 class="text-sm font-semibold text-tx mb-3">Most-used rooms</h2>
+        <div class="space-y-2">
+          ${summary.topRooms.slice(0, 8).map((r) => `
+            <div>
+              <div class="flex justify-between text-xs text-tx2 mb-1"><span>${r.room}</span><span>${r.bookings}</span></div>
+              <div class="h-2 bg-s2 rounded-full overflow-hidden"><div class="h-full bg-accent" style="width:${(r.bookings / maxRoomBookings) * 100}%"></div></div>
+            </div>`).join('') || '<p class="text-sm text-tx3">No room data yet.</p>'}
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="text-sm font-semibold text-tx mb-3">Bookings by status</h2>
+        <div class="space-y-2">
+          ${summary.byStatus.map((s) => `
+            <div>
+              <div class="flex justify-between text-xs text-tx2 mb-1"><span class="capitalize">${s.status}</span><span>${s.count}</span></div>
+              <div class="h-2 bg-s2 rounded-full overflow-hidden"><div class="h-full bg-accent2" style="width:${(s.count / maxStatusCount) * 100}%"></div></div>
+            </div>`).join('') || '<p class="text-sm text-tx3">No bookings yet.</p>'}
+        </div>
+      </div>
+    </div>
+
+    <div class="card overflow-x-auto">
+      <h2 class="text-sm font-semibold text-tx mb-3">Teacher feedback ratings</h2>
+      <table class="data">
+        <thead><tr><th>Teacher</th><th>Department</th><th>Average rating</th><th>Reviews</th></tr></thead>
+        <tbody>
+          ${teachers.map((te) => `
+            <tr>
+              <td class="text-tx font-medium">${te.name}</td>
+              <td class="text-tx2">${te.department || '—'}</td>
+              <td>${stars(te.average)}</td>
+              <td class="text-tx2">${te.ratings}</td>
+            </tr>`).join('') || `<tr><td colspan="4" class="py-8 text-center text-tx3">No feedback recorded yet.</td></tr>`}
+        </tbody>
+      </table>
+    </div>`;
+}
+</script>
+</body>
+</html>

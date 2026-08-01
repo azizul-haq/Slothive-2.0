@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Create Room — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-2xl"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { mountSearchableSelect } from '../shared/searchable-select.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  await mountTopbar(user, { title: 'Create Room' });
+  const content = document.getElementById('page-content');
+
+  const { courses: allCourses } = await api.get('/courses');
+
+  content.innerHTML = `
+    <div class="card space-y-4">
+      <div><label class="label">Room number</label><input id="room-number" class="input" placeholder="e.g. NAC 512" /></div>
+
+      <div>
+        <label class="label">Course</label>
+        <div id="course-picker"></div>
+        <div id="add-course-form" class="hidden mt-3 p-3 rounded-lg border border-bord bg-s1 space-y-2">
+          <p class="text-sm font-medium text-tx">Add a new course</p>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="ac-code" class="input" placeholder="Code e.g. CSE499" />
+            <input id="ac-dept" class="input" placeholder="Department e.g. CSE" />
+          </div>
+          <input id="ac-name" class="input" placeholder="Course name" />
+          <div class="flex gap-2">
+            <button id="ac-submit" class="btn btn-primary text-xs">Add course</button>
+            <button id="ac-cancel" class="btn btn-secondary text-xs">Cancel</button>
+          </div>
+        </div>
+        <p id="add-hint" class="text-xs text-tx3 mt-1">${allCourses.length === 0 ? 'No courses yet — add one below.' : 'Can\'t find your course? <button type="button" id="add-course-btn" class="underline text-accent">Add a new course</button>'}</p>
+      </div>
+
+      <div><label class="label">Date</label><input id="session-date" type="date" class="input" /></div>
+
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="label">Start time</label><input id="start-time" type="time" class="input" /></div>
+        <div><label class="label">End time</label><input id="end-time" type="time" class="input" /></div>
+      </div>
+
+      <div>
+        <label class="label">Slot duration</label>
+        <div class="flex gap-2 mb-2">
+          <button type="button" data-dur="15" class="dur-btn btn btn-secondary text-xs">15 min</button>
+          <button type="button" data-dur="20" class="dur-btn btn btn-secondary text-xs">20 min</button>
+          <button type="button" data-dur="30" class="dur-btn btn btn-secondary text-xs">30 min</button>
+        </div>
+        <input id="duration-custom" type="number" min="10" class="input" placeholder="Custom (min 10 minutes)" />
+      </div>
+
+      <div id="conflict-banner" class="hidden text-sm rounded-lg px-3 py-2"></div>
+      <div id="slot-preview" class="text-sm text-tx3"></div>
+
+      <button id="create-btn" class="btn btn-primary w-full">Create room</button>
+    </div>`;
+
+  let selectedDuration = null;
+  let searchTimer = null;
+
+  document.querySelectorAll('.dur-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedDuration = Number(btn.dataset.dur);
+      document.getElementById('duration-custom').value = '';
+      document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('bg-accent', 'text-white'));
+      btn.classList.add('bg-accent', 'text-white');
+      updatePreview();
+    });
+  });
+  document.getElementById('duration-custom').addEventListener('input', (e) => {
+    selectedDuration = Number(e.target.value) || null;
+    document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('bg-accent', 'text-white'));
+    updatePreview();
+  });
+
+  // Course picker — lists every active course in the system so a teacher can
+  // pick any course without needing an admin to assign it first. If the course
+  // they need doesn't exist yet, they can create it inline via the form below.
+  let selectedCourseId = null;
+  const picker = mountSearchableSelect({
+    root: document.getElementById('course-picker'),
+    placeholder: 'Search for a course…',
+    fetcher: async (q) => {
+      const { courses } = await api.get(`/courses${q ? `?search=${encodeURIComponent(q)}` : ''}`);
+      const list = courses.map((c) => ({ id: c.id, label: c.name, sublabel: `${c.code} · ${c.department}` }));
+      list.push({ id: '__add__', label: '+ Add a new course…', sublabel: 'Create a course that is not in the list' });
+      return list;
+    },
+    onSelect: (item) => {
+      if (!item) { selectedCourseId = null; updatePreview(); return; }
+      if (item.id === '__add__') { picker.clear(); openAddCourseForm(); return; }
+      selectedCourseId = item.id;
+      updatePreview();
+    },
+  });
+
+  function openAddCourseForm() {
+    document.getElementById('add-course-form').classList.remove('hidden');
+    document.getElementById('add-hint').classList.add('hidden');
+    document.getElementById('ac-code').focus();
+  }
+  document.getElementById('add-course-btn')?.addEventListener('click', openAddCourseForm);
+  document.getElementById('ac-cancel').addEventListener('click', () => {
+    document.getElementById('add-course-form').classList.add('hidden');
+    document.getElementById('add-hint').classList.remove('hidden');
+  });
+  document.getElementById('ac-submit').addEventListener('click', async () => {
+    const code = document.getElementById('ac-code').value.trim();
+    const name = document.getElementById('ac-name').value.trim();
+    const dept = document.getElementById('ac-dept').value.trim();
+    if (!code || !name || !dept) return showToast('Course code, name and department are required.', 'warn');
+    try {
+      await api.post('/courses', { code, name, department: dept });
+      showToast('Course created — now select it.', 'ok');
+      document.getElementById('add-course-form').classList.add('hidden');
+      document.getElementById('add-hint').classList.remove('hidden');
+      document.getElementById('ac-code').value = '';
+      document.getElementById('ac-name').value = '';
+      document.getElementById('ac-dept').value = '';
+      const { courses } = await api.get('/courses');
+      const created = courses.find((c) => c.code.toLowerCase() === code.toLowerCase());
+      if (created) picker.select({ id: created.id, label: created.name, sublabel: `${created.code} · ${created.department}` });
+    } catch (err) { showToast(err.message, 'danger'); }
+  });
+
+  function generateSlotsPreview(start, end, duration) {
+    if (!start || !end || !duration || duration < 10) return [];
+    const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const startMin = toMin(start), endMin = toMin(end);
+    const slots = [];
+    let t = startMin;
+    while (t + duration <= endMin) { slots.push(fmt(t)); t += duration; }
+    return slots;
+  }
+
+  async function updatePreview() {
+    const start = document.getElementById('start-time').value;
+    const end = document.getElementById('end-time').value;
+    const date = document.getElementById('session-date').value;
+    const preview = document.getElementById('slot-preview');
+    const banner = document.getElementById('conflict-banner');
+
+    if (selectedDuration && selectedDuration < 10) {
+      preview.innerHTML = `<span class="text-danger">Slot duration must be at least 10 minutes.</span>`;
+      return;
+    }
+    const slots = generateSlotsPreview(start, end, selectedDuration);
+    preview.innerHTML = slots.length
+      ? `<strong class="text-tx">${slots.length} slots</strong> will be created: ${slots.join(', ')}`
+      : 'Fill in start time, end time and duration to preview slots.';
+
+    if (date && start && end) {
+      try {
+        const roomNumber = document.getElementById('room-number').value.trim();
+        const conflictUrl = `/rooms/new/conflict-check?date=${encodeURIComponent(date)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}${roomNumber ? `&room=${encodeURIComponent(roomNumber)}` : ''}`;
+        const { conflict, details } = await api.get(conflictUrl);
+        banner.classList.remove('hidden');
+        if (conflict) {
+          banner.className = 'text-sm rounded-lg px-3 py-2 bg-danger/10 text-danger border border-danger/30';
+          banner.textContent = details[0] || 'Schedule conflict detected.';
+        } else {
+          banner.className = 'text-sm rounded-lg px-3 py-2 bg-ok/10 text-ok border border-ok/30';
+          banner.textContent = 'No schedule conflicts.';
+        }
+      } catch (_) { banner.classList.add('hidden'); }
+    }
+  }
+  ['start-time', 'end-time', 'session-date'].forEach((id) =>
+    document.getElementById(id).addEventListener('change', updatePreview));
+
+  document.getElementById('create-btn').addEventListener('click', async () => {
+    const roomNumber = document.getElementById('room-number').value.trim();
+    const date = document.getElementById('session-date').value;
+    const startTime = document.getElementById('start-time').value;
+    const endTime = document.getElementById('end-time').value;
+
+    if (!roomNumber || !selectedCourseId || !date || !startTime || !endTime || !selectedDuration) {
+      return showToast('Fill in all fields, including selecting a course from the list.', 'warn');
+    }
+    try {
+      const result = await api.post('/rooms', {
+        roomNumber, courseId: Number(selectedCourseId), date, startTime, endTime, slotDurationMin: selectedDuration,
+      });
+      showToast(`Room created with ${result.slotCount} slots.`, 'ok');
+      window.location.href = 'rooms.html';
+    } catch (err) { showToast(err.message, 'danger'); }
+  });
+}
+</script>
+</body>
+</html>

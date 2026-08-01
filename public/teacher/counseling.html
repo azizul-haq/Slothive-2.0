@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Counseling — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { mountSearchableSelect } from '../shared/searchable-select.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  await mountTopbar(user, { title: 'Counseling' });
+  const content = document.getElementById('page-content');
+
+  content.innerHTML = `
+    <div class="card space-y-4">
+      <h2 class="text-sm font-semibold text-tx">Log a session</h2>
+      <div>
+        <label class="label">Student</label>
+        <div id="student-picker"></div>
+      </div>
+      <div><label class="label">Session title <span class="text-tx3">(optional)</span></label><input id="session-title" class="input" placeholder="e.g. Progress check-in" /></div>
+      <div><label class="label">Topic category</label>
+        <select id="topic-category" class="input">
+          <option>Project</option><option>Assignment</option><option>Career guidance</option><option>General</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div><label class="label">Date</label><input id="session-date" type="date" class="input" /></div>
+        <div><label class="label">Time</label><input id="session-time" type="time" class="input" /></div>
+      </div>
+      <div><label class="label">Note</label><textarea id="session-note" class="input" rows="3"></textarea></div>
+      <label class="flex items-center gap-2 text-sm text-tx2"><input id="follow-up" type="checkbox" /> Follow-up needed</label>
+      <button id="log-session-btn" class="btn btn-primary w-full">Create session</button>
+    </div>
+
+    <div class="card">
+      <h2 class="text-sm font-semibold text-tx mb-3">Session history</h2>
+      <div id="history-wrap" class="text-sm text-tx3">Select a student to view history.</div>
+    </div>`;
+
+  const STATUS_BADGE = { scheduled: 'badge-warn', completed: 'badge-ok' };
+
+  let selectedStudent = null; // { id, name }
+
+  mountSearchableSelect({
+    root: document.getElementById('student-picker'),
+    placeholder: 'Search by student name or ID…',
+    fetcher: async (q) => {
+      const { students } = await api.get(`/students${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+      return students.map((s) => ({ id: s.id, label: s.name, sublabel: `${s.studentCode} · ${s.department}` }));
+    },
+    onSelect: (item) => {
+      selectedStudent = item ? { id: item.id, name: item.label } : null;
+      loadHistory();
+    },
+  });
+
+  async function loadHistory() {
+    const wrap = document.getElementById('history-wrap');
+    if (!selectedStudent) { wrap.innerHTML = 'Select a student to view history.'; return; }
+    wrap.textContent = 'Loading…';
+    const { sessions } = await api.get(`/counseling/sessions?studentId=${selectedStudent.id}`);
+    if (sessions.length === 0) { wrap.innerHTML = '<p>No counseling sessions logged for this student yet.</p>'; return; }
+    wrap.innerHTML = `
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-tx3 border-b border-bord">
+          <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">ID</th><th class="py-2 pr-3">Date</th>
+          <th class="py-2 pr-3">Time</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Notes</th>
+        </tr></thead>
+        <tbody>
+          ${sessions.map((s) => `
+            <tr class="border-b border-bord last:border-0 align-top">
+              <td class="py-3 pr-3 text-tx">${s.studentName}</td>
+              <td class="py-3 pr-3 text-tx2 font-mono text-xs">${s.studentCode}</td>
+              <td class="py-3 pr-3 text-tx2">${new Date(s.date).toLocaleDateString()}</td>
+              <td class="py-3 pr-3 text-tx2">${s.time}</td>
+              <td class="py-3 pr-3"><span class="badge ${STATUS_BADGE[s.status] || 'badge-neutral'}">${s.status}</span></td>
+              <td class="py-3 pr-3 text-tx2 max-w-xs">${s.note ? s.note : '<span class="text-tx3">—</span>'}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  }
+
+  document.getElementById('log-session-btn').addEventListener('click', async () => {
+    const sessionTitle = document.getElementById('session-title').value.trim();
+    const topicCategory = document.getElementById('topic-category').value;
+    const date = document.getElementById('session-date').value;
+    const time = document.getElementById('session-time').value;
+    const note = document.getElementById('session-note').value.trim();
+    const followUpNeeded = document.getElementById('follow-up').checked;
+
+    if (!selectedStudent) return showToast('Select a student first.', 'warn');
+    if (!date || !time) return showToast('Fill in the date and time.', 'warn');
+
+    try {
+      await api.post('/counseling/sessions', {
+        studentId: selectedStudent.id, title: sessionTitle || undefined, topicCategory, note, date, time, followUpNeeded,
+      });
+      showToast('Session created.', 'ok');
+      document.getElementById('session-title').value = '';
+      document.getElementById('session-note').value = '';
+      document.getElementById('follow-up').checked = false;
+      await loadHistory();
+    } catch (err) { showToast(err.message, 'danger'); }
+  });
+}
+</script>
+</body>
+</html>

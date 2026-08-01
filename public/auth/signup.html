@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sign up — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="min-h-screen grid place-items-center px-4 py-10 hex-bg">
+  <div class="w-full max-w-md">
+    <div class="flex flex-col items-center mb-6">
+      <div class="flex items-center gap-3">
+        <span class="text-[44px] leading-none">🐝</span>
+        <p class="font-bold text-[30px] leading-none text-tx">SlotHive</p>
+      </div>
+      <p class="text-sm text-tx3 mt-1.5">Room Booking System</p>
+    </div>
+
+    <div id="signup-card" class="card shadow-hive">
+      <h1 class="text-lg font-semibold mb-1">Create your account</h1>
+      <p class="text-sm text-tx2 mb-5">Join as a student or teacher.</p>
+      <div class="flex mb-5 bg-s2 rounded-lg p-1">
+        <button type="button" data-role="student" class="role-tab flex-1 py-1.5 rounded-md text-sm font-medium bg-accent text-white">Student</button>
+        <button type="button" data-role="teacher" class="role-tab flex-1 py-1.5 rounded-md text-sm font-medium text-tx2">Teacher</button>
+      </div>
+
+      <form id="signup-form" class="space-y-3">
+        <div><label class="label">Full name</label><input id="fullName" class="input" required /></div>
+        <div><label class="label">Email</label><input id="email" type="email" class="input" placeholder="Enter your email" required /></div>
+        <div><label class="label">Password</label><input id="password" type="password" class="input" placeholder="Create a password" required minlength="8" /></div>
+
+        <div id="student-fields" class="space-y-3">
+          <div><label class="label">Student ID</label><input id="studentCode" class="input" placeholder="e.g. 221-15-4501" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="label">Batch</label><input id="batch" class="input" placeholder="e.g. 28" /></div>
+            <div><label class="label">Department</label><input id="deptStudent" class="input" placeholder="e.g. CSE" /></div>
+          </div>
+        </div>
+        <div id="teacher-fields" class="hidden space-y-3">
+          <div><label class="label">Department</label><input id="deptTeacher" class="input" placeholder="e.g. CSE" /></div>
+        </div>
+
+        <div class="pt-2 border-t border-bord">
+          <label class="label">Security question</label>
+          <select id="question-select" class="input mb-2">
+            <option value="">Loading questions…</option>
+          </select>
+          <input id="custom-question" class="input hidden mb-2" placeholder="Write your own question" />
+          <input id="security-answer" class="input" placeholder="Your answer" required />
+        </div>
+
+        <p id="error-msg" class="text-sm text-danger hidden"></p>
+        <p id="success-msg" class="text-sm text-ok hidden"></p>
+        <button type="submit" class="btn btn-primary w-full">Create account</button>
+      </form>
+      <p class="text-sm text-tx2 text-center mt-4">Already have an account? <a href="/auth/login.html" class="text-accent2 hover:underline">Log in</a></p>
+    </div>
+  </div>
+
+<script type="module">
+import { api } from '../shared/api.js';
+
+let role = 'student';
+
+document.querySelectorAll('.role-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    role = btn.dataset.role;
+    document.querySelectorAll('.role-tab').forEach((b) => { b.classList.remove('bg-accent','text-white'); b.classList.add('text-tx2'); });
+    btn.classList.add('bg-accent','text-white'); btn.classList.remove('text-tx2');
+    document.getElementById('student-fields').classList.toggle('hidden', role !== 'student');
+    document.getElementById('teacher-fields').classList.toggle('hidden', role !== 'teacher');
+  });
+});
+
+const questionSelect = document.getElementById('question-select');
+const customQuestionInput = document.getElementById('custom-question');
+
+api.get('/security-questions').then(({ questions }) => {
+  questionSelect.innerHTML = questions.map((q) => `<option value="${q.id}">${q.text}</option>`).join('')
+    + `<option value="custom">Write my own question…</option>`;
+});
+questionSelect.addEventListener('change', () => {
+  customQuestionInput.classList.toggle('hidden', questionSelect.value !== 'custom');
+});
+
+const form = document.getElementById('signup-form');
+const errorMsg = document.getElementById('error-msg');
+const successMsg = document.getElementById('success-msg');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  errorMsg.classList.add('hidden');
+  successMsg.classList.add('hidden');
+
+  const payload = {
+    role,
+    fullName: document.getElementById('fullName').value.trim(),
+    email: document.getElementById('email').value.trim(),
+    password: document.getElementById('password').value,
+    securityAnswer: document.getElementById('security-answer').value,
+  };
+  if (questionSelect.value === 'custom') payload.customSecurityQuestion = customQuestionInput.value.trim();
+  else payload.securityQuestionId = Number(questionSelect.value);
+
+  if (role === 'student') {
+    payload.studentCode = document.getElementById('studentCode').value.trim();
+    payload.batch = document.getElementById('batch').value.trim();
+    payload.department = document.getElementById('deptStudent').value.trim();
+  } else {
+    payload.department = document.getElementById('deptTeacher').value.trim();
+  }
+
+  try {
+    await api.post('/auth/signup', payload);
+    successMsg.textContent = 'Registration completed successfully.';
+    successMsg.classList.remove('hidden');
+    form.querySelector('button[type="submit"]').disabled = true;
+    setTimeout(() => { window.location.href = '/auth/login.html'; }, 2200);
+  } catch (err) {
+    errorMsg.textContent = err.message;
+    errorMsg.classList.remove('hidden');
+  }
+});
+</script>
+<script type="module" src="../shared/password-toggle.js"></script>
+</body>
+</html>

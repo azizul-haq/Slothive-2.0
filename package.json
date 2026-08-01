@@ -1,0 +1,16 @@
+{
+  "name": "slothive",
+  "version": "1.0.0",
+  "description": "SlotHive — presentation slot booking & counseling tracker (pure Node.js + Oracle 11g)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "seed:users": "node scripts/seed-users.js"
+  },
+  "dependencies": {
+    "oracledb": "^6.5.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

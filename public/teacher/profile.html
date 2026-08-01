@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Profile — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-3xl"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar, updateTopbarAvatar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { fileToUploadDataUrl } from '../shared/image-upload.js';
+
+const authUser = await guard('teacher');
+if (authUser) {
+  mountSidebar('teacher');
+  await mountTopbar(authUser, { title: 'Profile' });
+  const content = document.getElementById('page-content');
+
+  const { profile: p } = await api.get('/profile/me');
+
+  content.innerHTML = `
+    <div class="card flex items-center justify-between flex-wrap gap-4">
+      <div class="flex items-center gap-4">
+        <div id="profile-avatar" class="w-16 h-16 rounded-full bg-accent/15 border border-accent/30 grid place-items-center text-accent2 text-xl font-semibold overflow-hidden">
+          ${p.avatarUrl ? `<img src="${p.avatarUrl}" alt="" class="w-full h-full object-cover" />` : p.initials}
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <p class="text-lg font-semibold text-tx">${p.fullName}</p>
+            <span class="badge ${p.status === 'active' ? 'badge-ok' : 'badge-danger'}"><i class="ti ti-circle-check text-xs"></i> ${p.status === 'active' ? 'Active' : 'Deactivated'}</span>
+          </div>
+          <p class="text-sm text-tx2">${p.teacherCode} · ${p.department}${p.designation ? ' · ' + p.designation : ''}</p>
+        </div>
+      </div>
+      <div>
+        <input id="photo-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+        <button id="change-photo-btn" class="btn btn-secondary text-xs"><i class="ti ti-camera"></i> Change photo</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="card">
+        <h2 class="text-sm font-semibold text-tx mb-4">Basic information</h2>
+        <dl class="space-y-3 text-sm">
+          <div class="flex justify-between"><dt class="text-tx2">Full name</dt><dd class="text-tx">${p.fullName}</dd></div>
+          <div class="flex justify-between items-center"><dt class="text-tx2">Teacher ID</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.teacherCode}</span></dd></div>
+          <div class="flex justify-between items-center"><dt class="text-tx2">Department</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.department}</span></dd></div>
+          <div class="flex justify-between items-center"><dt class="text-tx2">Designation</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.designation || '—'}</span></dd></div>
+        </dl>
+        <p class="text-xs text-tx3 mt-4"><i class="ti ti-info-circle text-xs"></i> Locked fields can only be changed by an administrator.</p>
+      </div>
+
+      <div class="card">
+        <h2 class="text-sm font-semibold text-tx mb-4">Contact & academic details</h2>
+        <dl class="space-y-3 text-sm mb-4">
+          <div class="flex justify-between items-center">
+            <dt class="text-tx2"><i class="ti ti-mail text-xs mr-1"></i> Email</dt>
+            <dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.email}</span></dd>
+          </div>
+        </dl>
+        <div class="space-y-3 pt-3 border-t border-bord">
+          <div><label class="label">Mobile</label><input id="phone-input" class="input" value="${p.phone || ''}" placeholder="+880 1XXX-XXXXXX" /></div>
+          <div><label class="label">Qualification</label><input id="qual-input" class="input" value="${p.qualification || ''}" placeholder="e.g. PhD in Computer Science" /></div>
+          <div><label class="label">Specialization</label><input id="spec-input" class="input" value="${p.specialization || ''}" placeholder="e.g. Machine Learning" /></div>
+          <div><label class="label">Office room</label><input id="office-input" class="input" value="${p.officeRoom || ''}" placeholder="e.g. NAC 812" /></div>
+          <button id="save-details-btn" class="btn btn-secondary text-xs w-full">Save details</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="card text-center"><p class="text-xs text-tx3 mb-1">Bookings</p><p class="text-2xl font-semibold text-tx">${p.stats.bookings}</p></div>
+      <div class="card text-center"><p class="text-xs text-tx3 mb-1">Active rooms</p><p class="text-2xl font-semibold text-tx">${p.stats.active}</p></div>
+      <div class="card text-center"><p class="text-xs text-tx3 mb-1">Feedback</p><p class="text-2xl font-semibold text-tx">${p.stats.feedback}</p></div>
+      <div class="card text-center"><p class="text-xs text-tx3 mb-1">Activity</p><p class="text-2xl font-semibold text-tx">${p.stats.activity}</p></div>
+    </div>
+
+    <div class="card">
+      <h2 class="text-sm font-semibold text-tx mb-4">Change password</h2>
+      <div class="space-y-3">
+        <div><label class="label">Current password</label><input id="cur-pw" type="password" class="input" placeholder="Enter current password" /></div>
+        <div><label class="label">New password</label><input id="new-pw" type="password" class="input" placeholder="Enter new password" minlength="8" /></div>
+        <div><label class="label">Confirm new password</label><input id="confirm-pw" type="password" class="input" placeholder="Confirm new password" minlength="8" /></div>
+        <button id="change-pw-btn" class="btn btn-primary">Update password</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 class="text-sm font-semibold text-tx mb-4">Change security question</h2>
+      <div class="space-y-3">
+        <div><label class="label">Current password</label><input id="sq-pw" type="password" class="input" placeholder="Enter current password" /></div>
+        <div>
+          <label class="label">New security question</label>
+          <select id="sq-select" class="input mb-2"><option>Loading…</option></select>
+          <input id="sq-custom" class="input hidden" placeholder="Write your own question" />
+        </div>
+        <div><label class="label">New answer</label><input id="sq-answer" class="input" /></div>
+        <button id="change-sq-btn" class="btn btn-secondary">Update security question</button>
+      </div>
+    </div>`;
+
+  const photoInput = document.getElementById('photo-input');
+  document.getElementById('change-photo-btn').addEventListener('click', () => photoInput.click());
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await fileToUploadDataUrl(file);
+      const { avatarUrl } = await api.post('/profile/photo', { dataUrl });
+      document.getElementById('profile-avatar').innerHTML = `<img src="${avatarUrl}" alt="" class="w-full h-full object-cover" />`;
+      updateTopbarAvatar(avatarUrl);
+      showToast('Profile photo updated.', 'ok');
+    } catch (err) {
+      showToast(err.message, 'danger');
+    } finally {
+      photoInput.value = '';
+    }
+  });
+
+  document.getElementById('save-details-btn').addEventListener('click', async () => {
+    try {
+      await api.patch('/profile/me', {
+        phone: document.getElementById('phone-input').value.trim(),
+        qualification: document.getElementById('qual-input').value.trim(),
+        specialization: document.getElementById('spec-input').value.trim(),
+        officeRoom: document.getElementById('office-input').value.trim(),
+      });
+      showToast('Details updated.', 'ok');
+    } catch (err) { showToast(err.message, 'danger'); }
+  });
+
+  document.getElementById('change-pw-btn').addEventListener('click', async () => {
+    const currentPassword = document.getElementById('cur-pw').value;
+    const newPassword = document.getElementById('new-pw').value;
+    const confirmPassword = document.getElementById('confirm-pw').value;
+    if (!currentPassword || !newPassword) return showToast('Fill in all password fields.', 'warn');
+    if (newPassword !== confirmPassword) return showToast('Passwords do not match.', 'warn');
+    try {
+      await api.post('/auth/change-password', { currentPassword, newPassword, confirmPassword });
+      showToast('Password updated.', 'ok');
+      ['cur-pw', 'new-pw', 'confirm-pw'].forEach((id) => document.getElementById(id).value = '');
+    } catch (err) { showToast(err.message, 'danger'); }
+  });
+
+  const sqSelect = document.getElementById('sq-select');
+  const sqCustom = document.getElementById('sq-custom');
+  api.get('/security-questions').then(({ questions }) => {
+    sqSelect.innerHTML = questions.map((q) => `<option value="${q.id}">${q.text}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
+  });
+  sqSelect.addEventListener('change', () => sqCustom.classList.toggle('hidden', sqSelect.value !== 'custom'));
+
+  document.getElementById('change-sq-btn').addEventListener('click', async () => {
+    const currentPassword = document.getElementById('sq-pw').value;
+    const newAnswer = document.getElementById('sq-answer').value;
+    if (!currentPassword || !newAnswer) return showToast('Fill in your password and new answer.', 'warn');
+    const payload = { currentPassword, newAnswer };
+    if (sqSelect.value === 'custom') payload.customSecurityQuestion = sqCustom.value.trim();
+    else payload.securityQuestionId = Number(sqSelect.value);
+    try {
+      await api.patch('/auth/security-question', payload);
+      showToast('Security question updated.', 'ok');
+      document.getElementById('sq-pw').value = ''; document.getElementById('sq-answer').value = '';
+    } catch (err) { showToast(err.message, 'danger'); }
+  });
+}
+</script>
+<script type="module" src="../shared/password-toggle.js"></script>
+</body>
+</html>

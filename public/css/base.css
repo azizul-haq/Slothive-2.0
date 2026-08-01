@@ -1,0 +1,81 @@
+/* Hand-written component classes (dev fallback alongside the Tailwind CDN;
+   swap for the compiled output.css + input.css's @layer components in
+   production — see input.css for the @apply source of truth). */
+body { background:#0a0a13; font-family:'Inter',sans-serif; color:#f2f1f7; }
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#26263c;border-radius:8px}
+
+/* Honeycomb logo + dotted background used on auth screens (from prototype). */
+.honeycomb{ clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); }
+.hex-bg{
+  background-image: radial-gradient(circle at 1px 1px, rgba(139,125,251,.14) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+.card{background:#12121e;border:1px solid #26263c;border-radius:0.875rem;padding:1.25rem}
+.input{width:100%;background:#171726;border:1px solid #26263c;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f2f1f7;transition:border-color .15s, box-shadow .15s, background-color .15s}
+.input:focus{outline:none;border-color:#6d5ef0;box-shadow:0 0 0 3px rgba(109,94,240,.15)}
+.input::placeholder{color:#6e6b8a}
+input,select,textarea{transition:border-color .15s, box-shadow .15s, background-color .15s}
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{-webkit-text-fill-color:#f2f1f7;-webkit-box-shadow:0 0 0 1000px #171726 inset;box-shadow:0 0 0 1000px #171726 inset;caret-color:#f2f1f7;transition:background-color 9999s ease-in-out 0s}
+.label{display:block;font-size:0.75rem;font-weight:500;color:#a19eb8;margin-bottom:0.5rem}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;border-radius:0.5rem;padding:0.5rem 1rem;font-size:0.875rem;font-weight:500;cursor:pointer;border:1px solid transparent;transition:.15s}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:#6d5ef0;color:#fff;box-shadow:0 0 0 1px rgba(109,94,240,.15),0 8px 24px -8px rgba(109,94,240,.25)}
+.btn-primary:hover{background:#8b7dfb}
+.btn-secondary{background:#171726;color:#f2f1f7;border-color:#26263c}
+.btn-secondary:hover{border-color:#333350;background:#1d1d30}
+.btn-danger{background:transparent;color:#e0546b;border:1px solid #3a2530}
+.btn-danger:hover{background:rgba(224,84,107,.08)}
+.btn-ghost{background:transparent;color:#a19eb8}
+.btn-ghost:hover{background:#171726;color:#f2f1f7}
+
+/* Segmented selector (booking modal type buttons). */
+.type-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;background:#171726;border:1px solid #26263c;color:#f2f1f7;border-radius:.5rem;padding:.625rem .75rem;font-size:.875rem;font-weight:500;cursor:pointer;transition:.15s}
+.type-btn:hover{border-color:#333350;background:#1d1d30}
+.type-btn.active{background:#6d5ef0;border-color:#6d5ef0;color:#fff;box-shadow:0 0 0 1px rgba(109,94,240,.15),0 8px 24px -8px rgba(109,94,240,.25)}
+
+.badge{display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;padding:.125rem .625rem;font-size:.75rem;font-weight:600;letter-spacing:.02em}
+.badge-ok{background:rgba(52,199,123,.15);color:#34c77b}
+.badge-warn{background:rgba(224,167,66,.15);color:#e0a742}
+.badge-danger{background:rgba(224,84,107,.15);color:#e0546b}
+.badge-neutral{background:#1d1d30;color:#a19eb8}
+
+/* Small uppercase-ish status pills (from prototype). */
+.chip{display:inline-flex;align-items:center;gap:.25rem;font-size:11px;font-weight:600;padding:3px 9px;border-radius:9999px;letter-spacing:.02em}
+.chip-ok{background:rgba(52,199,123,.15);color:#34c77b}
+.chip-warn{background:rgba(224,167,66,.15);color:#e0a742}
+.chip-danger{background:rgba(224,84,107,.15);color:#e0546b}
+.chip-accent{background:rgba(109,94,240,.15);color:#8b7dfb}
+.chip-neutral{background:#1d1d30;color:#6e6b8a}
+
+/* Sidebar navigation links (left accent bar on the active page). */
+.navlink{display:flex;align-items:center;gap:.75rem;padding:.625rem 1.25rem;font-size:.875rem;color:#a19eb8;border-left:2px solid transparent;cursor:pointer;text-decoration:none;transition:.15s}
+.navlink:hover{background:#171726;color:#f2f1f7}
+.navlink.active{background:linear-gradient(90deg,rgba(109,94,240,.18),transparent);color:#f2f1f7;border-left-color:#6d5ef0}
+
+/* Underline-style page tabs (from prototype). */
+.tab-btn{font-size:13px;font-weight:500;color:#6e6b8a;padding:8px 4px;border-bottom:2px solid transparent;transition:.15s;background:transparent;cursor:pointer}
+.tab-btn:hover{color:#a19eb8}
+.tab-btn.active{color:#f2f1f7;border-color:#6d5ef0}
+
+/* Star rating (feedback). */
+.star{cursor:pointer;transition:.1s}
+
+/* Modal backdrop. */
+.modal-backdrop{background:rgba(6,6,12,.72);backdrop-filter:blur(2px)}
+
+/* Slot pills. */
+.slot-pill{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #26263c;cursor:pointer;transition:.12s;background:transparent;color:#f2f1f7}
+.slot-pill:hover{border-color:#6d5ef0}
+.slot-pill.sel,.slot-pill.slot-sel{background:#6d5ef0;border-color:#6d5ef0;color:#fff}
+.slot-pill.booked,.slot-pill.slot-booked{color:#6e6b8a;border-color:#1d1d30;cursor:not-allowed;text-decoration:line-through}
+.slot-open{background:rgba(52,199,123,.1);color:#34c77b;border:1px solid rgba(52,199,123,.25);cursor:pointer}
+.slot-open:hover{border-color:#34c77b}
+
+/* Data tables (prototype's table.data look). */
+table.data{width:100%}
+table.data th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6e6b8a;font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid #26263c}
+table.data td{font-size:13px;padding:12px;border-bottom:1px solid #1a1a2b}
+table.data tr:last-child td{border-bottom:none}

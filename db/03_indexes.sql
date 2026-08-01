@@ -1,0 +1,14 @@
+CREATE INDEX idx_rooms_teacher    ON rooms(teacher_id);
+CREATE INDEX idx_rooms_date       ON rooms(session_date);
+CREATE INDEX idx_rooms_course     ON rooms(course_id);
+CREATE INDEX idx_slots_room       ON slots(room_id);
+CREATE INDEX idx_bookings_student ON bookings(student_id);
+CREATE INDEX idx_bookings_status  ON bookings(status);
+CREATE INDEX idx_sessions_expires ON sessions(expires_at);
+CREATE INDEX idx_reset_expires    ON password_reset_tokens(expires_at);
+CREATE INDEX idx_notif_user_read  ON notifications(user_id, is_read);
+CREATE INDEX idx_activity_created ON activity_log(created_at);
+CREATE INDEX idx_threads_student  ON counseling_threads(student_id);
+CREATE INDEX idx_threads_teacher  ON counseling_threads(teacher_id);
+CREATE INDEX idx_sessions_thread  ON counseling_sessions(thread_id);
+CREATE INDEX idx_feedback_teacher ON feedback(teacher_id);

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from "../shared/auth-guard.js";
+import { mountSidebar } from "../shared/sidebar.js";
+import { mountTopbar } from "../shared/topbar.js";
+import { api } from "../shared/api.js";
+import { openTokenModal } from "../shared/modals.js";
+
+const user = await guard("student");
+if (user) {
+  mountSidebar("student");
+  await mountTopbar(user, { title: "Dashboard" });
+  const content = document.getElementById("page-content");
+
+  const [bookingsRes, roomsRes, notifRes, counselingRes] = await Promise.all([
+    api.get("/bookings/mine"),
+    api.get("/rooms"),
+    api.get("/notifications"),
+    api.get("/counseling/threads"),
+  ]);
+
+  const confirmed = bookingsRes.bookings.filter((b) => b.status === "confirmed");
+  const openSlotsCount = roomsRes.rooms.reduce((sum, r) => sum + r.slots.filter((s) => s.status === "open").length, 0);
+  const unread = notifRes.notifications.filter((n) => !n.isRead).length;
+  const upcoming = confirmed[0];
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = (user.fullName || "there").split(" ")[0];
+  const todayLabel = new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+
+  const stat = (icon, label, value, tint) => `
+    <div class="card flex items-center gap-4">
+      <div class="w-11 h-11 rounded-xl ${tint} grid place-items-center shrink-0"><i class="ti ${icon} text-xl"></i></div>
+      <div>
+        <p class="text-2xl font-semibold text-tx leading-tight">${value}</p>
+        <p class="text-xs text-tx3">${label}</p>
+      </div>
+    </div>`;
+
+  content.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-semibold text-tx">${greeting}, ${firstName}</h2>
+        <p class="text-sm text-tx3">${todayLabel}</p>
+      </div>
+      <a href="browse.html" class="btn btn-primary"><i class="ti ti-calendar-plus"></i> Book a slot</a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      ${stat("ti-calendar-stats", "Available slots", openSlotsCount, "bg-accent/15 text-accent2")}
+      ${stat("ti-circle-check", "Confirmed bookings", confirmed.length, "bg-ok/15 text-ok")}
+      ${stat("ti-calendar-event", "Total bookings", bookingsRes.bookings.length, "bg-warn/15 text-warn")}
+      ${stat("ti-bell", "Unread notifications", unread, "bg-danger/15 text-danger")}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card">
+        <h2 class="text-sm font-semibold text-tx mb-3">Upcoming presentation</h2>
+        ${upcoming ? `
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="text-tx font-medium">${upcoming.courseName}</p>
+              <p class="text-sm text-tx2 mt-0.5">Room ${upcoming.roomNumber} · ${upcoming.date}</p>
+              <p class="text-sm text-tx3">${upcoming.startTime}–${upcoming.endTime} · ${upcoming.teacherName}</p>
+            </div>
+            <button id="token-btn" class="btn btn-secondary text-xs"><i class="ti ti-qrcode"></i> View token</button>
+          </div>` : `<p class="text-sm text-tx3">No upcoming bookings. <a href="browse.html" class="text-accent2 hover:underline">Browse open slots</a>.</p>`}
+      </div>
+
+      <div class="card">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-tx">Counseling</h2>
+          <a href="counseling.html" class="text-xs text-accent2 hover:underline">View all</a>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-accent/15 text-accent2 grid place-items-center shrink-0"><i class="ti ti-message-2 text-xl"></i></div>
+          <div>
+            <p class="text-tx font-medium">${counselingRes.threads.length} counseling thread${counselingRes.threads.length === 1 ? "" : "s"}</p>
+            <p class="text-sm text-tx3">Session notes from your teachers</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-tx">Available slots near you</h2>
+        <a href="browse.html" class="text-xs text-accent2 hover:underline">View all</a>
+      </div>
+      <div class="space-y-2">
+        ${roomsRes.rooms.filter((r) => r.slots.some((s) => s.status === "open")).slice(0, 2).map((r) => `
+          <div class="flex items-center justify-between border border-bord rounded-lg px-4 py-3">
+            <div>
+              <p class="text-sm text-tx font-medium">${r.course.name}</p>
+              <p class="text-xs text-tx3">Room ${r.roomNumber} · ${r.date} · ${r.teacher.name}</p>
+            </div>
+            <a href="browse.html" class="btn btn-secondary text-xs">Book now</a>
+          </div>`).join("") || `<p class="text-sm text-tx3">No open slots right now.</p>`}
+      </div>
+    </div>`;
+
+  const tokenBtn = content.querySelector("#token-btn");
+  if (tokenBtn && upcoming) {
+    tokenBtn.addEventListener("click", () => openTokenModal({
+      token: upcoming.token, status: upcoming.status, date: upcoming.date,
+      startTime: upcoming.startTime, endTime: upcoming.endTime, courseName: upcoming.courseName,
+      courseCode: upcoming.courseCode, roomNumber: upcoming.roomNumber, teacherName: upcoming.teacherName,
+    }, { fullName: user.fullName }));
+  }
+}
+</script>
+</body>
+</html>

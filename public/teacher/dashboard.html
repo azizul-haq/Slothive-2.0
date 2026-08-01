@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { todayStr } from '../shared/dates.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  await mountTopbar(user, { title: 'Dashboard' });
+  const content = document.getElementById('page-content');
+
+  const [{ rooms }, { bookings }, { average, count }] = await Promise.all([
+    api.get('/rooms'),
+    api.get('/teacher/bookings'),
+    api.get(`/feedback/teacher/${user.id}`),
+  ]);
+
+  const today = todayStr();
+  const todaysBookings = bookings.filter((b) => b.date === today && b.status === 'confirmed');
+  const activeRooms = rooms.filter((r) => r.status === 'active').length;
+  const studentsCounseled = new Set(bookings.map((b) => b.studentName)).size;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = (user.fullName || 'there').split(' ')[0];
+  const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+  const stat = (icon, label, value, tint) => `
+    <div class="card flex items-center gap-4">
+      <div class="w-11 h-11 rounded-xl ${tint} grid place-items-center shrink-0"><i class="ti ${icon} text-xl"></i></div>
+      <div>
+        <p class="text-2xl font-semibold text-tx leading-tight">${value}</p>
+        <p class="text-xs text-tx3">${label}</p>
+      </div>
+    </div>`;
+
+  content.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-xl font-semibold text-tx">${greeting}, ${firstName}</h2>
+        <p class="text-sm text-tx3">${todayLabel}</p>
+      </div>
+      <a href="create-room.html" class="btn btn-primary"><i class="ti ti-square-plus"></i> Create room</a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      ${stat('ti-calendar-event', 'Sessions today', todaysBookings.length, 'bg-accent/15 text-accent2')}
+      ${stat('ti-door', 'Active rooms', activeRooms, 'bg-ok/15 text-ok')}
+      ${stat('ti-users', 'Students counseled', studentsCounseled, 'bg-warn/15 text-warn')}
+      ${stat('ti-star', 'Average rating', average ? average.toFixed(1) : '—', 'bg-danger/15 text-danger')}
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-tx">Today's schedule</h2>
+        <a href="bookings.html" class="text-xs text-accent2 hover:underline">View all</a>
+      </div>
+      ${todaysBookings.length === 0 ? `<p class="text-sm text-tx3">No sessions scheduled today.</p>` : `
+        <div class="space-y-2">
+          ${todaysBookings.map((b) => `
+            <div class="flex flex-wrap items-center justify-between gap-3 border border-bord rounded-lg px-4 py-3">
+              <div>
+                <p class="text-sm text-tx font-medium">${b.studentName} — ${b.courseName}</p>
+                <p class="text-xs text-tx3">Room ${b.roomNumber} · ${b.startTime}–${b.endTime}</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="chip chip-accent">Upcoming</span>
+                <button data-complete="${b.id}" class="btn btn-secondary text-xs">Mark complete</button>
+              </div>
+            </div>`).join('')}
+        </div>`}
+    </div>
+
+    <div class="card">
+      <h2 class="text-sm font-semibold text-tx mb-3">Room utilization</h2>
+      <div class="space-y-3">
+        ${rooms.filter((r) => r.status === 'active').map((r) => {
+          const total = r.slots.length || 1;
+          const booked = r.slots.filter((s) => s.status === 'booked').length;
+          const pct = Math.round((booked / total) * 100);
+          return `
+            <div>
+              <div class="flex justify-between text-xs text-tx2 mb-1"><span>Room ${r.roomNumber} — ${r.course.name}</span><span>${booked}/${total}</span></div>
+              <div class="h-2 bg-s2 rounded-full overflow-hidden"><div class="h-full bg-accent" style="width:${pct}%"></div></div>
+            </div>`;
+        }).join('') || `<p class="text-sm text-tx3">No active rooms yet.</p>`}
+      </div>
+    </div>`;
+
+  content.querySelectorAll('[data-complete]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      await api.patch(`/bookings/${btn.dataset.complete}/complete`);
+      location.reload();
+    });
+  });
+}
+</script>
+</body>
+</html>

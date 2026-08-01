@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Bookings — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { openTokenModal } from '../shared/modals.js';
+
+const user = await guard('student');
+if (user) {
+  mountSidebar('student');
+  await mountTopbar(user, { title: 'My Bookings' });
+  const content = document.getElementById('page-content');
+  content.innerHTML = `<div id="bookings-table" class="card overflow-x-auto"></div>`;
+
+  const STATUS_BADGE = {
+    confirmed: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn',
+  };
+
+  const { profile } = await api.get('/profile/me').catch(() => ({ profile: {} }));
+  const studentInfo = { fullName: profile.fullName, studentCode: profile.studentCode };
+
+  async function load() {
+    const { bookings } = await api.get('/bookings/mine');
+    const wrap = document.getElementById('bookings-table');
+
+    if (bookings.length === 0) {
+      wrap.innerHTML = `<p class="text-center text-tx3 py-10">No bookings yet. <a href="browse.html" class="text-accent2 hover:underline">Browse open slots</a>.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-tx3 border-b border-bord">
+          <th class="py-2 pr-4">Course</th><th class="py-2 pr-4">Room</th><th class="py-2 pr-4">Date / Time</th>
+          <th class="py-2 pr-4">Type</th><th class="py-2 pr-4">Status</th><th class="py-2 pr-4"></th>
+        </tr></thead>
+        <tbody>
+          ${bookings.map((b) => `
+            <tr class="border-b border-bord last:border-0">
+              <td class="py-3 pr-4 text-tx">${b.courseName}</td>
+              <td class="py-3 pr-4 text-tx2">${b.roomNumber}</td>
+              <td class="py-3 pr-4 text-tx2">${b.date} · ${b.startTime}–${b.endTime}</td>
+              <td class="py-3 pr-4 text-tx2 capitalize">${b.type}</td>
+              <td class="py-3 pr-4"><span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'}">${b.status}</span></td>
+              <td class="py-3 pr-4 flex gap-2">
+                <button data-id="${b.id}" class="view-token btn btn-ghost text-xs">Token</button>
+                ${b.status === 'confirmed' ? `<button data-cancel="${b.id}" class="btn btn-danger text-xs">Cancel</button>` : ''}
+              </td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+
+    wrap.querySelectorAll('.view-token').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const booking = bookings.find((b) => String(b.id) === btn.dataset.id);
+        if (booking) openTokenModal(booking, studentInfo);
+      });
+    });
+    wrap.querySelectorAll('[data-cancel]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Cancel this booking?')) return;
+        try {
+          await api.patch(`/bookings/${btn.dataset.cancel}/cancel`);
+          showToast('Booking cancelled.', 'ok');
+          load();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+  }
+
+  load();
+}
+</script>
+</body>
+</html>

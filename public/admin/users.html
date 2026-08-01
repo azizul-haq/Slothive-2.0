@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Users — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Users' });
+  const content = document.getElementById('page-content');
+  let role = 'student';
+  const urlParams = new URLSearchParams(window.location.search);
+
+  content.innerHTML = `
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div class="flex gap-5">
+          <button data-role="student" class="tab-btn role-tab">Students</button>
+          <button data-role="teacher" class="tab-btn role-tab">Teachers</button>
+        </div>
+        <div class="relative w-full max-w-xs">
+          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
+          <input id="search-input" class="input pl-9" placeholder="Search by name or ID" value="${urlParams.get('q') || ''}" />
+        </div>
+      </div>
+      <div id="filters" class="flex flex-wrap items-center gap-3 border-t border-bord pt-4">
+        <select id="dept-select" class="input max-w-[180px]"><option value="">All departments</option></select>
+        <div id="batch-wrap">
+          <select id="batch-select" class="input max-w-[180px]"><option value="">All batches</option></select>
+        </div>
+        <button id="filter-clear" class="btn btn-ghost text-xs"><i class="ti ti-filter-off"></i> Clear filters</button>
+      </div>
+    </div>
+    <div id="users-table" class="card overflow-x-auto"></div>`;
+
+  const deptSelect = document.getElementById('dept-select');
+  const batchSelect = document.getElementById('batch-select');
+  const batchWrap = document.getElementById('batch-wrap');
+
+  async function loadFacets() {
+    try {
+      const { departments, batches } = await api.get('/admin/facets');
+      deptSelect.innerHTML = `<option value="">All departments</option>` + departments.map((d) => `<option>${d}</option>`).join('');
+      batchSelect.innerHTML = `<option value="">All batches</option>` + batches.map((b) => `<option>${b}</option>`).join('');
+    } catch (_) { /* non-fatal */ }
+  }
+
+  async function load() {
+    const search = document.getElementById('search-input').value.trim();
+    const params = new URLSearchParams({ role });
+    if (search) params.set('search', search);
+    if (deptSelect.value) params.set('department', deptSelect.value);
+    if (role === 'student' && batchSelect.value) params.set('batch', batchSelect.value);
+    const { users } = await api.get('/admin/users?' + params.toString());
+    const wrap = document.getElementById('users-table');
+
+    wrap.innerHTML = `
+      <table class="data">
+        <thead><tr>
+          <th>Name</th><th>ID</th><th>Email</th>
+          <th>${role === 'student' ? 'Batch / Dept' : 'Department'}</th>
+          <th>Status</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${users.map((u) => `
+            <tr>
+              <td class="text-tx font-medium">${u.name}</td>
+              <td class="text-tx2 font-mono text-xs">${u.code}</td>
+              <td class="text-tx2">${u.email}</td>
+              <td class="text-tx2">${role === 'student' ? `${u.batch} / ${u.department}` : u.department}</td>
+              <td><span class="chip ${u.status === 'active' ? 'chip-ok' : 'chip-danger'} capitalize">${u.status}</span></td>
+              <td class="text-right whitespace-nowrap">
+                <button data-edit="${u.id}" data-name="${u.name}" data-email="${u.email}" data-code="${u.code}"
+                  ${u.batch ? `data-batch="${u.batch}"` : ''} data-dept="${u.department}"
+                  ${u.designation ? `data-designation="${u.designation}"` : ''} class="btn btn-secondary text-xs">Edit</button>
+                <button data-toggle="${u.id}" data-status="${u.status}" class="btn ${u.status === 'active' ? 'btn-danger' : 'btn-secondary'} text-xs">
+                  ${u.status === 'active' ? 'Deactivate' : 'Activate'}
+                </button>
+              </td>
+            </tr>`).join('') || `<tr><td colspan="6" class="py-8 text-center text-tx3">No users found.</td></tr>`}
+        </tbody>
+      </table>`;
+
+    wrap.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => openEditModal(btn)));
+    wrap.querySelectorAll('[data-toggle]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const newStatus = btn.dataset.status === 'active' ? 'deactivated' : 'active';
+        if (!confirm(`${newStatus === 'active' ? 'Activate' : 'Deactivate'} this account?`)) return;
+        try {
+          await api.patch(`/admin/users/${btn.dataset.toggle}/status`, { status: newStatus });
+          showToast('User status updated.', 'ok');
+          load();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+  }
+
+  function openEditModal(btn) {
+    const isStudent = role === 'student';
+    const overlay = document.createElement('div');
+    overlay.className = 'fixed inset-0 modal-backdrop z-40 grid place-items-center p-4';
+    overlay.innerHTML = `
+      <div class="card w-full max-w-md shadow-hive">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-semibold text-tx">Edit user</h2>
+          <button data-close class="text-tx3 hover:text-tx"><i class="ti ti-x"></i></button>
+        </div>
+        <div class="space-y-3">
+          <div><label class="label">Full name</label><input id="e-name" class="input" value="${btn.dataset.name}" /></div>
+          <div><label class="label">Email</label><input id="e-email" class="input" value="${btn.dataset.email}" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="label">${isStudent ? 'Student ID' : 'Teacher ID'}</label><input id="e-code" class="input" value="${btn.dataset.code}" /></div>
+            <div><label class="label">Department</label><input id="e-dept" class="input" value="${btn.dataset.dept}" /></div>
+          </div>
+          ${isStudent ? `
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="label">Batch</label><input id="e-batch" class="input" value="${btn.dataset.batch}" /></div>
+          </div>` : `
+          <div><label class="label">Designation</label><input id="e-desig" class="input" value="${btn.dataset.designation || ''}" /></div>`}
+          <button id="e-save" class="btn btn-primary w-full mt-2">Save changes</button>
+        </div>
+      </div>`;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => overlay.remove()));
+    document.body.appendChild(overlay);
+
+    overlay.querySelector('#e-save').addEventListener('click', async () => {
+      const fullName = overlay.querySelector('#e-name').value.trim();
+      const email = overlay.querySelector('#e-email').value.trim();
+      if (!fullName || !email) return showToast('Name and email are required.', 'warn');
+      const payload = { fullName, email };
+      if (isStudent) {
+        payload.studentCode = overlay.querySelector('#e-code').value.trim();
+        payload.batch = overlay.querySelector('#e-batch').value.trim();
+        payload.department = overlay.querySelector('#e-dept').value.trim();
+      } else {
+        payload.teacherCode = overlay.querySelector('#e-code').value.trim();
+        payload.department = overlay.querySelector('#e-dept').value.trim();
+        payload.designation = overlay.querySelector('#e-desig').value.trim();
+      }
+      try {
+        await api.patch(`/admin/users/${btn.dataset.edit}`, payload);
+        showToast('User updated.', 'ok');
+        overlay.remove();
+        load();
+      } catch (err) { showToast(err.message, 'danger'); }
+    });
+  }
+
+  document.querySelectorAll('.role-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      role = btn.dataset.role;
+      document.querySelectorAll('.role-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      batchWrap.classList.toggle('hidden', role !== 'student');
+      batchSelect.value = '';
+      load();
+    });
+  });
+  document.querySelector('[data-role="student"]').classList.add('active');
+  document.getElementById('search-input').addEventListener('input', () => load());
+  deptSelect.addEventListener('change', load);
+  batchSelect.addEventListener('change', load);
+  document.getElementById('filter-clear').addEventListener('click', () => {
+    deptSelect.value = ''; batchSelect.value = '';
+    document.getElementById('search-input').value = '';
+    load();
+  });
+
+  loadFacets();
+  load();
+}
+</script>
+</body>
+</html>

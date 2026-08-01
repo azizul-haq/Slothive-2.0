@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Browse & Book — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { openBookingModal } from '../shared/modals.js';
+import { todayStr, dateStr } from '../shared/dates.js';
+
+const user = await guard('student');
+if (user) {
+  mountSidebar('student');
+  await mountTopbar(user, { title: 'Browse & Book' });
+  const content = document.getElementById('page-content');
+
+  const qs = new URLSearchParams(window.location.search);
+
+  content.innerHTML = `
+    <div class="card space-y-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <input id="f-room" class="input max-w-[160px]" placeholder="Room number" value="${qs.get('room') || ''}" />
+        <select id="f-course" class="input max-w-[220px]"><option value="">All courses</option></select>
+        <select id="f-teacher" class="input max-w-[220px]"><option value="">All teachers</option></select>
+        <select id="f-dept" class="input max-w-[180px]"><option value="">All departments</option></select>
+        <button id="f-apply" class="btn btn-primary text-xs"><i class="ti ti-filter"></i> Apply</button>
+        <button id="f-clear" class="btn btn-ghost text-xs"><i class="ti ti-filter-off"></i> Clear</button>
+      </div>
+    </div>
+    <div id="rooms-list" class="space-y-4"></div>
+  `;
+
+  const courseSelect = document.getElementById('f-course');
+  const teacherSelect = document.getElementById('f-teacher');
+  const deptSelect = document.getElementById('f-dept');
+
+  const [{ courses }, { teachers }] = await Promise.all([api.get('/courses'), api.get('/teachers')]);
+  courseSelect.innerHTML = `<option value="">All courses</option>` + courses.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
+  teacherSelect.innerHTML = `<option value="">All teachers</option>` + teachers.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');
+  deptSelect.innerHTML = `<option value="">All departments</option>` + [...new Set(courses.map((c) => c.department).filter(Boolean))].sort().map((d) => `<option>${d}</option>`).join('');
+  if (qs.get('course')) courseSelect.value = qs.get('course');
+  if (qs.get('teacher')) teacherSelect.value = qs.get('teacher');
+  if (qs.get('department')) deptSelect.value = qs.get('department');
+
+  let currentRooms = [];
+  let bookedCourseCodes = new Set();
+
+  async function loadRooms() {
+    const params = {};
+    if (courseSelect.value) params.course = courseSelect.value;
+    if (teacherSelect.value) params.teacher = teacherSelect.value;
+    if (deptSelect.value) params.department = deptSelect.value;
+    const room = document.getElementById('f-room').value.trim();
+    if (room) params.room = room;
+
+    const qsStr = Object.keys(params).length ? '?' + new URLSearchParams(params).toString() : '';
+    const [{ rooms }, { bookings }] = await Promise.all([api.get('/rooms' + qsStr), api.get('/bookings/mine')]);
+    currentRooms = rooms;
+    bookedCourseCodes = new Set(bookings.filter((b) => b.status === 'confirmed').map((b) => b.courseCode));
+
+    const list = document.getElementById('rooms-list');
+    const today = todayStr();
+
+    if (rooms.length === 0) {
+      list.innerHTML = `<div class="card text-center text-tx3 py-10">No open rooms match your filters.</div>`;
+      return;
+    }
+
+    list.innerHTML = rooms.map((r) => {
+      const expired = dateStr(r.date) < today;
+      const openCount = r.slots.filter((s) => s.status === 'open').length;
+      const alreadyBooked = bookedCourseCodes.has(r.course.code);
+      const statusBadge = expired
+        ? `<span class="chip chip-neutral">Expired</span>`
+        : openCount === 0
+          ? `<span class="chip chip-warn">Full</span>`
+          : `<span class="chip chip-ok">${openCount} open</span>`;
+
+      const slotButtons = r.slots.map((s) => {
+        const unavailable = expired || alreadyBooked || s.status !== 'open';
+        const cls = unavailable ? 'slot-pill slot-booked' : 'slot-pill slot-open';
+        return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${unavailable ? 'disabled' : ''}>${s.start}–${s.end}</button>`;
+      }).join('');
+
+      const waitlistBtn = (!expired && !alreadyBooked && openCount === 0)
+        ? `<button data-waitlist="${r.id}" class="btn btn-ghost text-xs mt-3"><i class="ti ti-clock"></i> Join waitlist</button>`
+        : '';
+
+      const notice = alreadyBooked
+        ? `<p class="text-xs text-warn mt-3"><i class="ti ti-alert-triangle"></i> You already have an active booking for this course.</p>`
+        : '';
+
+      return `
+        <div class="card ${expired ? 'opacity-50' : ''}">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <p class="text-tx font-medium">${r.course.name} <span class="text-tx3 font-normal">· ${r.course.code}</span></p>
+              <p class="text-sm text-tx2">Room ${r.roomNumber} · ${r.teacher.name} · ${r.date}</p>
+            </div>
+            ${statusBadge}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">${slotButtons}</div>
+          ${waitlistBtn}${notice}
+        </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-slot]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const room = currentRooms.find((r) => r.id === Number(btn.dataset.room));
+        const slot = room.slots.find((s) => s.id === Number(btn.dataset.slot));
+        openBookingModal(slot, room, () => loadRooms());
+      });
+    });
+    list.querySelectorAll('[data-waitlist]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await api.post(`/rooms/${btn.dataset.waitlist}/waitlist`);
+          showToast('Added to waitlist.', 'ok');
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+  }
+
+  document.getElementById('f-apply').addEventListener('click', loadRooms);
+  document.getElementById('f-clear').addEventListener('click', () => {
+    document.getElementById('f-room').value = '';
+    courseSelect.value = '';
+    teacherSelect.value = '';
+    deptSelect.value = '';
+    loadRooms();
+  });
+
+  loadRooms();
+}
+</script>
+</body>
+</html>

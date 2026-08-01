@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Rooms — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { todayStr } from '../shared/dates.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  await mountTopbar(user, { title: 'My Rooms' });
+  const content = document.getElementById('page-content');
+
+  async function load() {
+    const q = new URLSearchParams(window.location.search).get('room') || '';
+    const { rooms } = await api.get('/rooms');
+    const active = rooms.filter((r) => r.status === 'active' && (!q || r.roomNumber.toLowerCase().includes(q.toLowerCase())));
+    const full = active.filter((r) => r.slots.every((s) => s.status === 'booked'));
+    const totalSlotsToday = active.filter((r) => r.date === todayStr())
+      .reduce((sum, r) => sum + r.slots.length, 0);
+
+    content.innerHTML = `
+      <div class="card flex flex-wrap items-center gap-3">
+        <div class="relative flex-1 min-w-[200px]">
+          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
+          <input id="room-search" class="input pl-9" placeholder="Search your rooms by room number" value="${q}" />
+        </div>
+        <a href="create-room.html" class="btn btn-primary text-xs"><i class="ti ti-square-plus"></i> Create room</a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="card flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-accent/15 text-accent2 grid place-items-center shrink-0"><i class="ti ti-door text-xl"></i></div>
+          <div><p class="text-2xl font-semibold text-tx leading-tight">${active.length}</p><p class="text-xs text-tx3">Total rooms</p></div>
+        </div>
+        <div class="card flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-warn/15 text-warn grid place-items-center shrink-0"><i class="ti ti-circle-check text-xl"></i></div>
+          <div><p class="text-2xl font-semibold text-tx leading-tight">${full.length}</p><p class="text-xs text-tx3">Fully booked</p></div>
+        </div>
+        <div class="card flex items-center gap-4">
+          <div class="w-11 h-11 rounded-xl bg-ok/15 text-ok grid place-items-center shrink-0"><i class="ti ti-calendar-time text-xl"></i></div>
+          <div><p class="text-2xl font-semibold text-tx leading-tight">${totalSlotsToday}</p><p class="text-xs text-tx3">Slots today</p></div>
+        </div>
+      </div>
+      <div class="space-y-4">
+        ${active.length === 0 ? `<div class="card text-center text-tx3 py-10">${q ? 'No rooms match your search.' : 'No rooms yet. '}<a href="create-room.html" class="text-accent2 hover:underline">Create one</a>.</div>` :
+        active.map((r) => `
+          <div class="card">
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <p class="text-tx font-medium">${r.course.name} — Room ${r.roomNumber}</p>
+                <p class="text-sm text-tx2">${r.date} · ${r.startTime}–${r.endTime} · ${r.slots.length} slots</p>
+              </div>
+              <div class="flex gap-2">
+                <button data-view="${r.id}" class="btn btn-ghost text-xs">View bookings</button>
+                <button data-edit="${r.id}" data-room="${r.roomNumber}" class="btn btn-secondary text-xs">Edit</button>
+                <button data-delete="${r.id}" class="btn btn-danger text-xs">Archive</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-6 sm:grid-cols-10 gap-2">
+              ${r.slots.map((s) => `<span class="slot-pill ${s.status === 'open' ? 'slot-open' : 'slot-booked'}">${s.start}–${s.end}</span>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>`;
+
+    content.querySelector('#room-search').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const v = e.target.value.trim();
+        const url = new URL(window.location.href);
+        if (v) url.searchParams.set('room', v); else url.searchParams.delete('room');
+        window.location.href = url.toString();
+      }
+    });
+
+    content.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => { window.location.href = `bookings.html?room=${btn.dataset.view}`; });
+    });
+    content.querySelectorAll('[data-edit]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const roomNumber = prompt('Room number:', btn.dataset.room);
+        if (roomNumber === null) return;
+        try {
+          await api.put(`/rooms/${btn.dataset.edit}`, { roomNumber: roomNumber.trim() });
+          showToast('Room updated.', 'ok');
+          load();
+        } catch (err) { showToast(err.message, 'danger'); } // e.g. blocked because it has active bookings
+      });
+    });
+    content.querySelectorAll('[data-delete]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Archive this room? It will no longer accept bookings.')) return;
+        try {
+          await api.del(`/rooms/${btn.dataset.delete}`);
+          showToast('Room archived.', 'ok');
+          load();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+  }
+
+  load();
+}
+</script>
+</body>
+</html>

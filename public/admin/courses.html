@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Courses — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { mountSearchableSelect } from '../shared/searchable-select.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Courses' });
+  const content = document.getElementById('page-content');
+
+  content.innerHTML = `
+    <div class="card space-y-3">
+      <h2 class="text-sm font-semibold text-tx">Add course</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <input id="new-code" class="input" placeholder="Code (e.g. CSE327)" />
+        <input id="new-name" class="input" placeholder="Course name" />
+        <input id="new-dept" class="input" placeholder="Department" />
+      </div>
+      <p id="add-error" class="text-sm text-danger hidden"></p>
+      <button id="add-btn" class="btn btn-primary">Add course</button>
+    </div>
+    <div id="courses-table" class="card overflow-x-auto"></div>
+
+    <div class="card space-y-3">
+      <h2 class="text-sm font-semibold text-tx">Assign courses to a teacher</h2>
+      <p class="text-xs text-tx3">Only admins can assign courses. Once assigned, a teacher can use that course freely — e.g. when creating a room — without any further permission.</p>
+      <div id="teacher-picker" class="max-w-md"></div>
+      <div id="assign-list" class="text-sm text-tx3"></div>
+    </div>`;
+
+  async function load() {
+    const { courses } = await api.get('/courses');
+    document.getElementById('courses-table').innerHTML = `
+      <table class="data">
+        <thead><tr>
+          <th>Code</th><th>Name</th><th>Department</th><th>Active rooms</th><th>Total bookings</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${courses.map((c) => `
+            <tr>
+              <td class="text-tx font-mono text-xs">${c.code}</td>
+              <td class="text-tx font-medium">${c.name}</td>
+              <td class="text-tx2">${c.department}</td>
+              <td class="text-tx2">${c.activeRooms ?? 0}</td>
+              <td class="text-tx2">${c.totalBookings ?? 0}</td>
+              <td class="text-right whitespace-nowrap">
+                <button data-edit="${c.id}" data-name="${c.name}" data-dept="${c.department}" class="btn btn-secondary text-xs">Edit</button>
+                <button data-delete="${c.id}" class="btn btn-danger text-xs">Archive</button>
+              </td>
+            </tr>`).join('') || `<tr><td colspan="6" class="py-8 text-center text-tx3">No courses yet.</td></tr>`}
+        </tbody>
+      </table>`;
+
+    document.querySelectorAll('[data-edit]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const name = prompt('Course name:', btn.dataset.name);
+        if (name === null) return;
+        const department = prompt('Department:', btn.dataset.dept);
+        if (department === null) return;
+        try {
+          await api.put(`/courses/${btn.dataset.edit}`, { name: name.trim(), department: department.trim() });
+          showToast('Course updated.', 'ok');
+          load();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+    document.querySelectorAll('[data-delete]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Archive this course?')) return;
+        try {
+          await api.del(`/courses/${btn.dataset.delete}`);
+          showToast('Course archived.', 'ok');
+          load();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+  }
+
+  document.getElementById('add-btn').addEventListener('click', async () => {
+    const errorEl = document.getElementById('add-error');
+    errorEl.classList.add('hidden');
+    const code = document.getElementById('new-code').value.trim();
+    const name = document.getElementById('new-name').value.trim();
+    const department = document.getElementById('new-dept').value.trim();
+    if (!code || !name || !department) { errorEl.textContent = 'All fields are required.'; errorEl.classList.remove('hidden'); return; }
+    try {
+      await api.post('/courses', { code, name, department });
+      showToast('Course added.', 'ok');
+      document.getElementById('new-code').value = ''; document.getElementById('new-name').value = ''; document.getElementById('new-dept').value = '';
+      load();
+    } catch (err) {
+      errorEl.textContent = err.message; // e.g. case-insensitive duplicate name error
+      errorEl.classList.remove('hidden');
+    }
+  });
+
+  load();
+
+  // ---- Teacher <-> course assignment panel ---------------------------------
+  let selectedTeacherId = null;
+  mountSearchableSelect({
+    root: document.getElementById('teacher-picker'),
+    placeholder: 'Search teacher by name, ID, or department…',
+    fetcher: async (q) => {
+      const { teachers } = await api.get(`/teachers${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+      return teachers.map((t) => ({ id: t.id, label: t.name, sublabel: `${t.teacherCode} · ${t.department}` }));
+    },
+    onSelect: (item) => { selectedTeacherId = item ? item.id : null; loadAssignments(); },
+  });
+
+  async function loadAssignments() {
+    const wrap = document.getElementById('assign-list');
+    if (!selectedTeacherId) { wrap.innerHTML = ''; return; }
+    wrap.textContent = 'Loading…';
+    const { courses } = await api.get(`/admin/teachers/${selectedTeacherId}/courses`);
+    wrap.innerHTML = courses.length ? `
+      <div class="space-y-2 mt-2">
+        ${courses.map((c) => `
+          <label class="flex items-center gap-2 border border-bord rounded-lg px-3 py-2">
+            <input type="checkbox" data-course="${c.id}" ${c.assigned ? 'checked' : ''} />
+            <span class="text-tx">${c.name}</span>
+            <span class="text-tx3 text-xs">${c.code} · ${c.department}</span>
+          </label>`).join('')}
+      </div>` : '<p class="mt-2">No courses available yet.</p>';
+
+    wrap.querySelectorAll('input[data-course]').forEach((box) => {
+      box.addEventListener('change', async () => {
+        const courseId = box.dataset.course;
+        try {
+          if (box.checked) {
+            await api.post(`/admin/teachers/${selectedTeacherId}/courses`, { courseId: Number(courseId) });
+            showToast('Course assigned.', 'ok');
+          } else {
+            await api.del(`/admin/teachers/${selectedTeacherId}/courses/${courseId}`);
+            showToast('Course unassigned.', 'ok');
+          }
+        } catch (err) { box.checked = !box.checked; showToast(err.message, 'danger'); }
+      });
+    });
+  }
+}
+</script>
+</body>
+</html>

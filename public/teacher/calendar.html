@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Schedule — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { todayStr } from '../shared/dates.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  await mountTopbar(user, { title: 'Schedule' });
+  const content = document.getElementById('page-content');
+
+  const { rooms } = await api.get('/rooms');
+  const byDate = new Map();
+  rooms.forEach((r) => {
+    if (!byDate.has(r.date)) byDate.set(r.date, []);
+    byDate.get(r.date).push(r);
+  });
+
+  content.innerHTML = `
+    <div class="flex gap-2">
+      <button data-view="month" class="view-btn btn btn-secondary text-xs">Month</button>
+      <button data-view="week" class="view-btn btn btn-secondary text-xs">Week</button>
+      <button data-view="day" class="view-btn btn btn-secondary text-xs">Day</button>
+    </div>
+    <div id="calendar-body"></div>
+    <div class="card overflow-x-auto">
+      <h2 class="text-sm font-semibold text-tx mb-3">All sessions</h2>
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-tx3 border-b border-bord">
+          <th class="py-2 pr-4">Room</th><th class="py-2 pr-4">Course</th><th class="py-2 pr-4">Date</th>
+          <th class="py-2 pr-4">Start</th><th class="py-2 pr-4">End</th><th class="py-2 pr-4">Duration</th>
+          <th class="py-2 pr-4">Slots</th><th class="py-2 pr-4">Status</th>
+        </tr></thead>
+        <tbody>
+          ${rooms.map((r) => `
+            <tr class="border-b border-bord last:border-0">
+              <td class="py-3 pr-4 text-tx">${r.roomNumber}</td>
+              <td class="py-3 pr-4 text-tx2">${r.course.name}</td>
+              <td class="py-3 pr-4 text-tx2">${r.date}</td>
+              <td class="py-3 pr-4 text-tx2">${r.startTime}</td>
+              <td class="py-3 pr-4 text-tx2">${r.endTime}</td>
+              <td class="py-3 pr-4 text-tx2">${r.slotDurationMin}m</td>
+              <td class="py-3 pr-4 text-tx2">${r.slots.length}</td>
+              <td class="py-3 pr-4"><span class="badge ${r.status === 'active' ? 'badge-ok' : 'badge-neutral'}">${r.status}</span></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+
+  function renderMonth() {
+    const now = new Date();
+    const year = now.getFullYear(), month = now.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const hasSessions = byDate.has(dateStr);
+      cells += `<div class="border border-bord rounded-lg p-2 min-h-[64px] text-xs ${hasSessions ? 'bg-accent/5' : ''}">
+        <p class="text-tx2 mb-1">${d}</p>
+        ${hasSessions ? `<span class="badge badge-ok">${byDate.get(dateStr).length} session(s)</span>` : ''}
+      </div>`;
+    }
+    document.getElementById('calendar-body').innerHTML = `<div class="card grid grid-cols-7 gap-2">${cells}</div>`;
+  }
+
+  function renderWeek() {
+    const now = new Date();
+    let html = '<div class="card grid grid-cols-7 gap-2 text-xs">';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now); d.setDate(now.getDate() - now.getDay() + i);
+      const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const sessions = byDate.get(dateStr) || [];
+      html += `<div class="border border-bord rounded-lg p-2 min-h-[100px]">
+        <p class="text-tx2 mb-1">${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</p>
+        ${sessions.map((s) => `<p class="text-tx3">${s.startTime} Rm ${s.roomNumber}</p>`).join('')}
+      </div>`;
+    }
+    document.getElementById('calendar-body').innerHTML = html + '</div>';
+  }
+
+  function renderDay() {
+    const today = todayStr();
+    const sessions = byDate.get(today) || [];
+    document.getElementById('calendar-body').innerHTML = `
+      <div class="card">
+        <h3 class="text-sm font-semibold text-tx mb-3">Today — ${today}</h3>
+        ${sessions.length === 0 ? '<p class="text-sm text-tx3">No sessions today.</p>' : sessions.map((s) => `
+          <div class="flex justify-between border-b border-bord py-2 last:border-0 text-sm">
+            <span class="text-tx">${s.startTime}–${s.endTime}</span><span class="text-tx2">Room ${s.roomNumber} · ${s.course.name}</span>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  const views = { month: renderMonth, week: renderWeek, day: renderDay };
+  document.querySelectorAll('.view-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('bg-accent', 'text-white'));
+      btn.classList.add('bg-accent', 'text-white');
+      views[btn.dataset.view]();
+    });
+  });
+  document.querySelector('[data-view="month"]').classList.add('bg-accent', 'text-white');
+  renderMonth();
+}
+</script>
+</body>
+</html>

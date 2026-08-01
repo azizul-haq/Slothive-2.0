@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Activity Log — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Activity Log' });
+  const content = document.getElementById('page-content');
+
+  const { entries } = await api.get('/admin/activity-log');
+
+  const ROLE_BADGE = { admin: 'badge-ok', teacher: 'badge-neutral', student: 'badge-warn' };
+
+  content.innerHTML = `
+    <div class="card overflow-x-auto">
+      <h2 class="text-sm font-semibold text-tx mb-3">Recent activity</h2>
+      ${entries.length === 0 ? '<p class="text-sm text-tx3">No activity recorded yet.</p>' : `
+      <table class="w-full text-sm">
+        <thead><tr class="text-left text-tx3 border-b border-bord">
+          <th class="py-2 pr-4">Activity type</th>
+          <th class="py-2 pr-4">User</th>
+          <th class="py-2 pr-4">User ID</th>
+          <th class="py-2 pr-4">Role</th>
+          <th class="py-2 pr-4">Description</th>
+          <th class="py-2 pr-4">Date</th>
+          <th class="py-2 pr-4">Time</th>
+        </tr></thead>
+        <tbody>
+          ${entries.map((e) => {
+            const created = new Date(e.createdAt);
+            return `
+            <tr class="border-b border-bord last:border-0 align-top">
+              <td class="py-3 pr-4"><span class="badge badge-neutral whitespace-nowrap"><i class="ti ti-activity text-xs"></i> ${e.activityType}</span></td>
+              <td class="py-3 pr-4 text-tx">${e.userName}</td>
+              <td class="py-3 pr-4 text-tx2 font-mono text-xs">${e.userId ?? '—'}</td>
+              <td class="py-3 pr-4">${e.role ? `<span class="badge ${ROLE_BADGE[e.role] || 'badge-neutral'}">${e.role}</span>` : '—'}</td>
+              <td class="py-3 pr-4 text-tx2 max-w-md">${e.description}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleDateString()}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleTimeString()}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`}
+    </div>`;
+}
+</script>
+</body>
+</html>

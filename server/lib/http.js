@@ -1,0 +1,64 @@
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > MAX_BODY_BYTES) {
+        reject(new Error('Request body too large'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (!data) return resolve({});
+      try {
+        resolve(JSON.parse(data));
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}
+
+function sendError(res, status, message) {
+  sendJson(res, status, { error: { code: status, message } });
+}
+
+// Business errors: `throw httpError(409, 'Already taken.')`.
+function httpError(status, message) {
+  return Object.assign(new Error(message), { status });
+}
+
+// Wraps a route handler so both expected (status-carrying) errors and
+// unexpected failures produce a consistent JSON response and a log line.
+function handle(fn, fallbackMessage) {
+  return async (req, res) => {
+    try {
+      await fn(req, res);
+    } catch (err) {
+      if (err.status) return sendError(res, err.status, err.message);
+      console.error(fallbackMessage, err);
+      sendError(res, 500, fallbackMessage);
+    }
+  };
+}
+
+// Oracle DATE columns come back as JS Date objects, which JSON-serialize to
+// full UTC ISO timestamps and shift the calendar date by the timezone.
+// Re-format to the plain YYYY-MM-DD the user entered.
+function fmtDate(d) {
+  if (!(d instanceof Date)) return d;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+module.exports = { readJsonBody, sendJson, sendError, httpError, handle, fmtDate };
