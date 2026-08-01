@@ -1,83 +1,120 @@
-# SlotHive
+🐝 SlotHive
 
-SlotHive is a small booking system for academic presentation slots. Teachers
-open time slots in their rooms, students book them (alone or as a group), and
-every successful booking gets a scannable QR token for check-in. It also
-handles student counseling requests and feedback for teachers.
+SlotHive is a university presentation room booking and counselling management system developed as a final-year project. The system simplifies presentation scheduling by allowing teachers to create presentation rooms and students to book available time slots. It also includes counselling management, QR-based booking tokens, feedback collection, and role-based dashboards for Students, Teachers, and Administrators.
 
-The app is a plain multi-page website — no frontend framework, no bundler.
-The backend is plain Node.js using only the built-in `http` module, with
-Oracle Database 11g behind it.
+---
 
-The full functional spec lives in
-[`docs/SlotHive-Project-Prompt.md`](docs/SlotHive-Project-Prompt.md).
+📖 Project Overview
 
-## Features
+SlotHive was built to reduce the manual process of managing presentation schedules in universities. The system provides a centralized platform where teachers can create presentation rooms and time slots, students can book available slots individually or as a group, and administrators can manage users, courses, and system activities.
 
-- **Room-based slot booking** — teachers create rooms, set weekly availability,
-  and define slot lengths. Slots are generated automatically.
-- **Individual and group bookings** — a student can book for themselves or
-  bring classmates along (group size is capped).
-- **Conflict checking** — overlapping bookings are rejected up front; the
-  conflict check runs before any booking is saved.
-- **Waitlist** — when a slot is full, students can join its waitlist.
-- **QR tokens** — each booking produces a token with a scannable QR code that
-  teachers can verify during check-in.
-- **Counseling threads & sessions** — students open counseling requests,
-  teachers schedule and log counseling sessions against them.
-- **Feedback** — students rate their teachers after sessions.
-- **Three roles** — admin, teacher, and student, each with their own dashboard.
-  Admins manage users, courses, and teacher-course assignments, and can export
-  CSV reports of bookings and analytics.
-- **Self-service account recovery** — security questions and a password reset
-  flow, no email server required.
+The application follows a role-based architecture with separate dashboards for Students, Teachers, and Admins while using Oracle Database 11g for data storage and Node.js for backend services.
 
-## Tech stack
+---
 
-| Layer      | Choice |
-|------------|--------|
-| Frontend   | HTML, CSS, vanilla JavaScript, [Tailwind CSS](https://tailwindcss.com) (CDN), Tabler Icons |
-| Backend    | Node.js, core `http` module (no Express), custom router |
-| Database   | Oracle Database 11g |
-| Driver     | `node-oracledb` in **Thick** mode |
+✨ Features
 
-Thick mode requires the Oracle Instant Client binaries on disk; 11g predates
-what the default Thin driver supports.
+👨‍🎓 Student Panel
+- Student registration and login
+- Browse available presentation rooms
+- Book individual or group presentation slots
+- QR Code booking token
+- Booking history
+- Teacher feedback and ratings
+- Counselling requests
+- Profile management
+- Profile photo upload
+- Student ID card upload
+- Notification support
 
-## Requirements
+👨‍🏫 Teacher Panel
+- Teacher login
+- Create presentation rooms
+- Automatic slot generation
+- Booking management
+- Counselling session management
+- Student feedback overview
+- Profile management
+- Profile photo upload
+- Notifications
 
-- Node.js 18 or newer
-- Oracle Database 11g — local or reachable over the network
-- Oracle Instant Client (Basic package) — required for Thick mode
+👨‍💼 Admin Panel
+- Dashboard overview
+- Student management
+- Teacher management
+- Course management
+- Teacher-course assignment
+- Room management
+- Booking monitoring
+- Activity logs
+- Notifications
+- System analytics
 
-## Setup
+---
 
-### 1. Install dependencies
+🛠 Tech Stack
+
+| Layer | Technology |
+|--------|------------|
+| Frontend | HTML5, CSS3, JavaScript |
+| UI Framework | Tailwind CSS |
+| Backend | Node.js (HTTP Module) |
+| Database | Oracle Database 11g |
+| Database Driver | node-oracledb (Thick Mode) |
+| Icons | Tabler Icons |
+
+---
+
+⚙️ Installation
+
+Clone the repository
+
+```bash
+git clone https://github.com/your-username/SlotHive.git
+cd SlotHive
+```
+
+Install dependencies
 
 ```bash
 npm install
 ```
 
-### 2. Configure the environment
+Configure environment variables
 
-```bash
-cp .env.example .env
+Create a `.env` file using `.env.example`.
+
+Example:
+
+```env
+PORT=3000
+
+DB_USER=your_database_user
+DB_PASSWORD=your_database_password
+DB_CONNECT_STRING=localhost:1521/XE
+
+ORACLE_CLIENT_LIB_DIR=C:\oracle\instantclient
+
+SESSION_SECRET=your_secure_random_secret
 ```
 
-Then open `.env` and check the values:
+Start the application
 
-- `DB_USER`, `DB_PASSWORD`, `DB_CONNECT_STRING` — your Oracle credentials and
-  the connection string (e.g. `localhost:1521/XE`). Use the actual SID or
-  service name for your instance.
-- `ORACLE_CLIENT_LIB_DIR` — the folder containing your Instant Client files.
-- `SESSION_SECRET` — a long random string used to sign session cookies. Change
-  it if you plan to expose the app beyond localhost.
-- `PORT` — default is `3000`.
+```bash
+npm start
+```
 
-### 3. Create the schema
+Open your browser:
 
-Connect to Oracle as the `SLOTHIVE` user (or a user with rights to create
-objects for it) and run the scripts in order:
+```
+http://localhost:3000
+```
+
+---
+
+🗄 Database Setup
+
+Run the SQL scripts in the following order:
 
 ```sql
 @db/01_tables.sql
@@ -89,86 +126,79 @@ objects for it) and run the scripts in order:
 @db/07_activity_log_type.sql
 ```
 
-- `04_seed_data.sql` loads the course list and the security-question bank.
-- `05_profile_uploads.sql` adds the columns used by profile photo and student
-  ID card uploads. Without it those endpoints fail with an invalid-column
-  error.
-- `06_teacher_courses.sql` adds the table used for admin-managed
-  teacher-course assignments.
-- `07_activity_log_type.sql` adds the activity-type column the admin activity
-  page groups entries by.
+After completing the database setup, start the application and create your Admin, Teacher, and Student accounts through the registration page or use the provided setup scripts if available.
 
-If you already have the database set up from an earlier run, apply only the
-scripts (of `05`–`07`) you haven't run yet.
+---
 
-### 4. Seed demo accounts
+📁 Project Structure
 
-User passwords are stored hashed, which plain SQL can't do easily, so demo
-accounts are created with a script instead:
-
-```bash
-npm run seed:users
+```text
+SlotHive/
+│
+├── db/
+│   ├── SQL scripts
+│   ├── Tables
+│   ├── Sequences
+│   └── Triggers
+│
+├── docs/
+│   └── Project documentation
+│
+├── public/
+│   ├── admin/
+│   ├── student/
+│   ├── teacher/
+│   ├── assets/
+│   ├── css/
+│   ├── js/
+│   └── shared/
+│
+├── scripts/
+│   └── Utility scripts
+│
+├── server/
+│   ├── db/
+│   ├── middleware/
+│   ├── routes/
+│   ├── uploads/
+│   └── index.js
+│
+├── .env.example
+├── package.json
+└── README.md
 ```
 
-This creates one admin, one teacher, and two students, each with a security
-question already set — so the forgot-password flow works out of the box.
-The script skips emails that already exist.
+---
 
-## Running the app
+ pages are:
 
-```bash
-npm start
-```
+- Home Page
+- Login
+- Registration
+- Student Dashboard
+- Teacher Dashboard
+- Admin Dashboard
+- Room Booking
+- Booking Management
+- Counselling
+- QR Code Token
+- Profile Page
+- Activity Log
 
-Open `http://localhost:3000` — you'll be redirected to the login page.
+---
 
-## Demo accounts
+📄 License
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@slothive.edu` | `Admin@123` |
-| Teacher | `shobon.ahmed@slothive.edu` | `Teacher@123` |
-| Student | `azizul.haque@slothive.edu` | `Student@123` |
-| Student | `rahim.uddin@slothive.edu` | `Student@123` |
+This project was developed for educational and academic purposes as a university IDP-1 project.
 
-## Security questions
+---
 
-The seeded question bank is:
+👨‍💻 Author
 
-- What is your date of birth?
-- What is your favorite place?
-- What is your favorite food?
-- What is your student ID?
-- What was the name of your first school?
-- What is your favorite teacher's name?
+Md. Azizul Haque
 
-Users can write a custom question at signup, or change their question and
-answer later from their profile (re-entering their password is required).
+Bachelor of Science in Computer Science & Engineering (CSE)
 
-## Project layout
+University of Scholars (IUS)
 
-```
-db/          Oracle DDL — tables, sequences, triggers, indexes, seed data
-server/      Node backend — routes, router, middleware, lib helpers
-public/      Static frontend — one HTML file per page, shared modules in public/shared
-scripts/     One-off scripts (demo user seeding)
-docs/        Functional spec and related notes
-```
-
-## Things to know
-
-- **Tailwind is loaded from the CDN** with an inline config, so the app has no
-  build step. For production, compile the CSS once
-  (`npx tailwindcss -i ./public/css/input.css -o ./public/css/output.css --minify`)
-  and swap the CDN `<script>` tags for a stylesheet link in every page.
-- **Signup has no email verification.** Accounts are created active
-  immediately; there is no OTP or SMTP integration in this build.
-- **Waitlists don't self-promote.** Joining a waitlist works, but when a slot
-  frees up it simply becomes bookable again — the earliest waitlisted student
-  is not moved in automatically.
-- **The QR library is fetched from a CDN** the first time a booking token is
-  opened, so pages that never show a token don't pay for it.
-- **The visual design** uses the dark theme and purple accent from the
-  approved prototype. The palette lives in `tailwind.config.js` and
-  `public/shared/tailwind-config.js` — keep the two in sync when editing it.
-# Slothive-2.0
+Project: SlotHive – University Presentation Room Booking & Counselling Management System
