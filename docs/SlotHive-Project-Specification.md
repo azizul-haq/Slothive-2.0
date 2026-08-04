@@ -807,4 +807,3 @@ Port the prototype's `tailwind.config.js` `extend.colors` (base, s1–s3, bord, 
 
 ---
 
-*End of build prompt. Anything not covered here should be flagged as a question rather than guessed.*
