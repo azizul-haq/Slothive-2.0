@@ -2,7 +2,7 @@ const oracledb = require('oracledb');
 
 const router = require('../router');
 const { withConnection } = require('../db/pool');
-const { readJsonBody, sendJson, sendError, handle, fmtDate } = require('../lib/http');
+const { readJsonBody, sendJson, sendError, handle, fmtDate, fmtTime } = require('../lib/http');
 const { requireRole, requireAuth } = require('../middleware/requireRole');
 const { logActivity } = require('../lib/activityLog');
 
@@ -156,7 +156,7 @@ router.get('/api/counseling/sessions', handle(async (req, res) => {
 
   sendJson(res, 200, { sessions: rows.rows.map((r) => ({
     id: r.SESSION_ID, title: r.TITLE, topicCategory: r.TOPIC_CATEGORY, note: r.NOTE,
-    date: fmtDate(r.SESSION_DATE), time: r.SESSION_TIME, status: r.STATUS, followUpNeeded: !!r.FOLLOW_UP_NEEDED,
+    date: fmtDate(r.SESSION_DATE), time: fmtTime(r.SESSION_TIME), status: r.STATUS, followUpNeeded: !!r.FOLLOW_UP_NEEDED,
     studentId: r.STUDENT_ID, studentName: r.STUDENT_NAME, studentCode: r.STUDENT_CODE,
   })) });
 }, 'Failed to load sessions.'));

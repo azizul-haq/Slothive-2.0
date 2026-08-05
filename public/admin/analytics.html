@@ -23,6 +23,7 @@ import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
 import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
 
 const user = await guard('admin');
 if (user) {
@@ -31,7 +32,9 @@ if (user) {
   const content = document.getElementById('page-content');
 
   const summary = await api.get('/admin/analytics/summary');
-  const { teachers } = await api.get('/admin/analytics/teacher-ratings');
+  const { teachers, comments } = await api.get('/admin/analytics/teacher-ratings');
+  let feedback = [];
+  try { ({ feedback } = await api.get('/admin/feedback')); } catch { /* endpoint may not be live yet */ }
   const t = summary.totals;
   const maxRoomBookings = Math.max(1, ...summary.topRooms.map((r) => r.bookings));
   const maxStatusCount = Math.max(1, ...summary.byStatus.map((s) => s.count));
@@ -48,6 +51,19 @@ if (user) {
   const stars = (avg) => avg == null
     ? '<span class="text-xs text-tx3">No ratings</span>'
     : `<span class="text-warn text-sm tracking-tight">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span> <span class="text-xs text-tx3">${avg.toFixed(1)}</span>`;
+
+  const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  const fullStars = (n) => '<span class="text-warn">' + '★'.repeat(n) + '</span>';
+
+  const notes = (teacherId) => {
+    const list = (comments && comments[teacherId]) || [];
+    if (!list.length) return '<span class="text-tx3">—</span>';
+    return list.slice(0, 3).map((c) => `
+      <div class="mb-2 last:mb-0">
+        <p class="text-xs text-tx2 leading-snug">${c.comment || '<span class="italic text-tx3">No note</span>'}</p>
+        <p class="text-[10px] text-tx3">${c.studentName} · ${c.rating}★ · ${fmtDate(c.createdAt)}</p>
+      </div>`).join('');
+  };
 
   content.innerHTML = `
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -83,7 +99,7 @@ if (user) {
     <div class="card overflow-x-auto">
       <h2 class="text-sm font-semibold text-tx mb-3">Teacher feedback ratings</h2>
       <table class="data">
-        <thead><tr><th>Teacher</th><th>Department</th><th>Average rating</th><th>Reviews</th></tr></thead>
+        <thead><tr><th>Teacher</th><th>Department</th><th>Average rating</th><th>Reviews</th><th>Latest feedback</th></tr></thead>
         <tbody>
           ${teachers.map((te) => `
             <tr>
@@ -91,10 +107,51 @@ if (user) {
               <td class="text-tx2">${te.department || '—'}</td>
               <td>${stars(te.average)}</td>
               <td class="text-tx2">${te.ratings}</td>
-            </tr>`).join('') || `<tr><td colspan="4" class="py-8 text-center text-tx3">No feedback recorded yet.</td></tr>`}
+              <td class="text-tx2 min-w-[220px]">${notes(te.id)}</td>
+            </tr>`).join('') || `<tr><td colspan="5" class="py-8 text-center text-tx3">No feedback recorded yet.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card overflow-x-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-tx">Feedback list</h2>
+        <span class="text-xs text-tx3">${feedback.length} entries</span>
+      </div>
+      <table class="data">
+        <thead><tr>
+          <th>Student ID</th><th>Student Name</th><th>Teacher</th><th>Rating</th><th>Feedback</th><th>Date</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody>
+          ${feedback.map((f) => `
+            <tr>
+              <td class="text-tx font-medium">${f.studentId}</td>
+              <td class="text-tx2">${f.studentName}</td>
+              <td class="text-tx2">${f.teacherName}</td>
+              <td class="whitespace-nowrap">${fullStars(f.rating)}</td>
+              <td class="text-tx2 min-w-[220px]">${f.comment || '<span class="italic text-tx3">—</span>'}</td>
+              <td class="text-tx2 whitespace-nowrap">${fmtDate(f.createdAt)}</td>
+              <td><span class="chip ${f.status === 'active' ? 'chip-ok' : 'chip-danger'} capitalize">${f.status}</span></td>
+              <td>
+                <button data-del-feedback="${f.id}" title="Delete feedback" class="text-danger hover:text-danger/70" aria-label="Delete feedback">
+                  <i class="ti ti-trash"></i>
+                </button>
+              </td>
+            </tr>`).join('') || `<tr><td colspan="8" class="py-8 text-center text-tx3">No feedback recorded yet.</td></tr>`}
         </tbody>
       </table>
     </div>`;
+
+  content.querySelectorAll('[data-del-feedback]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('Delete this feedback?')) return;
+      try {
+        await api.del(`/admin/feedback/${btn.dataset.delFeedback}`);
+        showToast('Feedback deleted.', 'ok');
+        location.reload();
+      } catch (err) { showToast(err.message, 'danger'); }
+    });
+  });
 }
 </script>
 </body>

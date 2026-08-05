@@ -8,6 +8,7 @@ const securityAnswer = require('../lib/securityAnswer');
 const { randomToken } = require('../lib/token');
 const session = require('../middleware/session');
 const { logActivity } = require('../lib/activityLog');
+const { notifyAdmins } = require('../lib/notify');
 
 const RESET_ATTEMPT_LIMIT = 5;
 const RESET_LOCK_MINUTES = 15;
@@ -86,6 +87,7 @@ router.post('/api/auth/signup', handle(async (req, res) => {
       action: `${fullName} registered as a ${role}`,
       entityType: 'user', entityId: id,
     });
+    await notifyAdmins(conn, 'new_registration', `New ${role} registered: ${fullName}.`);
     await conn.commit();
     return id;
   });

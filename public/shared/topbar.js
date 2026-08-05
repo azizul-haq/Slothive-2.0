@@ -65,7 +65,7 @@ export async function mountTopbar(user, { title = '' } = {}) {
                   <i class="ti ti-bell text-tx3 mt-0.5"></i>
                   <div>
                     <p class="text-sm text-tx">${n.message}</p>
-                    <p class="text-xs text-tx3 mt-1">${new Date(n.createdAt).toLocaleString()}</p>
+                    <p class="text-xs text-tx3 mt-1">${new Date(n.createdAt).toLocaleString(undefined, { hour12: true })}</p>
                   </div>
                 </div>`).join('')
             : `<div class="px-4 py-6 text-center text-sm text-tx3">No notifications yet.</div>`}

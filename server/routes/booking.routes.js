@@ -2,10 +2,11 @@ const oracledb = require('oracledb');
 
 const router = require('../router');
 const { withConnection } = require('../db/pool');
-const { readJsonBody, sendJson, sendError, httpError, handle, fmtDate } = require('../lib/http');
+const { readJsonBody, sendJson, sendError, httpError, handle, fmtDate, fmtTime } = require('../lib/http');
 const { requireAuth, requireRole } = require('../middleware/requireRole');
 const { bookingToken } = require('../lib/token');
 const { logActivity } = require('../lib/activityLog');
+const { notifyUser, notifyAdmins } = require('../lib/notify');
 
 const MAX_GROUP_SIZE = 5;
 
@@ -23,7 +24,9 @@ router.post('/api/bookings', handle(async (req, res) => {
   const booking = await withConnection(async (conn) => {
     // Lock the slot row so two students can't book it simultaneously.
     const slotResult = await conn.execute(
-      `SELECT s.slot_id, s.status, r.course_id FROM slots s JOIN rooms r ON r.room_id = s.room_id
+      `SELECT s.slot_id, s.status, r.course_id, r.teacher_id, c.course_name
+         FROM slots s JOIN rooms r ON r.room_id = s.room_id
+         JOIN courses c ON c.course_id = r.course_id
         WHERE s.slot_id = :slotId FOR UPDATE`,
       { slotId }
     );
@@ -76,6 +79,11 @@ router.post('/api/bookings', handle(async (req, res) => {
       { userId: req.user.id, msg: `Your booking (${token}) is confirmed.` }
     );
 
+    const student = await conn.execute(`SELECT full_name FROM users WHERE user_id = :id`, { id: req.user.id });
+    const studentName = student.rows[0].FULL_NAME;
+    await notifyUser(conn, slot.TEACHER_ID, 'new_booking', `New booking (${token}) — ${slot.COURSE_NAME}.`);
+    await notifyAdmins(conn, 'new_booking', `New booking (${token}) by ${studentName} — ${slot.COURSE_NAME}.`);
+
     await logActivity(conn, {
       actorUserId: req.user.id, activityType: 'Slot Booked',
       action: `Booked slot #${slotId} — token ${token}`, entityType: 'booking', entityId: bookingId,
@@ -107,7 +115,7 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
   );
   sendJson(res, 200, { bookings: rows.rows.map((r) => ({
     id: r.BOOKING_ID, type: r.BOOKING_TYPE, topic: r.TOPIC, token: r.TOKEN, status: r.STATUS,
-    date: fmtDate(r.SESSION_DATE), startTime: r.START_TIME, endTime: r.END_TIME, roomNumber: r.ROOM_NUMBER,
+    date: fmtDate(r.SESSION_DATE), startTime: fmtTime(r.START_TIME), endTime: fmtTime(r.END_TIME), roomNumber: r.ROOM_NUMBER,
     courseName: r.COURSE_NAME, courseCode: r.COURSE_CODE, teacherId: r.TEACHER_ID, teacherName: r.TEACHER_NAME,
   })) });
 }, 'Failed to load bookings.'));
@@ -137,7 +145,7 @@ router.get('/api/bookings/token/:token', handle(async (req, res) => {
   sendJson(res, 200, {
     booking: {
       id: b.BOOKING_ID, type: b.BOOKING_TYPE, topic: b.TOPIC, token: b.TOKEN, status: b.STATUS,
-      date: fmtDate(b.SESSION_DATE), startTime: b.START_TIME, endTime: b.END_TIME, roomNumber: b.ROOM_NUMBER,
+      date: fmtDate(b.SESSION_DATE), startTime: fmtTime(b.START_TIME), endTime: fmtTime(b.END_TIME), roomNumber: b.ROOM_NUMBER,
       courseName: b.COURSE_NAME,
     },
   });
@@ -147,7 +155,13 @@ router.patch('/api/bookings/:id/cancel', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
   await withConnection(async (conn) => {
     const result = await conn.execute(
-      `SELECT b.student_id, b.slot_id, b.status FROM bookings b WHERE b.booking_id = :id`,
+      `SELECT b.student_id, b.slot_id, b.status, b.token,
+              r.teacher_id, c.course_name
+         FROM bookings b
+         JOIN slots s ON s.slot_id = b.slot_id
+         JOIN rooms r ON r.room_id = s.room_id
+         JOIN courses c ON c.course_id = r.course_id
+        WHERE b.booking_id = :id`,
       { id: req.params.id }
     );
     if (result.rows.length === 0) throw httpError(404, 'Booking not found.');
@@ -170,6 +184,7 @@ router.patch('/api/bookings/:id/cancel', handle(async (req, res) => {
 
     await conn.execute(`UPDATE bookings SET status = 'cancelled' WHERE booking_id = :id`, { id: req.params.id });
     await conn.execute(`UPDATE slots SET status = 'open' WHERE slot_id = :slotId`, { slotId: b.SLOT_ID });
+    await notifyUser(conn, b.TEACHER_ID, 'booking_cancelled', `Booking (${b.TOKEN}) — ${b.COURSE_NAME} was cancelled.`);
     await logActivity(conn, {
       actorUserId: req.user.id, activityType: 'Booking Cancelled',
       action: `Cancelled booking #${req.params.id}`, entityType: 'booking', entityId: Number(req.params.id),
@@ -220,7 +235,7 @@ router.get('/api/teacher/bookings', handle(async (req, res) => {
   );
   sendJson(res, 200, { bookings: rows.rows.map((r) => ({
     id: r.BOOKING_ID, type: r.BOOKING_TYPE, topic: r.TOPIC, token: r.TOKEN, status: r.STATUS,
-    date: fmtDate(r.SESSION_DATE), startTime: r.START_TIME, endTime: r.END_TIME, roomId: r.ROOM_ID, roomNumber: r.ROOM_NUMBER,
+    date: fmtDate(r.SESSION_DATE), startTime: fmtTime(r.START_TIME), endTime: fmtTime(r.END_TIME), roomId: r.ROOM_ID, roomNumber: r.ROOM_NUMBER,
     courseName: r.COURSE_NAME, studentName: r.STUDENT_NAME,
   })) });
 }, 'Failed to load bookings.'));

@@ -59,7 +59,7 @@ if (user) {
               <td class="py-3 pr-4">${e.role ? `<span class="badge ${ROLE_BADGE[e.role] || 'badge-neutral'}">${e.role}</span>` : '—'}</td>
               <td class="py-3 pr-4 text-tx2 max-w-md">${e.description}</td>
               <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleDateString()}</td>
-              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleTimeString()}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleTimeString(undefined, { hour12: true })}</td>
             </tr>`;
           }).join('')}
         </tbody>

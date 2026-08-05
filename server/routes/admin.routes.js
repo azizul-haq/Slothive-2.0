@@ -1,6 +1,6 @@
 const router = require('../router');
 const { withConnection } = require('../db/pool');
-const { readJsonBody, sendJson, sendError, httpError, handle, fmtDate } = require('../lib/http');
+const { readJsonBody, sendJson, sendError, httpError, handle, fmtDate, fmtTime } = require('../lib/http');
 const { requireRole } = require('../middleware/requireRole');
 const { destroyAllSessionsForUser } = require('../middleware/session');
 const { logActivity } = require('../lib/activityLog');
@@ -208,7 +208,7 @@ router.get('/api/admin/bookings', handle(async (req, res) => {
   sendJson(res, 200, { bookings: rows.rows.map((r) => ({
     id: r.BOOKING_ID, token: r.TOKEN, status: r.STATUS, type: r.BOOKING_TYPE,
     studentName: r.STUDENT_NAME, teacherName: r.TEACHER_NAME, roomNumber: r.ROOM_NUMBER,
-    courseName: r.COURSE_NAME, date: fmtDate(r.SESSION_DATE), startTime: r.START_TIME, endTime: r.END_TIME,
+    courseName: r.COURSE_NAME, date: fmtDate(r.SESSION_DATE), startTime: fmtTime(r.START_TIME), endTime: fmtTime(r.END_TIME),
   })) });
 }, 'Failed to load bookings.'));
 
@@ -241,20 +241,79 @@ router.get('/api/admin/analytics/summary', handle(async (req, res) => {
 
 router.get('/api/admin/analytics/teacher-ratings', handle(async (req, res) => {
   if (!requireRole(req, res, ['admin'])) return;
-  const rows = await withConnection((conn) =>
-    conn.execute(
-      `SELECT u.full_name AS teacher, t.department, COUNT(f.feedback_id) AS ratings,
+  const result = await withConnection(async (conn) => {
+    const rows = await conn.execute(
+      `SELECT t.teacher_id, u.full_name AS teacher, t.department, COUNT(f.feedback_id) AS ratings,
               ROUND(AVG(f.rating), 2) AS avg_rating
          FROM teachers t JOIN users u ON u.user_id = t.teacher_id
          LEFT JOIN feedback f ON f.teacher_id = t.teacher_id
-        GROUP BY u.full_name, t.department
+        GROUP BY t.teacher_id, u.full_name, t.department
         ORDER BY avg_rating DESC NULLS LAST, u.full_name`
+    );
+    const feedback = await conn.execute(
+      `SELECT f.teacher_id, f.rating, f.feedback_comment, f.created_at,
+              u.full_name AS student_name
+         FROM feedback f
+         JOIN students st ON st.student_id = f.student_id
+         JOIN users u ON u.user_id = st.student_id
+        ORDER BY f.created_at DESC`
+    );
+    const comments = new Map();
+    for (const r of feedback.rows) {
+      if (!comments.has(r.TEACHER_ID)) comments.set(r.TEACHER_ID, []);
+      comments.get(r.TEACHER_ID).push({
+        rating: r.RATING, comment: r.FEEDBACK_COMMENT,
+        studentName: r.STUDENT_NAME, createdAt: r.CREATED_AT,
+      });
+    }
+    return {
+      teachers: rows.rows.map((r) => ({
+        id: r.TEACHER_ID, name: r.TEACHER, department: r.DEPARTMENT,
+        ratings: r.RATINGS, average: r.AVG_RATING,
+      })),
+      comments: Object.fromEntries(comments),
+    };
+  });
+  sendJson(res, 200, result);
+}, 'Failed to load teacher ratings.'));
+
+router.get('/api/admin/feedback', handle(async (req, res) => {
+  if (!requireRole(req, res, ['admin'])) return;
+  const rows = await withConnection((conn) =>
+    conn.execute(
+      `SELECT f.feedback_id, st.student_code, su.full_name AS student_name,
+              tu.full_name AS teacher_name, f.rating, f.feedback_comment, f.created_at, su.status
+         FROM feedback f
+         JOIN students st ON st.student_id = f.student_id
+         JOIN users su ON su.user_id = st.student_id
+         JOIN teachers t ON t.teacher_id = f.teacher_id
+         JOIN users tu ON tu.user_id = t.teacher_id
+        ORDER BY f.created_at DESC`
     )
   );
-  sendJson(res, 200, { teachers: rows.rows.map((r) => ({
-    name: r.TEACHER, department: r.DEPARTMENT, ratings: r.RATINGS, average: r.AVG_RATING,
+  sendJson(res, 200, { feedback: rows.rows.map((r) => ({
+    id: r.FEEDBACK_ID, studentId: r.STUDENT_CODE, studentName: r.STUDENT_NAME, teacherName: r.TEACHER_NAME,
+    rating: r.RATING, comment: r.FEEDBACK_COMMENT, createdAt: r.CREATED_AT, status: r.STATUS,
   })) });
-}, 'Failed to load teacher ratings.'));
+}, 'Failed to load feedback.'));
+
+router.del('/api/admin/feedback/:id', handle(async (req, res) => {
+  if (!requireRole(req, res, ['admin'])) return;
+  await withConnection(async (conn) => {
+    const result = await conn.execute(
+      `SELECT feedback_id FROM feedback WHERE feedback_id = :id`,
+      { id: req.params.id }
+    );
+    if (result.rows.length === 0) throw httpError(404, 'Feedback not found.');
+    await conn.execute(`DELETE FROM feedback WHERE feedback_id = :id`, { id: req.params.id });
+    await logActivity(conn, {
+      actorUserId: req.user.id, activityType: 'Feedback Deleted',
+      action: `Deleted feedback #${req.params.id}`, entityType: 'feedback', entityId: Number(req.params.id),
+    });
+    await conn.commit();
+  });
+  sendJson(res, 200, { message: 'Feedback deleted.' });
+}, 'Failed to delete feedback.'));
 
 router.get('/api/admin/activity-log', handle(async (req, res) => {
   if (!requireRole(req, res, ['admin'])) return;

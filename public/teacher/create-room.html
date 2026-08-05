@@ -36,7 +36,7 @@ if (user) {
 
   content.innerHTML = `
     <div class="card space-y-4">
-      <div><label class="label">Room number</label><input id="room-number" class="input" placeholder="e.g. NAC 512" /></div>
+      <div><label class="label">Room number</label><input id="room-number" class="input" placeholder="e.g. 902" /></div>
 
       <div>
         <label class="label">Course</label>
@@ -150,7 +150,12 @@ if (user) {
   function generateSlotsPreview(start, end, duration) {
     if (!start || !end || !duration || duration < 10) return [];
     const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-    const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const fmt = (m) => {
+      const h = Math.floor(m / 60), mins = m % 60;
+      const period = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return `${h12}:${String(mins).padStart(2, '0')} ${period}`;
+    };
     const startMin = toMin(start), endMin = toMin(end);
     const slots = [];
     let t = startMin;

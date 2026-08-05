@@ -61,4 +61,17 @@ function fmtDate(d) {
   return `${y}-${m}-${day}`;
 }
 
-module.exports = { readJsonBody, sendJson, sendError, httpError, handle, fmtDate };
+// Times are stored as VARCHAR2(5) in 24-hour "HH:MM" form. Re-format to
+// 12-hour "h:MM AM/PM" for display, leaving already-formatted values alone.
+function fmtTime(t) {
+  if (t == null) return t;
+  const str = String(t).trim();
+  if (!str || /[ap]m$/i.test(str)) return str;
+  const [h, m] = str.split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return str;
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+module.exports = { readJsonBody, sendJson, sendError, httpError, handle, fmtDate, fmtTime };

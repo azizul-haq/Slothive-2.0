@@ -3,6 +3,7 @@ const { withConnection } = require('../db/pool');
 const { readJsonBody, sendJson, sendError, httpError, handle } = require('../lib/http');
 const { requireRole, requireAuth } = require('../middleware/requireRole');
 const { logActivity } = require('../lib/activityLog');
+const { notifyUser } = require('../lib/notify');
 
 router.post('/api/feedback', handle(async (req, res) => {
   if (!requireRole(req, res, ['student'])) return;
@@ -26,6 +27,8 @@ router.post('/api/feedback', handle(async (req, res) => {
       `INSERT INTO feedback (student_id, teacher_id, rating, feedback_comment) VALUES (:sid, :tid, :rating, :feedback_comment)`,
       { sid: req.user.id, tid: teacherId, rating, feedback_comment: comment || null }
     );
+    const student = await conn.execute(`SELECT full_name FROM users WHERE user_id = :id`, { id: req.user.id });
+    await notifyUser(conn, teacherId, 'new_feedback', `You received ${rating}★ feedback from ${student.rows[0].FULL_NAME}.`);
     await logActivity(conn, {
       actorUserId: req.user.id, activityType: 'Feedback Submitted',
       action: `Submitted feedback for teacher #${teacherId}`, entityType: 'feedback', entityId: Number(teacherId),

@@ -2,7 +2,7 @@ const oracledb = require('oracledb');
 
 const router = require('../router');
 const { withConnection } = require('../db/pool');
-const { readJsonBody, sendJson, sendError, httpError, handle, fmtDate } = require('../lib/http');
+const { readJsonBody, sendJson, sendError, httpError, handle, fmtDate, fmtTime } = require('../lib/http');
 const { requireAuth, requireRole } = require('../middleware/requireRole');
 const { logActivity } = require('../lib/activityLog');
 
@@ -65,12 +65,12 @@ router.get('/api/rooms', handle(async (req, res) => {
         slotBinds
       );
       for (const s of slotResult.rows) {
-        (slotsByRoom[s.ROOM_ID] ||= []).push({ id: s.SLOT_ID, start: s.START_TIME, end: s.END_TIME, status: s.STATUS });
+        (slotsByRoom[s.ROOM_ID] ||= []).push({ id: s.SLOT_ID, start: fmtTime(s.START_TIME), end: fmtTime(s.END_TIME), status: s.STATUS });
       }
     }
 
     return result.rows.map((r) => ({
-      id: r.ROOM_ID, roomNumber: r.ROOM_NUMBER, date: fmtDate(r.SESSION_DATE), startTime: r.START_TIME, endTime: r.END_TIME,
+      id: r.ROOM_ID, roomNumber: r.ROOM_NUMBER, date: fmtDate(r.SESSION_DATE), startTime: fmtTime(r.START_TIME), endTime: fmtTime(r.END_TIME),
       slotDurationMin: r.SLOT_DURATION_MIN, status: r.STATUS,
       course: { id: r.COURSE_ID, name: r.COURSE_NAME, code: r.COURSE_CODE, department: r.DEPARTMENT },
       teacher: { id: r.TEACHER_ID, name: r.TEACHER_NAME },
@@ -95,7 +95,7 @@ router.get('/api/rooms/:id/conflict-check', handle(async (req, res) => {
           AND start_time < :en AND end_time > :st`,
       { teacherId: req.user.id, dt: date, st: start, en: end, excludeId }
     );
-    const out = myOverlap.rows.map((c) => `Room ${c.ROOM_NUMBER} (${c.START_TIME}–${c.END_TIME}) overlaps your schedule.`);
+    const out = myOverlap.rows.map((c) => `Room ${c.ROOM_NUMBER} (${fmtTime(c.START_TIME)}–${fmtTime(c.END_TIME)}) overlaps your schedule.`);
 
     if (room) {
       const sameRoom = await conn.execute(
@@ -108,8 +108,8 @@ router.get('/api/rooms/:id/conflict-check', handle(async (req, res) => {
       );
       for (const c of sameRoom.rows) {
         out.push(c.TEACHER_ID === req.user.id
-          ? `Room ${room} (${c.START_TIME}–${c.END_TIME}) overlaps your schedule.`
-          : `Room ${room} is already scheduled for ${c.START_TIME}–${c.END_TIME} on this date.`);
+          ? `Room ${room} (${fmtTime(c.START_TIME)}–${fmtTime(c.END_TIME)}) overlaps your schedule.`
+          : `Room ${room} is already scheduled for ${fmtTime(c.START_TIME)}–${fmtTime(c.END_TIME)} on this date.`);
       }
     }
     return out;
@@ -176,7 +176,7 @@ router.post('/api/rooms', handle(async (req, res) => {
     return newRoomId;
   });
 
-  sendJson(res, 201, { roomId, slotCount: slots.length, slots });
+  sendJson(res, 201, { roomId, slotCount: slots.length, slots: slots.map((s) => ({ start: fmtTime(s.start), end: fmtTime(s.end) })) });
 }, 'Failed to create room.'));
 
 router.put('/api/rooms/:id', handle(async (req, res) => {

@@ -31,7 +31,7 @@ if (user) {
   await mountTopbar(user, { title: 'Dashboard' });
   const content = document.getElementById('page-content');
 
-  const [{ rooms }, { bookings }, { average, count }] = await Promise.all([
+  const [{ rooms }, { bookings }, { average, count, feedback }] = await Promise.all([
     api.get('/rooms'),
     api.get('/teacher/bookings'),
     api.get(`/feedback/teacher/${user.id}`),
@@ -106,6 +106,24 @@ if (user) {
             </div>`;
         }).join('') || `<p class="text-sm text-tx3">No active rooms yet.</p>`}
       </div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-tx">Student feedback</h2>
+        <span class="text-xs text-tx3">${count} review${count === 1 ? '' : 's'}</span>
+      </div>
+      ${feedback.length === 0 ? `<p class="text-sm text-tx3">No feedback yet.</p>` : `
+        <div class="space-y-3">
+          ${feedback.map((f) => `
+            <div class="border border-bord rounded-lg px-4 py-3">
+              <div class="flex items-center gap-2 mb-1">
+                <span class="text-warn text-sm tracking-tight">${'★'.repeat(f.rating)}</span>
+                <span class="text-xs text-tx3">${new Date(f.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+              </div>
+              <p class="text-sm text-tx2">${f.comment || '<span class="italic text-tx3">No note</span>'}</p>
+            </div>`).join('')}
+        </div>`}
     </div>`;
 
   content.querySelectorAll('[data-complete]').forEach((btn) => {

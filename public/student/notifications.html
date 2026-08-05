@@ -42,7 +42,7 @@ if (user) {
             <i class="ti ti-bell text-accent2 text-lg mt-0.5"></i>
             <div>
               <p class="text-sm text-tx">${n.message}</p>
-              <p class="text-xs text-tx3 mt-1">${new Date(n.createdAt).toLocaleString()}</p>
+              <p class="text-xs text-tx3 mt-1">${new Date(n.createdAt).toLocaleString(undefined, { hour12: true })}</p>
             </div>
           </div>`).join('')}
       </div>`}
