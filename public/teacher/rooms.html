@@ -22,7 +22,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { todayStr } from '../shared/dates.js';
 
@@ -44,7 +44,7 @@ if (user) {
       <div class="card flex flex-wrap items-center gap-3">
         <div class="relative flex-1 min-w-[200px]">
           <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
-          <input id="room-search" class="input pl-9" placeholder="Search your rooms by room number" value="${q}" />
+          <input id="room-search" class="input pl-9" placeholder="Search your rooms by room number" value="${escapeHtml(q)}" />
         </div>
         <a href="create-room.html" class="btn btn-primary text-xs"><i class="ti ti-square-plus"></i> Create room</a>
       </div>
@@ -68,17 +68,22 @@ if (user) {
           <div class="card">
             <div class="flex items-start justify-between mb-3">
               <div>
-                <p class="text-tx font-medium">${r.course.name} — Room ${r.roomNumber}</p>
-                <p class="text-sm text-tx2">${r.date} · ${r.startTime}–${r.endTime} · ${r.slots.length} slots</p>
+                <div class="flex items-center gap-2">
+                  <p class="text-tx font-medium">${escapeHtml(r.course.name)} — Room ${escapeHtml(r.roomNumber)}</p>
+                  ${r.isMaintenance ? `<span class="chip chip-danger flex items-center gap-1 text-[10px]"><i class="ti ti-tools text-xs"></i> Maintenance</span>` : ''}
+                  ${r.isBlackout ? `<span class="chip chip-warn flex items-center gap-1 text-[10px]"><i class="ti ti-calendar-off text-xs"></i> Blackout</span>` : ''}
+                </div>
+                <p class="text-sm text-tx2">${escapeHtml(r.date)} · ${escapeHtml(r.startTime)}–${escapeHtml(r.endTime)} · ${r.slots.length} slots</p>
+                ${r.isMaintenance && r.maintenanceNote ? `<p class="text-xs text-danger mt-1 italic">${escapeHtml(r.maintenanceNote)}</p>` : ''}
               </div>
               <div class="flex gap-2">
-                <button data-view="${r.id}" class="btn btn-ghost text-xs">View bookings</button>
-                <button data-edit="${r.id}" data-room="${r.roomNumber}" class="btn btn-secondary text-xs">Edit</button>
-                <button data-delete="${r.id}" class="btn btn-danger text-xs">Archive</button>
+                <button data-view="${encodeURIComponent(r.id)}" class="btn btn-ghost text-xs">View bookings</button>
+                <button data-edit="${encodeURIComponent(r.id)}" data-room="${escapeHtml(r.roomNumber)}" class="btn btn-secondary text-xs">Edit</button>
+                <button data-delete="${encodeURIComponent(r.id)}" class="btn btn-danger text-xs">Archive</button>
               </div>
             </div>
             <div class="grid grid-cols-6 sm:grid-cols-10 gap-2">
-              ${r.slots.map((s) => `<span class="slot-pill ${s.status === 'open' ? 'slot-open' : 'slot-booked'}">${s.start}–${s.end}</span>`).join('')}
+              ${r.slots.map((s) => `<span class="slot-pill ${s.status === 'open' ? 'slot-open' : 'slot-booked'}">${escapeHtml(s.start)}–${escapeHtml(s.end)}</span>`).join('')}
             </div>
           </div>`).join('')}
       </div>`;

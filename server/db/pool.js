@@ -5,6 +5,7 @@ const oracledb = require('oracledb');
 
 oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
 oracledb.autoCommit = false;
+oracledb.fetchAsString = [oracledb.CLOB];
 
 let pool = null;
 let thickInitialized = false;
@@ -45,6 +46,13 @@ async function withConnection(work) {
   const conn = await pool.getConnection();
   try {
     return await work(conn);
+  } catch (err) {
+    try {
+      await conn.rollback();
+    } catch (rbErr) {
+      console.error('Error rolling back DB transaction:', rbErr);
+    }
+    throw err;
   } finally {
     try {
       await conn.close();

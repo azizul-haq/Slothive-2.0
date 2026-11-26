@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Reports — SlotHive</title>
+<title>Reports — SlotHive Admin</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -11,42 +11,475 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
-<body class="flex">
+<body class="flex bg-s0 text-tx">
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full">
+      <div id="loading-spinner" class="flex items-center justify-center min-h-[350px]">
+        <div class="flex flex-col items-center gap-3 text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-3xl text-accent"></i>
+          <span class="text-xs font-medium">Loading reports dashboard…</span>
+        </div>
+      </div>
+    </main>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast, renderPagination } from '../shared/ui.js';
 
-const user = await guard('admin');
-if (user) {
-  mountSidebar('admin');
-  await mountTopbar(user, { title: 'Reports' });
+try {
+  const user = await guard('admin');
+  if (user) {
+    mountSidebar('admin');
+    await mountTopbar(user, { title: 'Reports' });
+    const content = document.getElementById('page-content');
+
+    const REPORT_TABS = [
+      { id: 'workload', name: 'Faculty Workload', title: 'Faculty Workload' },
+      { id: 'room-usage', name: 'Room Usage', title: 'Room Usage' },
+      { id: 'teacher-activity', name: 'Teacher Activity', title: 'Teacher Activity' },
+      { id: 'student-history', name: 'Student History', title: 'Student History' },
+      { id: 'course-wise', name: 'Course-wise', title: 'Course-wise' },
+      { id: 'daily', name: 'Daily', title: 'Daily Trends' },
+      { id: 'monthly', name: 'Monthly', title: 'Monthly Volume' },
+    ];
+
+    // State
+    let activeType = 'workload';
+    let activeStartDate = '';
+    let activeEndDate = '';
+    let previewData = null;
+    let currentPage = 1;
+    const pageLimit = 20;
+    let sortCol = null;
+    let sortAsc = true;
+    let tableSearchQuery = '';
+
+    function fmtDateStr(d) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function getSemesterDates() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = now.getMonth();
+      if (month >= 0 && month <= 4) {
+        return { start: `${year}-01-01`, end: `${year}-05-31` };
+      } else if (month >= 5 && month <= 7) {
+        return { start: `${year}-06-01`, end: `${year}-08-31` };
+      } else {
+        return { start: `${year}-09-01`, end: `${year}-12-31` };
+      }
+    }
+
+    content.innerHTML = `
+      <!-- Top Header & Export Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-tx">Reports</h2>
+          <p class="text-xs text-tx3">Generate and export system reports.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-export-csv" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-sm">
+            <i class="ti ti-file-text text-sm"></i>
+            <span>Export CSV</span>
+          </button>
+          <button id="btn-export-xlsx" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-sm text-emerald-500">
+            <i class="ti ti-file-spreadsheet text-sm"></i>
+            <span>Export Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Report Tab Bar (Compact Horizontal Segmented Tab Bar) -->
+      <div class="flex flex-wrap items-center gap-1.5 p-1 bg-s1 border border-bord rounded-xl w-fit">
+        ${REPORT_TABS.map((r) => `
+          <button class="report-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none ${r.id === activeType ? 'bg-primary text-white shadow-sm font-semibold' : 'text-tx2 hover:text-tx hover:bg-s2'}" data-type="${r.id}">
+            ${r.name}
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- Filter Controls & Presets Bar -->
+      <div class="card p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-tx3 font-medium whitespace-nowrap">From</label>
+            <input id="input-start-date" type="date" class="input py-1.5 px-2.5 text-xs w-36" />
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-tx3 font-medium whitespace-nowrap">To</label>
+            <input id="input-end-date" type="date" class="input py-1.5 px-2.5 text-xs w-36" />
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-tx3 font-medium whitespace-nowrap">Dept</label>
+            <select id="select-dept" class="input py-1.5 px-2.5 text-xs w-36">
+              <option value="all">All Departments</option>
+              <option value="CSE">CSE</option>
+              <option value="EEE">EEE</option>
+              <option value="BBA">BBA</option>
+              <option value="ENG">ENG</option>
+            </select>
+          </div>
+          <button id="btn-preview" class="btn btn-primary text-xs px-3.5 py-1.5 flex items-center gap-1.5 shadow-sm">
+            <i class="ti ti-filter text-xs"></i>
+            <span>Apply</span>
+          </button>
+        </div>
+
+        <!-- Subtle Presets -->
+        <div class="flex items-center gap-1.5">
+          <button class="preset-btn px-2.5 py-1 rounded text-[11px] border border-bord bg-s2 text-tx2 hover:border-primary hover:text-primary transition-colors cursor-pointer" data-preset="7d">7 Days</button>
+          <button class="preset-btn px-2.5 py-1 rounded text-[11px] border border-bord bg-s2 text-tx2 hover:border-primary hover:text-primary transition-colors cursor-pointer" data-preset="month">This Month</button>
+          <button class="preset-btn px-2.5 py-1 rounded text-[11px] border border-bord bg-s2 text-tx2 hover:border-primary hover:text-primary transition-colors cursor-pointer" data-preset="semester">Semester</button>
+          <button class="preset-btn px-2.5 py-1 rounded text-[11px] border border-bord bg-s2 text-tx3 hover:border-primary hover:text-tx transition-colors cursor-pointer" data-preset="all">All Time</button>
+        </div>
+      </div>
+
+      <!-- Preview Results Card -->
+      <div class="card overflow-hidden space-y-3">
+        <!-- Preview Header -->
+        <div class="p-4 border-b border-bord flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-2">
+            <h3 id="preview-report-title" class="font-semibold text-sm text-tx">Faculty Workload</h3>
+            <span id="preview-total-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">0 rows</span>
+            <p id="preview-range-desc" class="hidden"></p>
+          </div>
+
+          <!-- Client search in preview -->
+          <div class="relative w-full max-w-xs">
+            <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3 text-xs"></i>
+            <input id="preview-search" class="input pl-8 py-1.5 text-xs w-full" placeholder="Quick filter preview rows..." />
+          </div>
+        </div>
+
+        <!-- Table Viewport with Horizontal Scroll and Non-Wrapping Headers -->
+        <div class="overflow-x-auto">
+          <table class="table-compact w-full text-left text-xs">
+            <thead id="preview-thead" class="bg-s2 border-b border-bord text-tx3 uppercase tracking-wider font-semibold text-[10px]">
+              <tr>
+                <th class="py-3 px-4 whitespace-nowrap">Column</th>
+              </tr>
+            </thead>
+            <tbody id="preview-tbody" class="divide-y divide-bord">
+              <tr>
+                <td class="text-center py-12 text-tx3">
+                  <i class="ti ti-chart-dots text-3xl mb-2 inline-block opacity-40"></i>
+                  <p>Click "Apply" to inspect report data.</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div id="preview-pagination" class="border-t border-bord p-4"></div>
+      </div>
+    `;
+
+    // Attach Report Tab Listeners
+    document.querySelectorAll('.report-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.report-tab').forEach((t) => {
+          t.classList.remove('bg-primary', 'text-white', 'shadow-sm', 'font-semibold');
+          t.classList.add('text-tx2', 'hover:text-tx', 'hover:bg-s2');
+        });
+        tab.classList.remove('text-tx2', 'hover:text-tx', 'hover:bg-s2');
+        tab.classList.add('bg-primary', 'text-white', 'shadow-sm', 'font-semibold');
+
+        activeType = tab.getAttribute('data-type');
+        currentPage = 1;
+        sortCol = null;
+        loadPreview();
+      });
+    });
+
+    // Attach Preset buttons
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = btn.getAttribute('data-preset');
+        const startInput = document.getElementById('input-start-date');
+        const endInput = document.getElementById('input-end-date');
+
+        if (preset === '7d') {
+          const end = new Date();
+          const start = new Date(Date.now() - 6 * 86400000);
+          startInput.value = fmtDateStr(start);
+          endInput.value = fmtDateStr(end);
+        } else if (preset === 'month') {
+          const end = new Date();
+          const start = new Date(end.getFullYear(), end.getMonth(), 1);
+          startInput.value = fmtDateStr(start);
+          endInput.value = fmtDateStr(end);
+        } else if (preset === 'semester') {
+          const sem = getSemesterDates();
+          startInput.value = sem.start;
+          endInput.value = sem.end;
+        } else if (preset === 'all') {
+          startInput.value = '';
+          endInput.value = '';
+        }
+
+        activeStartDate = startInput.value;
+        activeEndDate = endInput.value;
+        currentPage = 1;
+        loadPreview();
+      });
+    });
+
+    // Load preview data from server
+    async function loadPreview() {
+      const startVal = document.getElementById('input-start-date')?.value || '';
+      const endVal = document.getElementById('input-end-date')?.value || '';
+
+      if (startVal && endVal && startVal > endVal) {
+        showToast('Start date cannot be after end date.', 'error');
+        return;
+      }
+
+      activeStartDate = startVal;
+      activeEndDate = endVal;
+
+      const meta = REPORT_TABS.find((r) => r.id === activeType);
+      const titleEl = document.getElementById('preview-report-title');
+      if (titleEl) titleEl.textContent = meta ? meta.name : activeType;
+
+      const rangeDescEl = document.getElementById('preview-range-desc');
+      if (rangeDescEl) {
+        rangeDescEl.textContent = activeStartDate && activeEndDate
+          ? `Date window: ${activeStartDate} to ${activeEndDate}`
+          : 'All historical records';
+      }
+
+      const tbody = document.getElementById('preview-tbody');
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td class="text-center py-12 text-tx3">
+              <i class="ti ti-loader animate-spin text-xl text-primary inline-block mb-2"></i>
+              <p>Compiling report data...</p>
+            </td>
+          </tr>`;
+      }
+
+      const params = new URLSearchParams({
+        page: 1,
+        limit: 100,
+      });
+      if (activeStartDate) params.set('startDate', activeStartDate);
+      if (activeEndDate) params.set('endDate', activeEndDate);
+      const deptVal = document.getElementById('select-dept')?.value;
+      if (deptVal && deptVal !== 'all') params.set('department', deptVal);
+
+      try {
+        const res = await api.get(`/admin/reports/${activeType}/preview?${params.toString()}`);
+        previewData = res;
+        currentPage = 1;
+        renderTable();
+      } catch (err) {
+        if (tbody) {
+          tbody.innerHTML = `
+            <tr>
+              <td class="text-center py-10 text-danger">
+                <i class="ti ti-alert-circle text-2xl mb-1 inline-block"></i>
+                <p>${err.message || 'Failed to load report preview.'}</p>
+              </td>
+            </tr>`;
+        }
+        showToast(err.message || 'Failed to generate preview', 'error');
+      }
+    }
+
+    function renderTable() {
+      if (!previewData || !previewData.columns) return;
+
+      const { columns } = previewData;
+      let allRows = [...previewData.rows];
+
+      // Filter by client search if set
+      if (tableSearchQuery) {
+        const q = tableSearchQuery.toLowerCase();
+        allRows = allRows.filter((row) => {
+          return columns.some((col) => String(row[col] ?? '').toLowerCase().includes(q));
+        });
+      }
+
+      // Sort if column is selected
+      if (sortCol && columns.includes(sortCol)) {
+        allRows.sort((a, b) => {
+          const valA = a[sortCol] ?? '';
+          const valB = b[sortCol] ?? '';
+          const numA = Number(valA);
+          const numB = Number(valB);
+
+          if (!isNaN(numA) && !isNaN(numB)) {
+            return sortAsc ? numA - numB : numB - numA;
+          }
+          const strA = String(valA).toLowerCase();
+          const strB = String(valB).toLowerCase();
+          if (strA < strB) return sortAsc ? -1 : 1;
+          if (strA > strB) return sortAsc ? 1 : -1;
+          return 0;
+        });
+      }
+
+      const badgeEl = document.getElementById('preview-total-badge');
+      if (badgeEl) badgeEl.textContent = `${allRows.length} row(s)`;
+
+      // Render Table Header with Sort Indicators & whitespace-nowrap
+      const thead = document.getElementById('preview-thead');
+      if (thead) {
+        thead.innerHTML = `
+          <tr>
+            ${columns.map((col) => {
+              const headerTitle = col.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
+              let sortIcon = 'ti-arrows-sort text-tx3 opacity-40';
+              if (sortCol === col) {
+                sortIcon = sortAsc ? 'ti-sort-ascending text-primary font-bold' : 'ti-sort-descending text-primary font-bold';
+              }
+              return `
+                <th class="py-3 px-4 cursor-pointer hover:bg-s1 transition-colors select-none column-header whitespace-nowrap" data-col="${escapeHtml(col)}">
+                  <div class="flex items-center gap-1.5">
+                    <span>${escapeHtml(headerTitle)}</span>
+                    <i class="ti ${sortIcon} text-xs"></i>
+                  </div>
+                </th>`;
+            }).join('')}
+          </tr>`;
+
+        // Attach sort listeners
+        thead.querySelectorAll('.column-header').forEach((th) => {
+          th.addEventListener('click', () => {
+            const col = th.getAttribute('data-col');
+            if (sortCol === col) {
+              sortAsc = !sortAsc;
+            } else {
+              sortCol = col;
+              sortAsc = true;
+            }
+            renderTable();
+          });
+        });
+      }
+
+      // Paginate client-side
+      const total = allRows.length;
+      const offset = (currentPage - 1) * pageLimit;
+      const pagedRows = allRows.slice(offset, offset + pageLimit);
+
+      const tbody = document.getElementById('preview-tbody');
+      if (tbody) {
+        if (pagedRows.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="${columns.length}" class="text-center py-12 text-tx3">
+                <i class="ti ti-folder-off text-3xl mb-2 inline-block opacity-40"></i>
+                <p class="font-medium text-sm text-tx">No records match the active criteria</p>
+                <p class="text-xs text-tx3 mt-1">Try expanding the date range or clearing your search term.</p>
+              </td>
+            </tr>`;
+        } else {
+          tbody.innerHTML = pagedRows.map((row) => {
+            return `
+              <tr class="hover:bg-s2/60 transition-colors">
+                ${columns.map((col) => {
+                  const val = row[col] ?? '—';
+                  const safeVal = escapeHtml(String(val));
+                  let cellContent = safeVal;
+
+                  // Format status pills
+                  if (col === 'STATUS') {
+                    const s = String(val).toLowerCase();
+                    let badgeCls = 'badge badge-neutral';
+                    if (s === 'confirmed' || s === 'completed' || s === 'active') badgeCls = 'badge badge-ok';
+                    else if (s === 'cancelled' || s === 'rejected') badgeCls = 'badge badge-danger';
+                    else if (s === 'pending' || s === 'waitlist') badgeCls = 'badge badge-warn';
+                    cellContent = `<span class="${badgeCls}">${safeVal}</span>`;
+                  } else if (col === 'TOKEN') {
+                    cellContent = `<span class="font-mono font-medium text-primary">${safeVal}</span>`;
+                  } else if (col === 'BOOKINGS' || col === 'ROOMS' || col === 'SESSIONS_CREATED' || col === 'SESSIONS_COMPLETED' || col === 'SUBMISSIONS_REVIEWED' || col === 'FEEDBACK_GIVEN' || col === 'EVALUATIONS_PENDING' || col === 'COUNSELING_SESSIONS' || col === 'CONTACT_HOURS' || col === 'PENDING_APPOINTMENTS' || col === 'FOLLOWUPS_DUE') {
+                    cellContent = `<span class="font-mono font-semibold text-tx">${safeVal}</span>`;
+                  }
+
+                  return `<td class="py-2.5 px-4 whitespace-nowrap">${cellContent}</td>`;
+                }).join('')}
+              </tr>`;
+          }).join('');
+        }
+      }
+
+      renderPagination(document.getElementById('preview-pagination'), {
+        page: currentPage,
+        limit: pageLimit,
+        total,
+        onChange: (newPage) => {
+          currentPage = newPage;
+          renderTable();
+        },
+      });
+    }
+
+    // Client search listener in preview
+    let searchTimer = null;
+    document.getElementById('preview-search')?.addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        tableSearchQuery = e.target.value.trim();
+        currentPage = 1;
+        renderTable();
+      }, 250);
+    });
+
+    // Preview button listener
+    document.getElementById('btn-preview')?.addEventListener('click', loadPreview);
+
+    // Export handlers
+    function triggerExport(format) {
+      const startVal = document.getElementById('input-start-date')?.value || '';
+      const endVal = document.getElementById('input-end-date')?.value || '';
+
+      if (startVal && endVal && startVal > endVal) {
+        showToast('Start date cannot be after end date.', 'error');
+        return;
+      }
+
+      const params = new URLSearchParams({ format });
+      if (startVal) params.set('startDate', startVal);
+      if (endVal) params.set('endDate', endVal);
+      const deptVal = document.getElementById('select-dept')?.value;
+      if (deptVal && deptVal !== 'all') params.set('department', deptVal);
+
+      showToast(`Generating ${format.toUpperCase()} export...`, 'info');
+      window.location.href = `/api/admin/reports/${activeType}/export?${params.toString()}`;
+    }
+
+    document.getElementById('btn-export-csv')?.addEventListener('click', () => triggerExport('csv'));
+    document.getElementById('btn-export-xlsx')?.addEventListener('click', () => triggerExport('xlsx'));
+    document.getElementById('select-dept')?.addEventListener('change', loadPreview);
+
+    // Load initial preview
+    await loadPreview();
+  }
+} catch (err) {
   const content = document.getElementById('page-content');
-
-  const REPORTS = [
-    ['room-usage', 'Room usage', 'Bookings per room per session date.'],
-    ['teacher-activity', 'Teacher activity', 'Rooms created and bookings received per teacher.'],
-    ['student-history', 'Student history', 'Every booking made by every student.'],
-    ['course-wise', 'Course-wise', 'Bookings aggregated by course.'],
-    ['daily', 'Daily', 'Bookings aggregated by session date.'],
-    ['monthly', 'Monthly', 'Bookings aggregated by month.'],
-  ];
-
-  content.innerHTML = `
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      ${REPORTS.map(([type, title, desc]) => `
-        <div class="card">
-          <h2 class="text-sm font-semibold text-tx mb-1">${title}</h2>
-          <p class="text-xs text-tx3 mb-4">${desc}</p>
-          <a href="/api/admin/reports/${type}/export" class="btn btn-secondary text-xs" download><i class="ti ti-download"></i> Download CSV</a>
-        </div>`).join('')}
-    </div>`;
+  if (content) {
+    content.innerHTML = `
+      <div class="card p-8 text-center max-w-md mx-auto mt-12">
+        <i class="ti ti-alert-triangle text-3xl text-danger mb-2"></i>
+        <h3 class="text-base font-semibold">Unable to load reports dashboard</h3>
+        <p class="text-xs text-tx3 mt-1">${err.message || 'Please refresh or try logging in again.'}</p>
+        <button onclick="window.location.reload()" class="btn btn-secondary text-xs mt-4">
+          <i class="ti ti-refresh mr-1"></i> Refresh
+        </button>
+      </div>
+    `;
+  }
 }
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dashboard — SlotHive</title>
+<title>Dashboard — SlotHive Admin</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -11,62 +11,255 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
-<body class="flex">
+<body class="flex bg-s0 text-tx">
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6">
+      <div id="loading-spinner" class="flex items-center justify-center min-h-[350px]">
+        <div class="flex flex-col items-center gap-3 text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-3xl text-accent"></i>
+          <span class="text-xs font-medium">Loading dashboard…</span>
+        </div>
+      </div>
+    </main>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 
-const user = await guard('admin');
-if (user) {
-  mountSidebar('admin');
-  await mountTopbar(user, { title: 'Dashboard' });
-  const content = document.getElementById('page-content');
+try {
+  const user = await guard('admin');
+  if (user) {
+    mountSidebar('admin');
+    await mountTopbar(user, { title: 'Dashboard' });
+    const content = document.getElementById('page-content');
 
-  const [summary, { bookings }] = await Promise.all([
-    api.get('/admin/analytics/summary'), api.get('/admin/bookings'),
-  ]);
-  const t = summary.totals;
-
-  content.innerHTML = `
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-      <div class="card"><p class="text-xs text-tx3 mb-1">Students</p><p class="text-2xl font-semibold">${t.STUDENTS}</p></div>
-      <div class="card"><p class="text-xs text-tx3 mb-1">Teachers</p><p class="text-2xl font-semibold">${t.TEACHERS}</p></div>
-      <div class="card"><p class="text-xs text-tx3 mb-1">Active rooms</p><p class="text-2xl font-semibold">${t.ACTIVEROOMS}</p></div>
-      <div class="card"><p class="text-xs text-tx3 mb-1">Courses</p><p class="text-2xl font-semibold">${t.COURSES}</p></div>
-      <div class="card"><p class="text-xs text-tx3 mb-1">Bookings</p><p class="text-2xl font-semibold">${t.BOOKINGS}</p></div>
-      <div class="card"><p class="text-xs text-tx3 mb-1">Confirmed</p><p class="text-2xl font-semibold">${t.CONFIRMEDBOOKINGS}</p></div>
-    </div>
-
-    <div class="card overflow-x-auto">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-sm font-semibold text-tx">Recent bookings</h2>
-        <a href="bookings.html" class="text-xs text-accent2 hover:underline">View all</a>
+    content.innerHTML = `
+      <!-- Top KPI Counters (6 summary counters kept) -->
+      <div id="kpi-counters" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="card"><p class="text-xs text-tx3 mb-1">Students</p><p id="kpi-students" class="text-2xl font-semibold">0</p></div>
+        <div class="card"><p class="text-xs text-tx3 mb-1">Teachers</p><p id="kpi-teachers" class="text-2xl font-semibold">0</p></div>
+        <div class="card"><p class="text-xs text-tx3 mb-1">Active rooms</p><p id="kpi-rooms" class="text-2xl font-semibold">0</p></div>
+        <div class="card"><p class="text-xs text-tx3 mb-1">Courses</p><p id="kpi-courses" class="text-2xl font-semibold">0</p></div>
+        <div class="card"><p class="text-xs text-tx3 mb-1">Bookings</p><p id="kpi-bookings" class="text-2xl font-semibold">0</p></div>
+        <div class="card"><p class="text-xs text-tx3 mb-1">Confirmed</p><p id="kpi-confirmed" class="text-2xl font-semibold">0</p></div>
       </div>
-      <table class="w-full text-sm">
-        <thead><tr class="text-left text-tx3 border-b border-bord">
-          <th class="py-2 pr-4">Student</th><th class="py-2 pr-4">Teacher</th><th class="py-2 pr-4">Course</th>
-          <th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Status</th>
-        </tr></thead>
-        <tbody>
-          ${bookings.slice(0, 8).map((b) => `
-            <tr class="border-b border-bord last:border-0">
-              <td class="py-3 pr-4 text-tx">${b.studentName}</td>
-              <td class="py-3 pr-4 text-tx2">${b.teacherName}</td>
-              <td class="py-3 pr-4 text-tx2">${b.courseName}</td>
-              <td class="py-3 pr-4 text-tx2">${b.date}</td>
-              <td class="py-3 pr-4"><span class="badge badge-neutral">${b.status}</span></td>
-            </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`;
+
+      <!-- Action Required Section -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-tx">Action Required</h2>
+          <button id="refresh-alerts-btn" class="btn btn-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1.5 text-tx3 hover:text-tx transition-colors" title="Refresh">
+            <i id="refresh-icon" class="ti ti-refresh text-xs"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <!-- 2-Column Alert Cards Grid (clean SaaS styling) -->
+        <div id="alerts-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- Recent Bookings Table Card -->
+      <div class="card overflow-x-auto">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-tx">Recent bookings</h2>
+          <a href="bookings.html" class="text-xs text-accent2 hover:underline">View all</a>
+        </div>
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-tx3 border-b border-bord">
+            <th class="py-2 pr-4">Student</th><th class="py-2 pr-4">Teacher</th><th class="py-2 pr-4">Course</th>
+            <th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Status</th>
+          </tr></thead>
+          <tbody id="recent-bookings-tbody">
+            <tr><td colspan="5" class="py-6 text-center text-tx3">Loading recent bookings...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    // Definition of alert cards: Pending ID Verifications and Overdue Follow-ups
+    const ALERT_CONFIG = [
+      {
+        key: 'pendingVerifications',
+        label: 'Pending ID Verifications',
+        icon: 'ti-id',
+        link: 'users.html?filter=pending',
+        actionText: 'awaiting review',
+      },
+      {
+        key: 'overdueFollowUps',
+        label: 'Overdue Follow-ups',
+        icon: 'ti-alert-triangle',
+        link: 'counseling.html?filter=overdue',
+        actionText: 'overdue > 7 days',
+      },
+    ];
+
+    // Render initial loading skeletons
+    function renderAlertSkeletons() {
+      const grid = document.getElementById('alerts-grid');
+      if (!grid) return;
+      grid.innerHTML = ALERT_CONFIG.map((cfg) => `
+        <div id="card-${cfg.key}" class="card animate-pulse space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-tx3 font-medium">${cfg.label}</span>
+            <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
+          </div>
+          <div class="flex items-baseline justify-between my-1">
+            <span id="${cfg.key}" class="h-7 w-12 bg-s2 rounded block"></span>
+          </div>
+          <div class="h-3 w-16 bg-s2 rounded"></div>
+        </div>
+      `).join('');
+    }
+
+    // Render alert cards in uniform dark SaaS style
+    function renderAlertCards(alertsData) {
+      const grid = document.getElementById('alerts-grid');
+      if (!grid) return;
+
+      grid.innerHTML = ALERT_CONFIG.map((cfg) => {
+        const val = alertsData ? alertsData[cfg.key] : null;
+        const isError = val === null || val === undefined || (typeof val === 'object' && val.error);
+
+        if (isError) {
+          return `
+            <div id="card-${cfg.key}" class="card border border-rose-500/30 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-xs text-tx3 mb-2">
+                <span class="font-medium text-tx">${cfg.label}</span>
+                <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
+              </div>
+              <div class="my-1 flex items-center gap-1.5 text-danger text-xs font-medium">
+                <i class="ti ti-alert-circle text-sm"></i>
+                <span>Failed to load metric</span>
+              </div>
+              <div class="text-xs text-tx3 mt-2">Check database connection</div>
+            </div>
+          `;
+        }
+
+        const count = Number(val) || 0;
+        const hasItems = count > 0;
+        const isUrgent = cfg.key === 'overdueFollowUps';
+        const countColor = hasItems ? (isUrgent ? 'text-danger' : 'text-warning') : 'text-tx';
+
+        return `
+          <a href="${cfg.link}" id="card-${cfg.key}" class="card flex flex-col justify-between hover:border-bordlt transition-colors group block">
+            <div class="flex items-center justify-between text-xs text-tx3 mb-2">
+              <span class="font-medium text-tx">${cfg.label}</span>
+              <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
+            </div>
+            <div class="flex items-baseline justify-between my-1">
+              <span id="${cfg.key}" class="text-2xl font-semibold font-mono ${countColor}">${count}</span>
+              ${hasItems ? `<span class="text-xs font-medium ${countColor}">${cfg.actionText}</span>` : ''}
+            </div>
+            <div class="text-xs text-tx3 group-hover:text-primary transition-colors flex items-center gap-1 mt-2">
+              <span>View</span>
+              <i class="ti ti-arrow-right text-[10px]"></i>
+            </div>
+          </a>
+        `;
+      }).join('');
+    }
+
+    // Fetch alerts and update UI
+    async function loadAlerts(showSpinner = false) {
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (showSpinner && refreshIcon) refreshIcon.classList.add('animate-spin');
+
+      try {
+        const data = await api.get('/admin/dashboard/alerts');
+        renderAlertCards(data);
+      } catch (err) {
+        console.error('Failed to load dashboard alerts:', err);
+        renderAlertCards(null);
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    // Load baseline summary counters and recent bookings
+    async function loadBaselineDashboard() {
+      try {
+        const [statsData, bookingsRes] = await Promise.all([
+          api.get('/admin/dashboard/stats').catch(() => api.get('/admin/analytics/summary')),
+          api.get('/admin/bookings').catch(() => ({ bookings: [] })),
+        ]);
+
+        const bookings = bookingsRes?.bookings || [];
+        const t = statsData?.totals || {};
+        const elStudents = document.getElementById('kpi-students');
+        if (elStudents) elStudents.textContent = t.STUDENTS ?? t.students ?? 0;
+        const elTeachers = document.getElementById('kpi-teachers');
+        if (elTeachers) elTeachers.textContent = t.TEACHERS ?? t.teachers ?? 0;
+        const elRooms = document.getElementById('kpi-rooms');
+        if (elRooms) elRooms.textContent = t.ACTIVEROOMS ?? t.activeRooms ?? 0;
+        const elCourses = document.getElementById('kpi-courses');
+        if (elCourses) elCourses.textContent = t.COURSES ?? t.courses ?? 0;
+        const elBookings = document.getElementById('kpi-bookings');
+        if (elBookings) elBookings.textContent = t.BOOKINGS ?? t.bookings ?? 0;
+        const elConfirmed = document.getElementById('kpi-confirmed');
+        if (elConfirmed) elConfirmed.textContent = t.CONFIRMEDBOOKINGS ?? t.confirmedBookings ?? 0;
+
+        const tbody = document.getElementById('recent-bookings-tbody');
+        if (tbody) {
+          if (!bookings || bookings.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-tx3">No recent bookings recorded.</td></tr>';
+          } else {
+            tbody.innerHTML = bookings.slice(0, 8).map((b) => `
+              <tr class="border-b border-bord last:border-0 hover:bg-card/40 transition-colors">
+                <td class="py-3 pr-4 text-tx font-medium">${escapeHtml(b.studentName)}</td>
+                <td class="py-3 pr-4 text-tx2">${escapeHtml(b.teacherName)}</td>
+                <td class="py-3 pr-4 text-tx2">${escapeHtml(b.courseName)}</td>
+                <td class="py-3 pr-4 text-tx2 font-mono text-xs">${escapeHtml(b.date)}</td>
+                <td class="py-3 pr-4"><span class="badge badge-neutral text-xs">${escapeHtml(b.status)}</span></td>
+              </tr>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load dashboard base counters:', err);
+      }
+    }
+
+    // Setup manual refresh listener
+    document.getElementById('refresh-alerts-btn')?.addEventListener('click', () => {
+      loadAlerts(true);
+    });
+
+    // Initial load
+    renderAlertSkeletons();
+    await loadBaselineDashboard();
+    await loadAlerts();
+
+    // Auto-refresh every 60 seconds
+    const autoRefreshTimer = setInterval(() => {
+      loadAlerts(false);
+    }, 60000);
+
+    // Clean up interval on window unload
+    window.addEventListener('beforeunload', () => clearInterval(autoRefreshTimer));
+  }
+} catch (err) {
+  const content = document.getElementById('page-content');
+  if (content) {
+    content.innerHTML = `
+      <div class="card p-8 text-center max-w-md mx-auto mt-12">
+        <i class="ti ti-alert-triangle text-3xl text-danger mb-2"></i>
+        <h3 class="text-base font-semibold">Unable to load dashboard</h3>
+        <p class="text-xs text-tx3 mt-1">${err.message || 'Please refresh or try logging in again.'}</p>
+        <button onclick="window.location.reload()" class="btn btn-secondary text-xs mt-4">
+          <i class="ti ti-refresh mr-1"></i> Refresh
+        </button>
+      </div>
+    `;
+  }
 }
 </script>
 </body>

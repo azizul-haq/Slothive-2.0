@@ -22,8 +22,8 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
-import { showToast } from '../shared/toast.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast, confirmDialog } from '../shared/ui.js';
 
 const user = await guard('admin');
 if (user) {
@@ -32,26 +32,40 @@ if (user) {
   const content = document.getElementById('page-content');
 
   content.innerHTML = `
-    <div class="card flex flex-wrap gap-3">
-      <select id="f-status" class="input max-w-[160px]">
-        <option value="">All statuses</option>
-        <option value="confirmed">Confirmed</option>
-        <option value="completed">Completed</option>
-        <option value="cancelled">Cancelled</option>
-        <option value="expired">Expired</option>
-      </select>
-      <input id="f-date" type="date" class="input max-w-[160px]" />
-      <button id="apply-filters" class="btn btn-secondary">Filter</button>
-      <button id="clear-filters" class="btn btn-ghost">Clear</button>
+    <div class="card flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+        <div class="relative w-full sm:w-auto min-w-0 sm:min-w-[200px]">
+          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
+          <input id="f-search" class="input pl-9 w-full min-w-0 box-border" placeholder="Search student, teacher, token, room" />
+        </div>
+        <select id="f-status" class="input w-full sm:w-auto sm:max-w-[150px] min-w-0 box-border">
+          <option value="">All statuses</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="expired">Expired</option>
+        </select>
+        <input id="f-date" type="date" class="input w-full sm:w-auto sm:max-w-[150px] min-w-0 box-border" />
+        <button id="apply-filters" class="btn btn-secondary text-xs">Filter</button>
+        <button id="clear-filters" class="btn btn-ghost text-xs">Clear</button>
+      </div>
+      <div>
+        <a href="/api/admin/reports/student-history/export" download class="btn btn-secondary text-xs">
+          <i class="ti ti-download"></i> Export CSV
+        </a>
+      </div>
     </div>
     <div id="bookings-table" class="card overflow-x-auto"></div>`;
 
   const STATUS_BADGE = { confirmed: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn' };
+  const esc = escapeHtml;
 
   async function load() {
+    const search = document.getElementById('f-search').value.trim();
     const status = document.getElementById('f-status').value;
     const date = document.getElementById('f-date').value;
     const params = new URLSearchParams();
+    if (search) params.set('search', search);
     if (status) params.set('status', status);
     if (date) params.set('date', date);
     const { bookings } = await api.get('/admin/bookings' + (params.toString() ? '?' + params.toString() : ''));
@@ -65,12 +79,12 @@ if (user) {
         <tbody>
           ${bookings.map((b) => `
             <tr class="border-b border-bord last:border-0">
-              <td class="py-3 pr-4 font-mono text-xs text-accent2">${b.token}</td>
-              <td class="py-3 pr-4 text-tx">${b.studentName}</td>
-              <td class="py-3 pr-4 text-tx2">${b.teacherName}</td>
-              <td class="py-3 pr-4 text-tx2">${b.courseName}</td>
-              <td class="py-3 pr-4 text-tx2">${b.date}</td>
-              <td class="py-3 pr-4"><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span></td>
+              <td class="py-3 pr-4 font-mono text-xs text-accent2">${esc(b.token)}</td>
+              <td class="py-3 pr-4 text-tx">${esc(b.studentName)}</td>
+              <td class="py-3 pr-4 text-tx2">${esc(b.teacherName)}</td>
+              <td class="py-3 pr-4 text-tx2">${esc(b.courseName)}</td>
+              <td class="py-3 pr-4 text-tx2">${esc(b.date)}</td>
+              <td class="py-3 pr-4"><span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'}">${esc(b.status)}</span></td>
               <td class="py-3 pr-4">${b.status === 'confirmed' ? `<button data-cancel="${b.id}" class="btn btn-danger text-xs">Cancel</button>` : ''}</td>
             </tr>`).join('') || `<tr><td colspan="7" class="py-8 text-center text-tx3">No bookings match these filters.</td></tr>`}
         </tbody>
@@ -78,19 +92,35 @@ if (user) {
 
     document.querySelectorAll('[data-cancel]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Cancel this booking?')) return;
+        const confirmed = await confirmDialog({
+          title: 'Cancel Booking',
+          message: 'Are you sure you want to cancel this booking?',
+          confirmText: 'Cancel Booking',
+          danger: true,
+        });
+        if (!confirmed) return;
         try {
           await api.patch(`/bookings/${btn.dataset.cancel}/cancel`);
-          showToast('Booking cancelled.', 'ok');
+          showToast('Booking cancelled.', 'success');
           load();
-        } catch (err) { showToast(err.message, 'danger'); }
+        } catch (err) { showToast(err.message, 'error'); }
       });
     });
   }
 
+  let searchTimer = null;
+  document.getElementById('f-search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(load, 250);
+  });
+  document.getElementById('f-status').addEventListener('change', load);
+  document.getElementById('f-date').addEventListener('change', load);
   document.getElementById('apply-filters').addEventListener('click', load);
   document.getElementById('clear-filters').addEventListener('click', () => {
-    document.getElementById('f-status').value = ''; document.getElementById('f-date').value = ''; load();
+    document.getElementById('f-search').value = '';
+    document.getElementById('f-status').value = '';
+    document.getElementById('f-date').value = '';
+    load();
   });
 
   load();

@@ -86,14 +86,21 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   errorMsg.classList.add('hidden');
   successMsg.classList.add('hidden');
+  const submitBtn = form.querySelector('button[type="submit"]');
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
+  submitBtn.disabled = true;
   try {
     const { user } = await api.post('/auth/login', { email, password, role });
     successMsg.textContent = 'Login successful. Welcome back!';
     successMsg.classList.remove('hidden');
-    setTimeout(() => { window.location.href = `/${user.role}/dashboard.html`; }, 900);
+    if (user.mustChangePassword) {
+      setTimeout(() => { window.location.href = '/auth/change-password.html'; }, 500);
+    } else {
+      setTimeout(() => { window.location.href = `/${user.role}/dashboard.html`; }, 700);
+    }
   } catch (err) {
+    submitBtn.disabled = false;
     errorMsg.textContent = err.message;
     errorMsg.classList.remove('hidden');
   }

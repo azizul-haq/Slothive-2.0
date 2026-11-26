@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Course Submissions — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+  <!-- Read-Only Submission Details Modal -->
+  <div id="details-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
+            <i class="ti ti-file-certificate text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-semibold text-tx">Submission Details</h3>
+            <p id="m-subtitle" class="text-xs text-tx3">Read-only student presentation submission</p>
+          </div>
+        </div>
+        <button id="close-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-sm">
+        <div id="m-booking-info" class="p-4 rounded-xl bg-s2/60 border border-bord/60 space-y-2"></div>
+        <div id="m-group-members" class="hidden"></div>
+        <div id="m-materials" class="space-y-4"></div>
+        <div id="m-versions" class="space-y-3 pt-3 border-t border-bord/60"></div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-between">
+        <span id="m-timestamps" class="text-xs text-tx3"></span>
+        <div class="flex items-center gap-2">
+          <button id="m-btn-revision" class="btn btn-secondary text-xs hidden text-amber-400 hover:text-amber-300"><i class="ti ti-rotate-clockwise-2"></i> Request Revision</button>
+          <button id="m-btn-complete" class="btn btn-secondary text-xs hidden text-emerald-400 hover:text-emerald-300"><i class="ti ti-circle-check"></i> Mark Completed</button>
+          <button id="close-modal-footer-btn" class="btn btn-secondary text-xs">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Deadline Modal -->
+  <div id="deadline-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-xl w-full max-w-md p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-tx text-base flex items-center gap-2">
+          <i class="ti ti-calendar-time text-accent2"></i> Update Course Deadline
+        </h3>
+        <button id="close-deadline-modal-btn" class="text-tx3 hover:text-tx"><i class="ti ti-x"></i></button>
+      </div>
+      <p class="text-xs text-tx3">Updates the submission deadline for all active rooms in this course.</p>
+      <div>
+        <label for="new-deadline-input" class="block text-xs font-medium text-tx mb-1">New Submission Deadline (Server Time)</label>
+        <input type="datetime-local" id="new-deadline-input" class="w-full bg-s2 border border-bord rounded-lg p-2.5 text-tx text-sm focus:outline-none focus:border-accent2">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancel-deadline-btn" class="btn btn-secondary text-xs">Cancel</button>
+        <button id="save-deadline-btn" class="btn btn-primary text-xs">Update Deadline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Rubric Modal -->
+  <div id="rubric-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
+            <i class="ti ti-layout-list text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-semibold text-tx">Manage Course Rubric</h3>
+            <p id="rubric-subtitle" class="text-xs text-tx3">Define assessment criteria and maximum marks</p>
+          </div>
+        </div>
+        <button id="close-rubric-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-tx mb-1">Rubric Title</label>
+          <input type="text" id="rubric-title-input" placeholder="e.g. Final Presentation Assessment"
+                 class="w-full bg-s2 border border-bord rounded-lg p-2.5 text-tx text-xs focus:outline-none focus:border-accent2">
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-tx uppercase tracking-wider">Criteria Breakdown</span>
+            <button id="add-criterion-btn" type="button" class="btn btn-secondary text-xs py-1 px-2.5">
+              <i class="ti ti-plus"></i> Add Criterion
+            </button>
+          </div>
+          <div id="rubric-criteria-list" class="space-y-2.5"></div>
+        </div>
+
+        <div class="flex items-center justify-between p-3 rounded-xl bg-s2/60 border border-bord/60 text-xs">
+          <span class="text-tx3 font-medium">Total Maximum Marks:</span>
+          <span id="rubric-total-display" class="text-tx font-bold text-sm">0 pts</span>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-end gap-2">
+        <button id="cancel-rubric-btn" class="btn btn-secondary text-xs">Cancel</button>
+        <button id="save-rubric-btn" class="btn btn-primary text-xs">Save Rubric</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grade with Rubric Modal -->
+  <div id="grade-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-ok/20 text-ok grid place-items-center">
+            <i class="ti ti-checklist text-xl"></i>
+          </div>
+          <div>
+            <h3 class="font-semibold text-tx">Grade Presentation</h3>
+            <p id="grade-subtitle" class="text-xs text-tx3">Evaluate submission against course rubric</p>
+          </div>
+        </div>
+        <button id="close-grade-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-sm" id="grade-modal-body">
+        <!-- Injected dynamically -->
+      </div>
+
+      <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-tx3">Calculated Total:</span>
+          <span id="grade-total-display" class="text-tx font-bold text-sm">0 / 0</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="cancel-grade-btn" class="btn btn-secondary text-xs">Cancel</button>
+          <button id="save-draft-marks-btn" class="btn btn-secondary text-xs">Save Draft</button>
+          <button id="publish-marks-btn" class="btn btn-primary text-xs">Publish Marks</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  const courseId = new URLSearchParams(window.location.search).get('courseId');
+  if (!courseId) {
+    window.location.href = 'bookings.html';
+  }
+
+  await mountTopbar(user, { title: 'Course Submissions' });
+  const content = document.getElementById('page-content');
+
+  content.innerHTML = `
+    <!-- Top Bar with Back & Course Info -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="bookings.html" class="btn btn-secondary text-xs p-2.5 rounded-xl"><i class="ti ti-arrow-left text-base"></i></a>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="course-title" class="text-xl font-bold text-tx">Loading Course...</h1>
+            <span id="course-code-badge" class="badge badge-neutral font-mono text-xs"></span>
+          </div>
+          <p id="course-dept" class="text-xs text-tx3 mt-0.5"></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="manage-rubric-btn" class="btn btn-secondary text-xs">
+          <i class="ti ti-layout-list"></i> Manage Rubric
+        </button>
+        <button id="edit-deadline-btn" class="btn btn-secondary text-xs">
+          <i class="ti ti-calendar-time"></i> Set Deadline
+        </button>
+        <button id="download-excel-btn" class="btn btn-primary text-xs flex items-center gap-1.5 shadow-lg shadow-accent/20">
+          <i class="ti ti-file-spreadsheet text-base"></i> Download Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="stats">
+      <div class="card flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl bg-accent/15 text-accent2 grid place-items-center shrink-0"><i class="ti ti-list text-xl"></i></div>
+        <div>
+          <p class="text-2xl font-semibold text-tx" data-count="total">0</p>
+          <p class="text-xs text-tx3">Total Bookings</p>
+        </div>
+      </div>
+      <div class="card flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl bg-ok/15 text-ok grid place-items-center shrink-0"><i class="ti ti-circle-check text-xl"></i></div>
+        <div>
+          <p class="text-2xl font-semibold text-ok" data-count="submitted">0</p>
+          <p class="text-xs text-tx3">Submitted</p>
+        </div>
+      </div>
+      <div class="card flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl bg-warn/15 text-warn grid place-items-center shrink-0"><i class="ti ti-clock-pause text-xl"></i></div>
+        <div>
+          <p class="text-2xl font-semibold text-warn" data-count="notSubmitted">0</p>
+          <p class="text-xs text-tx3">Not Submitted</p>
+        </div>
+      </div>
+      <div class="card flex items-center gap-4">
+        <div class="w-11 h-11 rounded-xl bg-danger/15 text-danger grid place-items-center shrink-0"><i class="ti ti-alert-circle text-xl"></i></div>
+        <div>
+          <p class="text-2xl font-semibold text-danger" data-count="missed">0</p>
+          <p class="text-xs text-tx3">Missed</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters & Search Bar -->
+    <div class="card p-4 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Search -->
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-tx3"><i class="ti ti-search"></i></span>
+          <input type="text" id="filter-search" placeholder="Search student, token, topic..."
+                 class="w-full bg-s2 border border-bord rounded-lg pl-9 pr-3 py-2 text-xs text-tx focus:outline-none focus:border-accent2">
+        </div>
+        <!-- Status Filter -->
+        <div>
+          <select id="filter-status" class="w-full bg-s2 border border-bord rounded-lg p-2 text-xs text-tx focus:outline-none focus:border-accent2">
+            <option value="all">All Submissions</option>
+            <option value="submitted">Submitted</option>
+            <option value="not_submitted">Not Submitted</option>
+            <option value="missed">Missed</option>
+          </select>
+        </div>
+        <!-- Type Filter -->
+        <div>
+          <select id="filter-type" class="w-full bg-s2 border border-bord rounded-lg p-2 text-xs text-tx focus:outline-none focus:border-accent2">
+            <option value="">All Types (Individual & Group)</option>
+            <option value="individual">Individual Only</option>
+            <option value="group">Group Only</option>
+          </select>
+        </div>
+        <!-- Date Filter -->
+        <div>
+          <input type="date" id="filter-date" class="w-full bg-s2 border border-bord rounded-lg p-2 text-xs text-tx focus:outline-none focus:border-accent2">
+        </div>
+      </div>
+    </div>
+
+    <!-- Submissions Table Card -->
+    <div id="table-card" class="card overflow-x-auto">
+      <p class="text-center text-tx3 py-10">Loading course submissions...</p>
+    </div>
+
+    <!-- Pagination -->
+    <div id="pagination" class="flex items-center justify-between text-xs text-tx3 px-1"></div>
+  `;
+
+  let currentPage = 1;
+  const limit = 15;
+
+  const SUB_BADGES = {
+    'Submitted': 'badge-ok',
+    'Not Submitted': 'badge-warn',
+    'Missed': 'badge-danger',
+  };
+
+  async function loadData() {
+    const search = document.getElementById('filter-search').value.trim();
+    const status = document.getElementById('filter-status').value;
+    const type = document.getElementById('filter-type').value;
+    const date = document.getElementById('filter-date').value;
+
+    const query = new URLSearchParams({
+      page: currentPage,
+      limit,
+      search,
+      status,
+      type,
+      date,
+    });
+
+    try {
+      const data = await api.get(`/teacher/courses/${courseId}/submissions?${query}`);
+      const course = data.course;
+      const s = data.summary;
+      const pagination = data.pagination;
+      const items = data.items || [];
+
+      // Update header
+      document.getElementById('course-title').textContent = course.name;
+      document.getElementById('course-code-badge').textContent = course.code;
+      document.getElementById('course-dept').textContent = `Department of ${course.department}`;
+
+      // Update stats
+      document.querySelector('[data-count="total"]').textContent = s.total || 0;
+      document.querySelector('[data-count="submitted"]').textContent = s.submitted || 0;
+      document.querySelector('[data-count="notSubmitted"]').textContent = s.notSubmitted || 0;
+      document.querySelector('[data-count="missed"]').textContent = s.missed || 0;
+
+      // Render table
+      const wrap = document.getElementById('table-card');
+      if (items.length === 0) {
+        wrap.innerHTML = `<p class="text-center text-tx3 py-12">No submissions found matching your filters.</p>`;
+        document.getElementById('pagination').innerHTML = '';
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-tx3 border-b border-bord text-xs uppercase font-medium">
+              <th class="py-2.5 pr-4">Student / Group</th>
+              <th class="py-2.5 pr-4">Type</th>
+              <th class="py-2.5 pr-4">Topic & Token</th>
+              <th class="py-2.5 pr-4">Room & Time</th>
+              <th class="py-2.5 pr-4">Status</th>
+              <th class="py-2.5 pr-4">Submitted At</th>
+              <th class="py-2.5 pr-4">Materials</th>
+              <th class="py-2.5 pr-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-bord/50">
+            ${items.map((i) => {
+              const isGroup = i.bookingType === 'group';
+              const fileCount = (i.files || []).length;
+              return `
+                <tr class="hover:bg-s2/30 transition">
+                  <td class="py-3 pr-4">
+                    <div class="font-medium text-tx">${escapeHtml(i.displayName)}</div>
+                    <div class="text-xs font-mono text-tx3">${escapeHtml(i.studentCode)}</div>
+                  </td>
+                  <td class="py-3 pr-4">
+                    <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${isGroup ? 'bg-accent/15 text-accent2' : 'bg-s2 text-tx2'}">
+                      <i class="ti ${isGroup ? 'ti-users' : 'ti-user'}"></i> ${isGroup ? 'Group' : 'Individual'}
+                    </span>
+                  </td>
+                  <td class="py-3 pr-4 max-w-[200px] truncate" title="${escapeHtml(i.topic)}">
+                    <span class="font-medium text-tx">${escapeHtml(i.topic)}</span>
+                    <div class="text-xs font-mono text-accent2">#${escapeHtml(i.token)}</div>
+                  </td>
+                  <td class="py-3 pr-4 text-xs text-tx2">
+                    <div>Room ${escapeHtml(i.roomNumber)}</div>
+                    <div class="text-tx3">${escapeHtml(i.sessionDate)} · ${escapeHtml(i.startTime)}</div>
+                  </td>
+                  <td class="py-3 pr-4">
+                    <span class="badge ${SUB_BADGES[i.submissionStatus] || 'badge-neutral'}">${escapeHtml(i.submissionStatus)}</span>
+                  </td>
+                  <td class="py-3 pr-4 text-xs text-tx3">
+                    ${i.submittedAt ? `
+                      <span class="text-tx font-medium">${escapeHtml(i.submittedAt.substring(0, 10))}</span>
+                      <div class="text-[11px]">${escapeHtml(i.submittedAt.substring(11, 16))}</div>
+                    ` : '<span class="text-tx3 italic">—</span>'}
+                  </td>
+                  <td class="py-3 pr-4 text-xs">
+                    <div class="flex items-center gap-2">
+                      ${fileCount > 0 ? `
+                        <span class="flex items-center gap-1 text-tx2" title="${escapeHtml(i.files.map(f => f.name).join(', '))}">
+                          <i class="ti ti-file text-accent2"></i> ${fileCount} file${fileCount > 1 ? 's' : ''}
+                        </span>
+                      ` : ''}
+                      ${i.videoLink ? `
+                        <a href="${escapeHtml(i.videoLink)}" target="_blank" rel="noopener noreferrer" class="text-accent2 hover:underline flex items-center gap-0.5" title="Open Video Link">
+                          <i class="ti ti-video"></i> Video
+                        </a>
+                      ` : ''}
+                      ${fileCount === 0 && !i.videoLink ? '<span class="text-tx3 italic">None</span>' : ''}
+                    </div>
+                  </td>
+                  <td class="py-3 pr-4 text-right">
+                    <div class="flex items-center justify-end gap-1.5">
+                      <button data-view-booking="${i.bookingId}" class="btn btn-secondary text-xs py-1 px-2.5">
+                        <i class="ti ti-eye"></i> View
+                      </button>
+                      <button data-grade-booking="${i.bookingId}" class="btn btn-primary text-xs py-1 px-2.5">
+                        <i class="ti ti-checklist"></i> Grade
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+
+      // Render pagination
+      const p = pagination;
+      document.getElementById('pagination').innerHTML = `
+        <span>Showing ${(p.page - 1) * p.limit + 1}–${Math.min(p.page * p.limit, p.totalCount)} of ${p.totalCount} presentations</span>
+        <div class="flex items-center gap-2">
+          <button id="prev-page" class="btn btn-secondary text-xs py-1 px-2.5" ${p.page <= 1 ? 'disabled' : ''}>
+            <i class="ti ti-chevron-left"></i> Previous
+          </button>
+          <span class="font-medium text-tx">Page ${p.page} of ${p.totalPages}</span>
+          <button id="next-page" class="btn btn-secondary text-xs py-1 px-2.5" ${p.page >= p.totalPages ? 'disabled' : ''}>
+            Next <i class="ti ti-chevron-right"></i>
+          </button>
+        </div>
+      `;
+
+      document.getElementById('prev-page')?.addEventListener('click', () => {
+        if (currentPage > 1) {
+          currentPage--;
+          loadData();
+        }
+      });
+      document.getElementById('next-page')?.addEventListener('click', () => {
+        if (currentPage < pagination.totalPages) {
+          currentPage++;
+          loadData();
+        }
+      });
+
+      // Attach view & grade actions
+      wrap.querySelectorAll('[data-view-booking]').forEach((btn) => {
+        btn.addEventListener('click', () => openModal(btn.dataset.viewBooking));
+      });
+      wrap.querySelectorAll('[data-grade-booking]').forEach((btn) => {
+        btn.addEventListener('click', () => openGradeModal(btn.dataset.gradeBooking));
+      });
+    } catch (err) {
+      document.getElementById('table-card').innerHTML = `<p class="text-center text-danger py-10">${err.message || 'Failed to load submissions.'}</p>`;
+    }
+  }
+
+  // Filter input listeners
+  let searchTimeout;
+  document.getElementById('filter-search').addEventListener('input', () => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      currentPage = 1;
+      loadData();
+    }, 300);
+  });
+  document.getElementById('filter-status').addEventListener('change', () => { currentPage = 1; loadData(); });
+  document.getElementById('filter-type').addEventListener('change', () => { currentPage = 1; loadData(); });
+  document.getElementById('filter-date').addEventListener('change', () => { currentPage = 1; loadData(); });
+
+  // Download Excel
+  document.getElementById('download-excel-btn').addEventListener('click', () => {
+    const search = document.getElementById('filter-search').value.trim();
+    const status = document.getElementById('filter-status').value;
+    const type = document.getElementById('filter-type').value;
+    const date = document.getElementById('filter-date').value;
+
+    const query = new URLSearchParams({ search, status, type, date });
+    window.location.href = `/api/teacher/courses/${courseId}/submissions/export?${query}`;
+    showToast('Preparing Excel download...', 'ok');
+  });
+
+  // Submission Details Modal
+  const modal = document.getElementById('details-modal');
+  document.getElementById('close-modal-btn').onclick = () => modal.classList.add('hidden');
+  document.getElementById('close-modal-footer-btn').onclick = () => modal.classList.add('hidden');
+
+  async function openModal(bookingId) {
+    try {
+      const data = await api.get(`/submissions/booking/${bookingId}`);
+      const b = data.booking;
+      const s = data.submission;
+      const st = data.status;
+
+      document.getElementById('m-subtitle').textContent = `${b.courseName} (${b.courseCode}) · Token #${b.token}`;
+
+      // Booking info
+      const isGroup = b.type === 'group';
+      document.getElementById('m-booking-info').innerHTML = `
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+          <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
+          <div><span class="text-tx3 block">Scheduled Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</span></div>
+          <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
+          <div><span class="text-tx3 block">Student / Leader:</span>${b.studentId || b.leaderId ? `<a href="student-profile.html?id=${encodeURIComponent(b.studentId || b.leaderId)}" class="text-primary hover:underline font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</a>` : `<span class="text-tx font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</span>`}</div>
+          <div><span class="text-tx3 block">Booking Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
+          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGES[st.submissionStatus]}">${escapeHtml(st.submissionStatus)}</span></div>
+        </div>
+      `;
+
+      // Group members
+      const groupDiv = document.getElementById('m-group-members');
+      if (isGroup) {
+        groupDiv.className = 'p-3 rounded-xl bg-s2/40 border border-bord/60 text-xs';
+        groupDiv.innerHTML = `
+          <div class="font-medium text-tx mb-1.5 flex items-center gap-1.5"><i class="ti ti-users text-accent2"></i> Group Members</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
+              <span class="text-tx font-medium">${escapeHtml(b.leaderName)}</span>
+              <span class="font-mono text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
+            </div>
+            ${(b.groupMembers || []).map((m) => `
+              <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
+                <span class="text-tx font-medium">${escapeHtml(m.name)}</span>
+                <span class="font-mono text-tx3">${escapeHtml(m.code)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        groupDiv.classList.remove('hidden');
+      } else {
+        groupDiv.classList.add('hidden');
+      }
+
+      // Materials
+      const matDiv = document.getElementById('m-materials');
+      if (!s) {
+        matDiv.innerHTML = `<p class="text-center text-tx3 py-6">No materials submitted yet.</p>`;
+      } else {
+        matDiv.innerHTML = `
+          <!-- Files -->
+          <div>
+            <h4 class="font-medium text-tx text-xs mb-2 flex items-center gap-1.5"><i class="ti ti-files text-accent2"></i> Submitted Files (${(s.files || []).length})</h4>
+            ${(s.files && s.files.length > 0) ? `
+              <div class="space-y-1.5">
+                ${s.files.map((f) => `
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
+                    <div class="flex items-center gap-2 truncate">
+                      <i class="ti ti-file-text text-accent2 text-base shrink-0"></i>
+                      <span class="text-tx font-medium truncate">${escapeHtml(f.name)}</span>
+                      <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                    </div>
+                    <a href="/api/submissions/files/${encodeURIComponent(f.fileId)}/download" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" download>
+                      <i class="ti ti-download"></i> Download
+                    </a>
+                  </div>
+                `).join('')}
+              </div>
+            ` : '<p class="text-xs text-tx3">No files uploaded.</p>'}
+          </div>
+
+          <!-- Video Link -->
+          ${s.videoLink ? `
+            <div>
+              <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video Link</h4>
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
+                <span class="text-accent2 truncate max-w-[400px]">${escapeHtml(s.videoLink)}</span>
+                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">
+                  <i class="ti ti-external-link"></i> Open Link
+                </a>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Notes -->
+          ${s.notes ? `
+            <div>
+              <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-notes text-accent2"></i> Student Notes</h4>
+              <div class="p-3 rounded-lg bg-s2 border border-bord text-xs text-tx2 whitespace-pre-wrap">${escapeHtml(s.notes)}</div>
+            </div>
+          ` : ''}
+        `;
+      }
+
+      document.getElementById('m-timestamps').textContent = s
+        ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
+        : '';
+
+      const versDiv = document.getElementById('m-versions');
+      try {
+        const verData = await api.get(`/submissions/booking/${bookingId}/versions`);
+        const vers = verData.versions || [];
+        if (vers.length > 0) {
+          versDiv.innerHTML = `
+            <div>
+              <h4 class="font-medium text-tx text-xs mb-2 flex items-center gap-1.5">
+                <i class="ti ti-history text-accent2"></i> Submission Versions (${vers.length})
+              </h4>
+              <div class="space-y-2">
+                ${vers.map((v) => `
+                  <div class="p-3 rounded-lg bg-s2 border border-bord text-xs space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-2">
+                        <span class="font-semibold text-tx">Version ${escapeHtml(v.versionNumber)}</span>
+                        ${v.isLate ? '<span class="badge badge-danger text-[10px]">Late</span>' : ''}
+                        ${v.isDraft ? '<span class="badge badge-warn text-[10px]">Draft</span>' : ''}
+                      </div>
+                      <span class="text-tx3 text-[11px]">${escapeHtml(v.submittedAt)}</span>
+                    </div>
+                    <p class="text-tx3 text-[11px]">Submitted by: <span class="text-tx font-medium">${escapeHtml(v.submittedBy?.name || 'Student')}</span></p>
+                    ${v.notes ? `<p class="text-tx2 text-xs italic bg-s1/60 p-2 rounded">"${escapeHtml(v.notes)}"</p>` : ''}
+                    ${(v.files && v.files.length > 0) ? `
+                      <div class="flex flex-wrap gap-1.5 pt-1">
+                        ${v.files.map((vf) => `
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-s1 border border-bord text-[11px] text-tx2">
+                            <i class="ti ti-file text-accent2"></i> ${escapeHtml(vf.originalFilename)}
+                          </span>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+          versDiv.classList.remove('hidden');
+        } else {
+          versDiv.innerHTML = '';
+          versDiv.classList.add('hidden');
+        }
+      } catch (_) {
+        versDiv.innerHTML = '';
+        versDiv.classList.add('hidden');
+      }
+
+      const btnRev = document.getElementById('m-btn-revision');
+      const btnComp = document.getElementById('m-btn-complete');
+      if (s && s.submissionId) {
+        btnRev.classList.remove('hidden');
+        btnComp.classList.remove('hidden');
+        btnRev.onclick = async () => {
+          const inst = prompt('Enter revision instructions for the student:');
+          if (!inst || !inst.trim()) return;
+          try {
+            await api.post(`/submissions/${s.submissionId}/request-revision`, { instructions: inst.trim() });
+            showToast('Revision requested successfully.', 'success');
+            modal.classList.add('hidden');
+            loadSubmissions();
+          } catch (e) {
+            showToast(e.message || 'Failed to request revision.', 'danger');
+          }
+        };
+        btnComp.onclick = async () => {
+          if (!confirm('Mark this presentation submission as Completed?')) return;
+          try {
+            await api.patch(`/submissions/${s.submissionId}/status`, { status: 'completed' });
+            showToast('Submission marked as completed.', 'success');
+            modal.classList.add('hidden');
+            loadSubmissions();
+          } catch (e) {
+            showToast(e.message || 'Failed to update status.', 'danger');
+          }
+        };
+      } else {
+        btnRev.classList.add('hidden');
+        btnComp.classList.add('hidden');
+      }
+
+      modal.classList.remove('hidden');
+    } catch (err) {
+      showToast(err.message || 'Failed to load submission details.', 'danger');
+    }
+  }
+
+  // Update Deadline Modal
+  const deadlineModal = document.getElementById('deadline-modal');
+  document.getElementById('edit-deadline-btn').addEventListener('click', () => {
+    // Default to today + 3 days
+    const def = new Date();
+    def.setDate(def.getDate() + 3);
+    document.getElementById('new-deadline-input').value = def.toISOString().slice(0, 16);
+    deadlineModal.classList.remove('hidden');
+  });
+  document.getElementById('close-deadline-modal-btn').onclick = () => deadlineModal.classList.add('hidden');
+  document.getElementById('cancel-deadline-btn').onclick = () => deadlineModal.classList.add('hidden');
+
+  document.getElementById('save-deadline-btn').addEventListener('click', async () => {
+    const val = document.getElementById('new-deadline-input').value;
+    if (!val) return showToast('Please select a deadline.', 'warn');
+    try {
+      await api.patch(`/courses/${courseId}/deadline`, { deadline: val });
+      showToast('Course submission deadline updated!', 'ok');
+      deadlineModal.classList.add('hidden');
+      loadData();
+    } catch (err) {
+      showToast(err.message || 'Failed to update deadline.', 'danger');
+    }
+  });
+
+  // Manage Rubric Modal
+  const rubricModal = document.getElementById('rubric-modal');
+  const rubricList = document.getElementById('rubric-criteria-list');
+  const rubricTotalDisplay = document.getElementById('rubric-total-display');
+  let currentRubricId = null;
+
+  function updateRubricTotal() {
+    let sum = 0;
+    rubricList.querySelectorAll('[data-field="maxScore"]').forEach((inp) => {
+      sum += Number(inp.value) || 0;
+    });
+    rubricTotalDisplay.textContent = `${sum} pts`;
+  }
+
+  function addCriterionRow(criterion = { title: '', maxScore: 25, description: '' }) {
+    const row = document.createElement('div');
+    row.className = 'grid grid-cols-12 gap-2 p-2.5 rounded-lg bg-s2 border border-bord items-start';
+    row.innerHTML = `
+      <div class="col-span-12 sm:col-span-6 space-y-1">
+        <input type="text" data-field="title" placeholder="Criterion Title e.g. Content Quality" value="${criterion.title || ''}"
+               class="w-full bg-s1 border border-bord rounded p-1.5 text-tx text-xs focus:outline-none focus:border-accent2">
+        <input type="text" data-field="description" placeholder="Optional description / notes" value="${criterion.description || ''}"
+               class="w-full bg-s1 border border-bord rounded p-1.5 text-tx2 text-[11px] focus:outline-none focus:border-accent2">
+      </div>
+      <div class="col-span-8 sm:col-span-4">
+        <div class="flex items-center gap-1.5">
+          <input type="number" data-field="maxScore" min="1" max="1000" placeholder="Max" value="${criterion.maxScore ?? 25}"
+                 class="w-full bg-s1 border border-bord rounded p-1.5 text-tx text-xs focus:outline-none focus:border-accent2">
+          <span class="text-tx3 text-xs">pts</span>
+        </div>
+      </div>
+      <div class="col-span-4 sm:col-span-2 text-right">
+        <button type="button" class="btn btn-secondary text-xs p-1.5 text-danger hover:bg-danger/10 delete-crit-btn" title="Remove">
+          <i class="ti ti-trash"></i>
+        </button>
+      </div>
+    `;
+    row.querySelector('.delete-crit-btn').onclick = () => {
+      row.remove();
+      updateRubricTotal();
+    };
+    row.querySelector('[data-field="maxScore"]').oninput = updateRubricTotal;
+    rubricList.appendChild(row);
+    updateRubricTotal();
+  }
+
+  document.getElementById('add-criterion-btn').onclick = () => addCriterionRow();
+
+  document.getElementById('manage-rubric-btn').addEventListener('click', async () => {
+    try {
+      const data = await api.get(`/courses/${courseId}/rubric`);
+      rubricList.innerHTML = '';
+      if (data.rubric) {
+        currentRubricId = data.rubric.rubricId;
+        document.getElementById('rubric-title-input').value = data.rubric.title;
+        (data.rubric.criteria || []).forEach((c) => addCriterionRow(c));
+      } else {
+        currentRubricId = null;
+        document.getElementById('rubric-title-input').value = 'Presentation Assessment Rubric';
+        addCriterionRow({ title: 'Presentation & Delivery', maxScore: 25, description: 'Clarity, pacing, speech delivery, engagement' });
+        addCriterionRow({ title: 'Technical Content & Depth', maxScore: 40, description: 'Methodology, implementation, accuracy, rigor' });
+        addCriterionRow({ title: 'Q&A & Defence', maxScore: 25, description: 'Handling questions, problem solving, mastery of material' });
+        addCriterionRow({ title: 'Slides & Organization', maxScore: 10, description: 'Slide aesthetics, readability, time management' });
+      }
+      updateRubricTotal();
+      rubricModal.classList.remove('hidden');
+    } catch (err) {
+      showToast(err.message || 'Failed to load rubric.', 'danger');
+    }
+  });
+
+  document.getElementById('close-rubric-modal-btn').onclick = () => rubricModal.classList.add('hidden');
+  document.getElementById('cancel-rubric-btn').onclick = () => rubricModal.classList.add('hidden');
+
+  document.getElementById('save-rubric-btn').addEventListener('click', async () => {
+    const title = document.getElementById('rubric-title-input').value.trim();
+    if (!title) return showToast('Please enter a rubric title.', 'warn');
+
+    const rows = rubricList.querySelectorAll('.grid');
+    if (rows.length === 0) return showToast('Please add at least one criterion.', 'warn');
+
+    const criteria = [];
+    for (const r of rows) {
+      const critTitle = r.querySelector('[data-field="title"]').value.trim();
+      const critDesc = r.querySelector('[data-field="description"]').value.trim();
+      const maxScore = Number(r.querySelector('[data-field="maxScore"]').value);
+      if (!critTitle) return showToast('Every criterion must have a title.', 'warn');
+      if (isNaN(maxScore) || maxScore <= 0) return showToast('Every criterion must have a positive max score.', 'warn');
+      criteria.push({ title: critTitle, description: critDesc, maxScore });
+    }
+
+    try {
+      if (currentRubricId) {
+        await api.put(`/courses/${courseId}/rubric/${currentRubricId}`, { title, criteria });
+      } else {
+        await api.post(`/courses/${courseId}/rubric`, { title, criteria });
+      }
+      showToast('Course rubric saved successfully!', 'ok');
+      rubricModal.classList.add('hidden');
+    } catch (err) {
+      showToast(err.message || 'Failed to save rubric.', 'danger');
+    }
+  });
+
+  // Grade with Rubric Modal
+  const gradeModal = document.getElementById('grade-modal');
+  const gradeModalBody = document.getElementById('grade-modal-body');
+  const gradeTotalDisplay = document.getElementById('grade-total-display');
+  let currentGradeBookingId = null;
+
+  function updateGradeCalculatedTotal() {
+    let totalScore = 0;
+    let maxPossible = 0;
+    gradeModalBody.querySelectorAll('.grade-crit-score').forEach((inp) => {
+      const val = Number(inp.value) || 0;
+      const max = Number(inp.dataset.max) || 0;
+      totalScore += val;
+      maxPossible += max;
+    });
+    gradeTotalDisplay.textContent = `${totalScore} / ${maxPossible} pts`;
+  }
+
+  async function openGradeModal(bookingId) {
+    currentGradeBookingId = bookingId;
+    try {
+      const evalData = await api.get(`/submissions/booking/${bookingId}/rubric-evaluation`);
+
+      if (!evalData.hasRubric) {
+        gradeModalBody.innerHTML = `
+          <div class="text-center py-10 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-warn/15 text-warn grid place-items-center mx-auto text-2xl">
+              <i class="ti ti-alert-triangle"></i>
+            </div>
+            <h4 class="font-semibold text-tx">No Rubric Configured</h4>
+            <p class="text-xs text-tx3 max-w-sm mx-auto">This course does not have an active rubric yet. Configure one using "Manage Rubric" in the top bar before grading.</p>
+            <button id="goto-rubric-btn" class="btn btn-secondary text-xs">
+              <i class="ti ti-layout-list"></i> Open Manage Rubric
+            </button>
+          </div>
+        `;
+        document.getElementById('goto-rubric-btn')?.addEventListener('click', () => {
+          gradeModal.classList.add('hidden');
+          document.getElementById('manage-rubric-btn').click();
+        });
+        document.getElementById('save-draft-marks-btn').classList.add('hidden');
+        document.getElementById('publish-marks-btn').classList.add('hidden');
+        gradeTotalDisplay.textContent = '0 / 0';
+        gradeModal.classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('save-draft-marks-btn').classList.remove('hidden');
+      document.getElementById('publish-marks-btn').classList.remove('hidden');
+
+      const rub = evalData.rubric;
+      const evalList = evalData.evaluation || [];
+      const statusBadge = evalData.status === 'published'
+        ? '<span class="badge badge-ok">Marks Published</span>'
+        : '<span class="badge badge-warn">Draft Marks</span>';
+
+      gradeModalBody.innerHTML = `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-s2/60 border border-bord/60">
+          <div>
+            <h4 class="font-semibold text-tx text-xs">${escapeHtml(rub.title)}</h4>
+            <p class="text-tx3 text-[11px]">Total Points: ${rub.totalMarks} pts</p>
+          </div>
+          <div>${statusBadge}</div>
+        </div>
+
+        <div class="space-y-3">
+          ${evalList.map((c) => `
+            <div class="p-3.5 rounded-xl bg-s2/40 border border-bord space-y-2">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <h5 class="font-medium text-tx text-xs">${escapeHtml(c.title)}</h5>
+                  ${c.description ? `<p class="text-[11px] text-tx3 mt-0.5">${escapeHtml(c.description)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <input type="number" min="0" max="${c.maxScore}" step="0.5"
+                         data-cid="${c.criterionId}" data-max="${c.maxScore}"
+                         value="${c.awardedScore ?? ''}"
+                         placeholder="Score"
+                         class="grade-crit-score w-20 bg-s1 border border-bord rounded-lg p-1.5 text-center text-tx font-bold text-xs focus:outline-none focus:border-accent2">
+                  <span class="text-tx3 text-xs font-mono">/ ${c.maxScore}</span>
+                </div>
+              </div>
+              <input type="text" data-cid="${c.criterionId}"
+                     value="${escapeHtml(c.feedback || '')}"
+                     placeholder="Criterion-specific feedback (optional)"
+                     class="grade-crit-fb w-full bg-s1/60 border border-bord/60 rounded p-1.5 text-tx text-[11px] focus:outline-none focus:border-accent2">
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="space-y-1.5 pt-2">
+          <label class="block text-xs font-medium text-tx">Overall Teacher Feedback</label>
+          <textarea id="grade-overall-feedback" rows="3" placeholder="General remarks, strengths, and areas for improvement..."
+                    class="w-full bg-s2 border border-bord rounded-lg p-2.5 text-tx text-xs focus:outline-none focus:border-accent2">${escapeHtml(evalData.overallFeedback || '')}</textarea>
+        </div>
+      `;
+
+      gradeModalBody.querySelectorAll('.grade-crit-score').forEach((inp) => {
+        inp.addEventListener('input', updateGradeCalculatedTotal);
+      });
+      updateGradeCalculatedTotal();
+
+      gradeModal.classList.remove('hidden');
+    } catch (err) {
+      showToast(err.message || 'Failed to load rubric evaluation.', 'danger');
+    }
+  }
+
+  document.getElementById('close-grade-modal-btn').onclick = () => gradeModal.classList.add('hidden');
+  document.getElementById('cancel-grade-btn').onclick = () => gradeModal.classList.add('hidden');
+
+  async function submitGrading(status) {
+    if (!currentGradeBookingId) return;
+
+    const scores = [];
+    const scoreInputs = gradeModalBody.querySelectorAll('.grade-crit-score');
+    for (const inp of scoreInputs) {
+      const cid = Number(inp.dataset.cid);
+      const max = Number(inp.dataset.max);
+      const val = inp.value.trim();
+      if (val === '' && status === 'published') {
+        return showToast(`Please enter a score for all criteria before publishing.`, 'warn');
+      }
+      const numVal = Number(val) || 0;
+      if (numVal < 0 || numVal > max) {
+        return showToast(`Score must be between 0 and ${max}.`, 'warn');
+      }
+      const fbInput = gradeModalBody.querySelector(`.grade-crit-fb[data-cid="${cid}"]`);
+      scores.push({
+        criterionId: cid,
+        score: numVal,
+        feedback: fbInput ? fbInput.value.trim() : '',
+      });
+    }
+
+    const overallFeedback = document.getElementById('grade-overall-feedback')?.value.trim() || '';
+
+    try {
+      await api.post(`/submissions/booking/${currentGradeBookingId}/rubric-evaluation`, {
+        status,
+        criteriaScores: scores,
+        overallFeedback,
+      });
+      showToast(status === 'published' ? 'Marks published to student!' : 'Evaluation saved as draft!', 'ok');
+      gradeModal.classList.add('hidden');
+      loadData();
+    } catch (err) {
+      showToast(err.message || 'Failed to submit grading.', 'danger');
+    }
+  }
+
+  document.getElementById('save-draft-marks-btn').addEventListener('click', () => submitGrading('draft'));
+  document.getElementById('publish-marks-btn').addEventListener('click', () => submitGrading('published'));
+
+  await loadData();
+}
+</script>
+</body>
+</html>

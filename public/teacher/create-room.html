@@ -22,9 +22,10 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { mountSearchableSelect } from '../shared/searchable-select.js';
+import { todayStr } from '../shared/dates.js';
 
 const user = await guard('teacher');
 if (user) {
@@ -33,10 +34,22 @@ if (user) {
   const content = document.getElementById('page-content');
 
   const { courses: allCourses } = await api.get('/courses');
+  const { catalog: allCatalogRooms } = await api.get('/rooms/catalog').catch(() => ({ catalog: [] }));
 
   content.innerHTML = `
     <div class="card space-y-4">
-      <div><label class="label">Room number</label><input id="room-number" class="input" placeholder="e.g. 902" /></div>
+      <div>
+        <label class="label">Physical Room <span class="text-xs text-tx3 font-normal">(Select from University Catalog)</span></label>
+        <select id="catalog-room-select" class="input">
+          <option value="">-- Choose a physical presentation room --</option>
+          ${(allCatalogRooms || []).map((cat) => `
+            <option value="${cat.id}" data-name="${escapeHtml(cat.roomName)}" data-capacity="${cat.capacity}">
+              Room ${escapeHtml(cat.roomName)} (${escapeHtml(cat.building)}, ${escapeHtml(cat.floor)} · Cap: ${cat.capacity})
+            </option>
+          `).join('')}
+        </select>
+        <input type="hidden" id="room-number" />
+      </div>
 
       <div>
         <label class="label">Course</label>
@@ -56,7 +69,7 @@ if (user) {
         <p id="add-hint" class="text-xs text-tx3 mt-1">${allCourses.length === 0 ? 'No courses yet — add one below.' : 'Can\'t find your course? <button type="button" id="add-course-btn" class="underline text-accent">Add a new course</button>'}</p>
       </div>
 
-      <div><label class="label">Date</label><input id="session-date" type="date" class="input" /></div>
+      <div><label class="label">Date</label><input id="session-date" type="date" min="${todayStr()}" class="input" /></div>
 
       <div class="grid grid-cols-2 gap-4">
         <div><label class="label">Start time</label><input id="start-time" type="time" class="input" /></div>
@@ -73,8 +86,17 @@ if (user) {
         <input id="duration-custom" type="number" min="10" class="input" placeholder="Custom (min 10 minutes)" />
       </div>
 
+      <div>
+        <label class="label">Submission Deadline <span class="text-xs text-tx3 font-normal">(Default: 3 days after presentation date and end of slot)</span></label>
+        <input id="submission-deadline" type="datetime-local" class="input" />
+      </div>
+
       <div id="conflict-banner" class="hidden text-sm rounded-lg px-3 py-2"></div>
       <div id="slot-preview" class="text-sm text-tx3"></div>
+      <div id="slot-remainder-warning" class="hidden text-xs rounded-lg px-3 py-2 bg-warn/15 text-warn border border-warn/30 flex items-center gap-1.5">
+        <i class="ti ti-alert-triangle shrink-0"></i>
+        <span id="slot-remainder-text"></span>
+      </div>
 
       <button id="create-btn" class="btn btn-primary w-full">Create room</button>
     </div>`;
@@ -148,7 +170,7 @@ if (user) {
   });
 
   function generateSlotsPreview(start, end, duration) {
-    if (!start || !end || !duration || duration < 10) return [];
+    if (!start || !end || !duration || duration < 10) return { slots: [], remainder: 0, lastSlotEnd: null, endFormatted: null };
     const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
     const fmt = (m) => {
       const h = Math.floor(m / 60), mins = m % 60;
@@ -157,10 +179,18 @@ if (user) {
       return `${h12}:${String(mins).padStart(2, '0')} ${period}`;
     };
     const startMin = toMin(start), endMin = toMin(end);
+    if (endMin <= startMin) return { slots: [], remainder: 0, lastSlotEnd: null, endFormatted: null };
+    const totalMinutes = endMin - startMin;
+    const remainder = totalMinutes % duration;
     const slots = [];
     let t = startMin;
     while (t + duration <= endMin) { slots.push(fmt(t)); t += duration; }
-    return slots;
+    return {
+      slots,
+      remainder,
+      lastSlotEnd: slots.length ? fmt(startMin + slots.length * duration) : null,
+      endFormatted: fmt(endMin),
+    };
   }
 
   async function updatePreview() {
@@ -169,20 +199,41 @@ if (user) {
     const date = document.getElementById('session-date').value;
     const preview = document.getElementById('slot-preview');
     const banner = document.getElementById('conflict-banner');
+    const remainderWarn = document.getElementById('slot-remainder-warning');
+    const remainderText = document.getElementById('slot-remainder-text');
 
     if (selectedDuration && selectedDuration < 10) {
       preview.innerHTML = `<span class="text-danger">Slot duration must be at least 10 minutes.</span>`;
+      if (remainderWarn) remainderWarn.classList.add('hidden');
       return;
     }
-    const slots = generateSlotsPreview(start, end, selectedDuration);
+    const { slots, remainder, lastSlotEnd, endFormatted } = generateSlotsPreview(start, end, selectedDuration);
     preview.innerHTML = slots.length
       ? `<strong class="text-tx">${slots.length} slots</strong> will be created: ${slots.join(', ')}`
       : 'Fill in start time, end time and duration to preview slots.';
 
+    if (remainder > 0 && slots.length >= 1) {
+      if (remainderText) {
+        remainderText.textContent = `Note: The final ${remainder} minutes (${lastSlotEnd} – ${endFormatted}) are shorter than the ${selectedDuration}-minute slot duration and will not generate a slot.`;
+      }
+      if (remainderWarn) remainderWarn.classList.remove('hidden');
+    } else {
+      if (remainderWarn) remainderWarn.classList.add('hidden');
+    }
+
+    if (date && date < todayStr()) {
+      banner.classList.remove('hidden');
+      banner.className = 'text-sm rounded-lg px-3 py-2 bg-danger/10 text-danger border border-danger/30';
+      banner.textContent = 'Selected date is in the past. Please choose today or a future date.';
+      return;
+    }
+
     if (date && start && end) {
       try {
+        const catSelect = document.getElementById('catalog-room-select');
+        const selectedCatId = catSelect && catSelect.value ? Number(catSelect.value) : null;
         const roomNumber = document.getElementById('room-number').value.trim();
-        const conflictUrl = `/rooms/new/conflict-check?date=${encodeURIComponent(date)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}${roomNumber ? `&room=${encodeURIComponent(roomNumber)}` : ''}`;
+        const conflictUrl = `/rooms/new/conflict-check?date=${encodeURIComponent(date)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}${roomNumber ? `&room=${encodeURIComponent(roomNumber)}` : ''}${selectedCatId ? `&catalogId=${selectedCatId}` : ''}`;
         const { conflict, details } = await api.get(conflictUrl);
         banner.classList.remove('hidden');
         if (conflict) {
@@ -194,22 +245,53 @@ if (user) {
         }
       } catch (_) { banner.classList.add('hidden'); }
     }
+    if (date && end) {
+      const deadlineInput = document.getElementById('submission-deadline');
+      if (!deadlineInput.dataset.manual) {
+        const d = new Date(`${date}T${end}:00`);
+        d.setDate(d.getDate() + 3);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const h = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        deadlineInput.value = `${y}-${m}-${day}T${h}:${min}`;
+      }
+    }
   }
+
+  document.getElementById('submission-deadline').addEventListener('input', () => {
+    document.getElementById('submission-deadline').dataset.manual = 'true';
+  });
+
+  document.getElementById('catalog-room-select').addEventListener('change', (e) => {
+    const opt = e.target.selectedOptions[0];
+    document.getElementById('room-number').value = opt && opt.dataset.name ? opt.dataset.name : '';
+    updatePreview();
+  });
+
   ['start-time', 'end-time', 'session-date'].forEach((id) =>
     document.getElementById(id).addEventListener('change', updatePreview));
 
   document.getElementById('create-btn').addEventListener('click', async () => {
+    const catSelect = document.getElementById('catalog-room-select');
+    const catalogId = catSelect && catSelect.value ? Number(catSelect.value) : null;
     const roomNumber = document.getElementById('room-number').value.trim();
     const date = document.getElementById('session-date').value;
     const startTime = document.getElementById('start-time').value;
     const endTime = document.getElementById('end-time').value;
+    const submissionDeadline = document.getElementById('submission-deadline').value;
 
-    if (!roomNumber || !selectedCourseId || !date || !startTime || !endTime || !selectedDuration) {
-      return showToast('Fill in all fields, including selecting a course from the list.', 'warn');
+    if (!roomNumber || !catalogId || !selectedCourseId || !date || !startTime || !endTime || !selectedDuration) {
+      return showToast('Fill in all fields, including choosing a room from the catalog and selecting a course.', 'warn');
+    }
+    if (date < todayStr()) {
+      return showToast('Cannot create a room for a past date. Please select today or a future date.', 'warn');
     }
     try {
       const result = await api.post('/rooms', {
-        roomNumber, courseId: Number(selectedCourseId), date, startTime, endTime, slotDurationMin: selectedDuration,
+        roomNumber, catalogId, courseId: Number(selectedCourseId), date, startTime, endTime, slotDurationMin: selectedDuration,
+        submissionDeadline: submissionDeadline ? new Date(submissionDeadline).toISOString() : null,
       });
       showToast(`Room created with ${result.slotCount} slots.`, 'ok');
       window.location.href = 'rooms.html';

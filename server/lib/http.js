@@ -1,11 +1,11 @@
-const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_BODY_BYTES = 120 * 1024 * 1024; // 120MB to accommodate presentation file uploads
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     let data = '';
     req.on('data', (chunk) => {
       data += chunk;
-      if (data.length > MAX_BODY_BYTES) {
+      if (data.length > maxBytes) {
         reject(new Error('Request body too large'));
         req.destroy();
       }

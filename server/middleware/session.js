@@ -69,9 +69,13 @@ async function attachUser(req) {
 
   const result = await withConnection((conn) =>
     conn.execute(
-      `SELECT u.user_id, u.role, u.email, u.full_name, u.status, u.avatar_path
+      `SELECT u.user_id, u.role, u.email, u.full_name, u.status, u.avatar_path, u.must_change_password,
+              st.student_code, st.batch, COALESCE(st.department, tch.department) AS department,
+              tch.teacher_code
          FROM sessions s
          JOIN users u ON u.user_id = s.user_id
+    LEFT JOIN students st ON st.student_id = u.user_id
+    LEFT JOIN teachers tch ON tch.teacher_id = u.user_id
         WHERE s.session_token = :token
           AND s.expires_at > SYSTIMESTAMP
           AND u.status = 'active'`,
@@ -87,9 +91,31 @@ async function attachUser(req) {
     email: row.EMAIL,
     fullName: row.FULL_NAME,
     avatarUrl: row.AVATAR_PATH || null,
+    studentCode: row.STUDENT_CODE || null,
+    teacherCode: row.TEACHER_CODE || null,
+    batch: row.BATCH || null,
+    department: row.DEPARTMENT || null,
+    mustChangePassword: Number(row.MUST_CHANGE_PASSWORD) === 1,
     sessionToken: token,
   };
 }
+
+// Purges expired sessions and used/expired reset tokens
+async function cleanupExpiredSessions() {
+  try {
+    await withConnection(async (conn) => {
+      await conn.execute(`DELETE FROM sessions WHERE expires_at < SYSTIMESTAMP`);
+      await conn.execute(`DELETE FROM password_reset_tokens WHERE expires_at < SYSTIMESTAMP OR used_at IS NOT NULL`);
+      await conn.commit();
+    });
+  } catch (err) {
+    console.error('Session cleanup error:', err.message);
+  }
+}
+
+// Run cleanup every 4 hours, and once on server start
+setInterval(cleanupExpiredSessions, 4 * 60 * 60 * 1000).unref();
+setTimeout(cleanupExpiredSessions, 10_000).unref();
 
 module.exports = {
   COOKIE_NAME,
@@ -99,4 +125,5 @@ module.exports = {
   destroySession,
   destroyAllSessionsForUser,
   attachUser,
+  cleanupExpiredSessions,
 };

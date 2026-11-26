@@ -1,5 +1,15 @@
 import { api } from './api.js';
 
+function esc(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 const SEARCH = {
   student: { placeholder: 'Search rooms or courses…', url: (q) => `/student/browse.html?room=${encodeURIComponent(q)}` },
   teacher: { placeholder: 'Search rooms…', url: (q) => `/teacher/rooms.html?room=${encodeURIComponent(q)}` },
@@ -15,10 +25,13 @@ export async function mountTopbar(user, { title = '' } = {}) {
   const search = SEARCH[role] || SEARCH.student;
 
   const el = document.createElement('header');
-  el.className = 'h-16 border-b border-bord bg-s1/60 backdrop-blur flex items-center gap-6 px-6 sticky top-0 z-10';
+  el.className = 'h-16 border-b border-bord bg-s1/60 backdrop-blur flex items-center gap-3 sm:gap-6 px-4 sm:px-6 sticky top-0 z-10';
   el.innerHTML = `
-    <h1 class="text-lg font-semibold text-tx shrink-0">${title}</h1>
-    <div class="flex-1">
+    <button id="mobile-sidebar-toggle" class="md:hidden p-1.5 text-tx2 hover:text-tx hover:bg-s2 rounded-lg -ml-1 shrink-0" aria-label="Toggle navigation">
+      <i class="ti ti-menu-2 text-xl"></i>
+    </button>
+    <h1 class="text-base sm:text-lg font-semibold text-tx shrink-0">${title}</h1>
+    <div class="flex-1 min-w-0">
       <div class="relative max-w-md mx-auto">
         <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
         <input id="topbar-search" type="text" placeholder="${search.placeholder}"
@@ -40,6 +53,10 @@ export async function mountTopbar(user, { title = '' } = {}) {
     </div>`;
   document.getElementById('topbar-slot').appendChild(el);
 
+  el.querySelector('#mobile-sidebar-toggle')?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('toggle-sidebar'));
+  });
+
   el.querySelector('#topbar-search').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.value.trim()) {
       window.location.href = search.url(e.target.value.trim());
@@ -52,8 +69,9 @@ export async function mountTopbar(user, { title = '' } = {}) {
 
   async function loadNotifications() {
     try {
-      const { notifications } = await api.get('/notifications');
-      const unread = notifications.filter((n) => !n.isRead).length;
+      const data = await api.get('/notifications');
+      const notifications = data.notifications || [];
+      const unread = data.unreadCount != null ? data.unreadCount : notifications.filter((n) => !n.isRead).length;
       dot.classList.toggle('hidden', unread === 0);
       if (unread > 0) dot.textContent = unread > 9 ? '9+' : String(unread);
       const list = notifications.slice(0, 6);
@@ -61,12 +79,14 @@ export async function mountTopbar(user, { title = '' } = {}) {
         <div class="max-h-80 overflow-y-auto">
           ${list.length
             ? list.map((n) => `
-                <div class="px-4 py-3 border-b border-bord last:border-0 flex gap-3 ${n.isRead ? '' : 'bg-accent/5'}">
+                <div class="px-4 py-3 border-b border-bord last:border-0 flex gap-3 cursor-pointer hover:bg-s2 transition-colors ${n.isRead ? '' : 'bg-accent/5'}"
+                     onclick="window.location.href='${n.linkUrl || `/${role}/notifications.html`}'">
                   <i class="ti ti-bell text-tx3 mt-0.5"></i>
-                  <div>
-                    <p class="text-sm text-tx">${n.message}</p>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm text-tx ${n.isRead ? '' : 'font-medium'}">${esc(n.message)}</p>
                     <p class="text-xs text-tx3 mt-1">${new Date(n.createdAt).toLocaleString(undefined, { hour12: true })}</p>
                   </div>
+                  ${!n.isRead ? `<span class="w-2 h-2 rounded-full bg-accent mt-1.5 flex-shrink-0"></span>` : ''}
                 </div>`).join('')
             : `<div class="px-4 py-6 text-center text-sm text-tx3">No notifications yet.</div>`}
         </div>
@@ -88,6 +108,8 @@ export async function mountTopbar(user, { title = '' } = {}) {
   });
 
   loadNotifications();
+  // Header bell polls every 15 s
+  setInterval(loadNotifications, 15000);
 }
 
 export function updateTopbarAvatar(url) {

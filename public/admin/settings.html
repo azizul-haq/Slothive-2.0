@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Settings — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-4xl"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/ui.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Settings' });
+  const content = document.getElementById('page-content');
+
+  content.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+      <div>
+        <h2 class="text-base font-semibold text-tx">Global System Settings</h2>
+        <p class="text-xs text-tx3">Configure university-wide business rules, slot constraints, deadlines, and security limits.</p>
+      </div>
+      <button id="save-all-btn" class="btn btn-primary text-xs px-4 py-2">
+        <i class="ti ti-device-floppy text-sm"></i> Save Settings
+      </button>
+    </div>
+
+    <!-- Inline Error Banner -->
+    <div id="settings-error" class="hidden rounded-lg p-3.5 bg-danger/10 border border-danger/30 text-danger text-sm items-center gap-2.5">
+      <i class="ti ti-alert-circle text-base shrink-0"></i>
+      <span id="error-message" class="font-medium"></span>
+    </div>
+
+    <form id="settings-form" class="space-y-6">
+      <!-- 1. Booking & Scheduling Settings -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2 pb-2 border-b border-bord text-tx font-medium text-sm">
+          <i class="ti ti-calendar-event text-accent2 text-base"></i>
+          <span>Booking & Presentation Scheduling Settings</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="group-booking">
+          <div>
+            <label class="label" for="setting-MAX_GROUP_SIZE">
+              Max Group Size
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Students)</span>
+            </label>
+            <input id="setting-MAX_GROUP_SIZE" name="MAX_GROUP_SIZE" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-MAX_GROUP_SIZE">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-MAX_GROUP_SIZE"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-MIN_SLOT_MINUTES">
+              Minimum Slot Duration
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Minutes)</span>
+            </label>
+            <input id="setting-MIN_SLOT_MINUTES" name="MIN_SLOT_MINUTES" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-MIN_SLOT_MINUTES">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-MIN_SLOT_MINUTES"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-CANCEL_DEADLINE_HOURS">
+              Cancellation Deadline
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Hours Before Slot)</span>
+            </label>
+            <input id="setting-CANCEL_DEADLINE_HOURS" name="CANCEL_DEADLINE_HOURS" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-CANCEL_DEADLINE_HOURS">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-CANCEL_DEADLINE_HOURS"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-CHECKIN_WINDOW_MINUTES">
+              Check-in Window
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Minutes)</span>
+            </label>
+            <input id="setting-CHECKIN_WINDOW_MINUTES" name="CHECKIN_WINDOW_MINUTES" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-CHECKIN_WINDOW_MINUTES">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-CHECKIN_WINDOW_MINUTES"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-WAITLIST_OFFER_HOURS">
+              Waitlist Offer Window
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Hours)</span>
+            </label>
+            <input id="setting-WAITLIST_OFFER_HOURS" name="WAITLIST_OFFER_HOURS" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-WAITLIST_OFFER_HOURS">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-WAITLIST_OFFER_HOURS"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-ALLOW_REBOOK_AFTER_CANCEL">
+              Allow Rebooking After Cancellation
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(1 = Allowed, 0 = Blocked)</span>
+            </label>
+            <input id="setting-ALLOW_REBOOK_AFTER_CANCEL" name="ALLOW_REBOOK_AFTER_CANCEL" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-ALLOW_REBOOK_AFTER_CANCEL">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-ALLOW_REBOOK_AFTER_CANCEL"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Presentation Deliverables & Submissions -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2 pb-2 border-b border-bord text-tx font-medium text-sm">
+          <i class="ti ti-file-upload text-accent2 text-base"></i>
+          <span>Presentation Deliverables & Submissions Settings</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="group-submissions">
+          <div>
+            <label class="label" for="setting-DEFAULT_DEADLINE_DAYS">
+              Default Deadline Offset
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Days)</span>
+            </label>
+            <input id="setting-DEFAULT_DEADLINE_DAYS" name="DEFAULT_DEADLINE_DAYS" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-DEFAULT_DEADLINE_DAYS">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-DEFAULT_DEADLINE_DAYS"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-MAX_UPLOAD_MB">
+              Max Upload Size per File
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Megabytes)</span>
+            </label>
+            <input id="setting-MAX_UPLOAD_MB" name="MAX_UPLOAD_MB" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-MAX_UPLOAD_MB">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-MAX_UPLOAD_MB"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-MAX_REVISIONS">
+              Max Submissions Revisions
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Versions)</span>
+            </label>
+            <input id="setting-MAX_REVISIONS" name="MAX_REVISIONS" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-MAX_REVISIONS">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-MAX_REVISIONS"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Counselling Settings -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2 pb-2 border-b border-bord text-tx font-medium text-sm">
+          <i class="ti ti-messages text-accent2 text-base"></i>
+          <span>Counselling & Academic Support Settings</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="group-counseling">
+          <div>
+            <label class="label" for="setting-MAX_APPOINTMENTS_PER_WEEK">
+              Max Appointments Per Week
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Per Student)</span>
+            </label>
+            <input id="setting-MAX_APPOINTMENTS_PER_WEEK" name="MAX_APPOINTMENTS_PER_WEEK" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-MAX_APPOINTMENTS_PER_WEEK">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-MAX_APPOINTMENTS_PER_WEEK"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-COUNSELLING_DEFAULT_MINUTES">
+              Default Session Duration
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Minutes)</span>
+            </label>
+            <input id="setting-COUNSELLING_DEFAULT_MINUTES" name="COUNSELLING_DEFAULT_MINUTES" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-COUNSELLING_DEFAULT_MINUTES">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-COUNSELLING_DEFAULT_MINUTES"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-FOLLOWUP_OVERDUE_DAYS">
+              Follow-Up Overdue Threshold
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Days)</span>
+            </label>
+            <input id="setting-FOLLOWUP_OVERDUE_DAYS" name="FOLLOWUP_OVERDUE_DAYS" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-FOLLOWUP_OVERDUE_DAYS">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-FOLLOWUP_OVERDUE_DAYS"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Security & Authentication Settings -->
+      <div class="card space-y-4">
+        <div class="flex items-center gap-2 pb-2 border-b border-bord text-tx font-medium text-sm">
+          <i class="ti ti-shield-lock text-accent2 text-base"></i>
+          <span>Security & Authentication Settings</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="group-security">
+          <div>
+            <label class="label" for="setting-LOGIN_MAX_ATTEMPTS">
+              Max Failed Login Attempts
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Attempts)</span>
+            </label>
+            <input id="setting-LOGIN_MAX_ATTEMPTS" name="LOGIN_MAX_ATTEMPTS" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-LOGIN_MAX_ATTEMPTS">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-LOGIN_MAX_ATTEMPTS"></p>
+          </div>
+          <div>
+            <label class="label" for="setting-LOGIN_WINDOW_MINUTES">
+              Rate Limit Window
+              <span class="text-xs text-tx3 font-mono font-normal ml-1">(Minutes)</span>
+            </label>
+            <input id="setting-LOGIN_WINDOW_MINUTES" name="LOGIN_WINDOW_MINUTES" type="number" class="input font-mono" />
+            <p class="text-xs text-tx3 mt-1.5" id="desc-LOGIN_WINDOW_MINUTES">Loading description...</p>
+            <p class="text-[11px] text-accent2/80 font-mono mt-0.5" id="range-LOGIN_WINDOW_MINUTES"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button type="submit" id="submit-btn" class="btn btn-primary text-xs px-5 py-2.5">
+          <i class="ti ti-device-floppy text-sm"></i> Save All Changes
+        </button>
+      </div>
+    </form>
+  `;
+
+  const errorBanner = document.getElementById('settings-error');
+  const errorMsg = document.getElementById('error-message');
+  const form = document.getElementById('settings-form');
+  const saveAllBtn = document.getElementById('save-all-btn');
+  const submitBtn = document.getElementById('submit-btn');
+
+  function clearError() {
+    errorBanner.classList.add('hidden');
+    errorBanner.classList.remove('flex');
+    errorMsg.textContent = '';
+  }
+
+  function showError(msg) {
+    errorMsg.textContent = msg;
+    errorBanner.classList.remove('hidden');
+    errorBanner.classList.add('flex');
+    errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  let currentSettings = [];
+
+  async function loadSettings() {
+    clearError();
+    try {
+      const data = await api.get('/admin/settings');
+      currentSettings = data.settings || [];
+
+      currentSettings.forEach((s) => {
+        const input = document.getElementById(`setting-${s.key}`);
+        const descEl = document.getElementById(`desc-${s.key}`);
+        const rangeEl = document.getElementById(`range-${s.key}`);
+
+        if (input) {
+          input.value = s.value ?? s.rawValue ?? '';
+          if (s.min != null) input.min = s.min;
+          if (s.max != null) input.max = s.max;
+        }
+
+        if (descEl) {
+          descEl.textContent = s.description || '';
+        }
+
+        if (rangeEl) {
+          if (s.min != null && s.max != null) {
+            rangeEl.textContent = `Allowed range: ${s.min} – ${s.max}`;
+          } else if (s.min != null) {
+            rangeEl.textContent = `Minimum: ${s.min}`;
+          } else if (s.max != null) {
+            rangeEl.textContent = `Maximum: ${s.max}`;
+          }
+        }
+      });
+    } catch (err) {
+      showError(err.message || 'Failed to load system settings.');
+    }
+  }
+
+  async function saveSettings(e) {
+    if (e) e.preventDefault();
+    clearError();
+
+    const payload = {};
+    const inputs = form.querySelectorAll('input[name]');
+
+    for (const input of inputs) {
+      const val = input.value.trim();
+      const meta = currentSettings.find((s) => s.key === input.name);
+
+      if (meta && meta.type === 'int') {
+        const num = Number(val);
+        if (val === '' || isNaN(num) || !Number.isInteger(num)) {
+          showError(`Field "${input.name}" must be an integer.`);
+          input.focus();
+          return;
+        }
+        if (meta.min != null && num < meta.min) {
+          showError(`"${input.name}" must be at least ${meta.min}.`);
+          input.focus();
+          return;
+        }
+        if (meta.max != null && num > meta.max) {
+          showError(`"${input.name}" cannot exceed ${meta.max}.`);
+          input.focus();
+          return;
+        }
+        payload[input.name] = num;
+      } else {
+        payload[input.name] = val;
+      }
+    }
+
+    saveAllBtn.disabled = true;
+    submitBtn.disabled = true;
+    const origHtml = submitBtn.innerHTML;
+    submitBtn.innerHTML = '<i class="ti ti-loader-2 animate-spin text-sm"></i> <span>Saving...</span>';
+
+    try {
+      const res = await api.patch('/admin/settings', payload);
+      showToast('System settings updated successfully!', 'success');
+      currentSettings = res.settings || currentSettings;
+      loadSettings();
+    } catch (err) {
+      showError(err.message || 'Failed to save settings.');
+      showToast(err.message || 'Save failed.', 'error');
+    } finally {
+      saveAllBtn.disabled = false;
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = origHtml;
+    }
+  }
+
+  form.addEventListener('submit', saveSettings);
+  saveAllBtn.addEventListener('click', saveSettings);
+
+  loadSettings();
+}
+</script>
+</body>
+</html>

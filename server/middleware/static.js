@@ -18,6 +18,26 @@ const CONTENT_TYPES = {
   '.woff2': 'font/woff2',
 };
 
+// Stat cache to avoid disk thrashing on frequent asset requests
+const statCache = new Map();
+const STAT_CACHE_TTL_MS = 60 * 1000;
+
+function getStat(filePath) {
+  const now = Date.now();
+  const cached = statCache.get(filePath);
+  if (cached && (now - cached.time < STAT_CACHE_TTL_MS)) {
+    return cached.stat;
+  }
+  try {
+    const stat = fs.statSync(filePath);
+    statCache.set(filePath, { stat, time: now });
+    return stat;
+  } catch {
+    statCache.set(filePath, { stat: null, time: now });
+    return null;
+  }
+}
+
 // Serves a file from /public for the given pathname; returns true if handled.
 function serveStatic(req, res, pathname) {
   const relative = pathname === '/' ? '/auth/login.html' : pathname;
@@ -29,12 +49,35 @@ function serveStatic(req, res, pathname) {
     return true;
   }
 
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  // Do not expose sensitive uploads (e.g. student ID cards) publicly through static file serving
+  const normalizedRel = relative.replace(/\\/g, '/').toLowerCase();
+  if (normalizedRel.startsWith('/uploads/idcards') || normalizedRel.startsWith('uploads/idcards')) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden: Protected upload resource.');
+    return true;
+  }
+
+  const stat = getStat(filePath);
+  if (!stat || stat.isDirectory()) {
     return false;
   }
 
-  const contentType = CONTENT_TYPES[path.extname(filePath)] || 'application/octet-stream';
-  res.writeHead(200, { 'Content-Type': contentType });
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = CONTENT_TYPES[ext] || 'application/octet-stream';
+
+  const headers = {
+    'Content-Type': contentType,
+    'Content-Length': stat.size,
+  };
+
+  // Cache control: HTML and application JS/CSS/JSON should revalidate so updates take effect immediately
+  if (ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json') {
+    headers['Cache-Control'] = 'no-cache, must-revalidate';
+  } else {
+    headers['Cache-Control'] = 'public, max-age=86400';
+  }
+
+  res.writeHead(200, headers);
   fs.createReadStream(filePath).pipe(res);
   return true;
 }

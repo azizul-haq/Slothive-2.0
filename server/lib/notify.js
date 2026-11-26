@@ -1,15 +1,15 @@
-async function notifyUser(conn, userId, type, message) {
+async function notifyUser(conn, userId, type, message, linkUrl = null) {
   await conn.execute(
-    `INSERT INTO notifications (user_id, type, message) VALUES (:userId, :type, :message)`,
-    { userId, type, message }
+    `INSERT INTO notifications (user_id, type, message, link_url) VALUES (:userId, :type, :message, :linkUrl)`,
+    { userId, type, message, linkUrl }
   );
 }
 
-async function notifyAdmins(conn, type, message) {
+async function notifyAdmins(conn, type, message, linkUrl = null) {
   await conn.execute(
-    `INSERT INTO notifications (user_id, type, message)
-     SELECT user_id, :type, :message FROM users WHERE role = 'admin'`,
-    { type, message }
+    `INSERT INTO notifications (user_id, type, message, link_url)
+     SELECT user_id, :type, :message, :linkUrl FROM users WHERE role = 'admin'`,
+    { type, message, linkUrl }
   );
 }
 

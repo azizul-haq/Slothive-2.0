@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Room History — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+
+const user = await guard('teacher');
+if (user) {
+  mountSidebar('teacher');
+  await mountTopbar(user, { title: 'Room History' });
+  const content = document.getElementById('page-content');
+
+  content.innerHTML = `
+    <!-- Top Filter & Search Bar -->
+    <div class="card p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-tx flex items-center gap-2">
+            <i class="ti ti-history text-accent2"></i> Ended Presentation Rooms
+          </h2>
+          <p class="text-xs text-tx3">Rooms whose slots have all ended. Course details, submissions, and Excel exports remain fully accessible.</p>
+        </div>
+        <div class="relative w-full sm:w-72">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-tx3">
+            <i class="ti ti-search"></i>
+          </span>
+          <input type="text" id="history-search" placeholder="Search room, course, code..."
+                 class="w-full bg-s2 border border-bord rounded-lg pl-9 pr-3 py-1.5 text-xs text-tx focus:outline-none focus:border-accent2">
+        </div>
+      </div>
+    </div>
+
+    <!-- History Table Card -->
+    <div id="history-table" class="card overflow-x-auto">
+      <p class="text-center text-tx3 py-10">Loading ended rooms history...</p>
+    </div>
+  `;
+
+  let allRooms = [];
+
+  async function loadHistory() {
+    try {
+      const { rooms } = await api.get('/rooms?scope=history');
+      allRooms = rooms || [];
+      renderTable();
+    } catch (err) {
+      document.getElementById('history-table').innerHTML = `
+        <div class="text-center py-10 text-danger">
+          <i class="ti ti-alert-triangle text-3xl mb-2"></i>
+          <p>${err.message || 'Failed to load room history.'}</p>
+        </div>`;
+    }
+  }
+
+  function renderTable() {
+    const wrap = document.getElementById('history-table');
+    const q = document.getElementById('history-search').value.toLowerCase().trim();
+
+    const filtered = allRooms.filter((r) =>
+      !q ||
+      r.roomNumber.toLowerCase().includes(q) ||
+      r.course.name.toLowerCase().includes(q) ||
+      r.course.code.toLowerCase().includes(q) ||
+      r.date.includes(q)
+    );
+
+    if (filtered.length === 0) {
+      wrap.innerHTML = `<p class="text-center text-tx3 py-10">${q ? 'No ended rooms matching your search.' : 'No ended rooms yet.'}</p>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-left text-tx3 border-b border-bord text-xs uppercase font-medium">
+            <th class="py-2.5 pr-4">Course Name & Code</th>
+            <th class="py-2.5 pr-4">Room</th>
+            <th class="py-2.5 pr-4">Date & Time</th>
+            <th class="py-2.5 pr-4 text-center">Bookings</th>
+            <th class="py-2.5 pr-4 text-center">Submitted</th>
+            <th class="py-2.5 pr-4 text-center">Not Submitted</th>
+            <th class="py-2.5 pr-4 text-center">Missed</th>
+            <th class="py-2.5 pr-4 min-w-[120px]">Progress</th>
+            <th class="py-2.5 pr-4 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-bord/50">
+          ${filtered.map((r) => {
+            const st = r.stats || { totalBookings: 0, submitted: 0, notSubmitted: 0, missed: 0, progress: 0 };
+            return `
+              <tr class="hover:bg-s2/30 transition">
+                <td class="py-3 pr-4">
+                  <div class="font-medium text-tx">${r.course.name}</div>
+                  <div class="text-xs text-tx3 font-mono">${r.course.code} · ${r.course.department}</div>
+                </td>
+                <td class="py-3 pr-4 text-tx font-medium">Room ${r.roomNumber}</td>
+                <td class="py-3 pr-4 text-xs text-tx2">
+                  <div>${r.date}</div>
+                  <div class="text-tx3">${r.startTime} – ${r.endTime}</div>
+                </td>
+                <td class="py-3 pr-4 text-center font-medium text-tx">${st.totalBookings}</td>
+                <td class="py-3 pr-4 text-center font-medium text-ok">${st.submitted}</td>
+                <td class="py-3 pr-4 text-center font-medium text-warn">${st.notSubmitted}</td>
+                <td class="py-3 pr-4 text-center font-medium text-danger">${st.missed}</td>
+                <td class="py-3 pr-4">
+                  <div class="flex items-center gap-2">
+                    <div class="flex-1 bg-s2 rounded-full h-2 overflow-hidden border border-bord/60">
+                      <div class="bg-accent h-full rounded-full" style="width: ${st.progress}%"></div>
+                    </div>
+                    <span class="text-xs font-mono text-tx2">${st.progress}%</span>
+                  </div>
+                </td>
+                <td class="py-3 pr-4 text-right">
+                  <div class="flex items-center justify-end gap-1.5">
+                    <a href="course-submissions.html?courseId=${r.course.id}" class="btn btn-secondary text-xs py-1 px-2.5" title="Course Details & Submissions">
+                      <i class="ti ti-layout-grid"></i> Details
+                    </a>
+                    <a href="/api/teacher/courses/${r.course.id}/submissions/export" class="btn btn-primary text-xs py-1 px-2.5" title="Download Excel (.xlsx)">
+                      <i class="ti ti-file-spreadsheet"></i> Excel
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  document.getElementById('history-search').addEventListener('input', renderTable);
+
+  loadHistory();
+}
+</script>
+</body>
+</html>

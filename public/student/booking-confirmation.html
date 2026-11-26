@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Booking Confirmation — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot" class="print:hidden"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot" class="print:hidden"></div>
+    <main class="flex-1 p-6 space-y-6 max-w-3xl mx-auto w-full">
+      
+      <!-- Breadcrumb -->
+      <div class="flex items-center justify-between print:hidden">
+        <div class="flex items-center gap-2 text-xs text-tx3">
+          <a href="dashboard.html" class="hover:text-tx">Dashboard</a>
+          <span>/</span>
+          <a href="bookings.html" class="hover:text-tx">Bookings</a>
+          <span>/</span>
+          <span class="text-tx font-medium">Confirmation Pass</span>
+        </div>
+        <a href="bookings.html" class="btn btn-secondary btn-sm flex items-center gap-1.5 text-xs">
+          <i class="ti ti-arrow-left"></i> My Bookings
+        </a>
+      </div>
+
+      <!-- State container -->
+      <div id="confirmation-container" class="space-y-6">
+        <div class="p-12 text-center text-tx3">
+          <i class="ti ti-loader animate-spin text-2xl inline-block mb-2"></i>
+          <p>Loading your booking confirmation...</p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast } from '../shared/toast.js';
+import { loadQrLib, generateBookingPassPng } from '../shared/modals.js';
+
+const user = await guard('student');
+if (user) {
+  mountSidebar('student');
+  await mountTopbar(user, { title: 'Booking Confirmation' });
+
+  const container = document.getElementById('confirmation-container');
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get('token');
+  const bookingId = params.get('id') || params.get('bookingId');
+
+  let booking = null;
+  let studentProfile = {};
+
+  try {
+    const profileRes = await api.get('/profile/me').catch(() => ({ profile: {} }));
+    studentProfile = profileRes.profile || {};
+
+    if (token) {
+      const data = await api.get(`/bookings/token/${encodeURIComponent(token)}`);
+      booking = data.booking;
+    } else {
+      const { bookings } = await api.get('/bookings/mine');
+      if (bookingId) {
+        booking = (bookings || []).find((b) => String(b.id) === String(bookingId) || String(b.bookingId) === String(bookingId));
+      } else if (bookings && bookings.length > 0) {
+        booking = bookings[0];
+      }
+    }
+
+    if (!booking) {
+      container.innerHTML = `
+        <div class="card p-8 text-center text-tx3 space-y-3">
+          <i class="ti ti-calendar-off text-3xl inline-block text-tx3/60"></i>
+          <h3 class="text-base font-semibold text-tx">Booking Pass Not Found</h3>
+          <p class="text-xs max-w-sm mx-auto">No presentation booking matching this reference was found in your active schedule.</p>
+          <a href="bookings.html" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5 mt-2">
+            <i class="ti ti-arrow-left"></i> Return to Bookings
+          </a>
+        </div>`;
+      return;
+    }
+
+    renderConfirmation(booking, studentProfile);
+  } catch (err) {
+    container.innerHTML = `
+      <div class="card p-8 text-center text-danger space-y-3">
+        <i class="ti ti-alert-circle text-3xl inline-block"></i>
+        <h3 class="text-base font-semibold text-tx">Unable to Load Booking Pass</h3>
+        <p class="text-xs">${escapeHtml(err.message || 'Please try again or view your bookings list.')}</p>
+        <a href="bookings.html" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5 mt-2">
+          <i class="ti ti-arrow-left"></i> Return to Bookings
+        </a>
+      </div>`;
+  }
+
+  function renderConfirmation(b, prof) {
+    const STATUS_BADGE = { confirmed: 'badge-ok', attended: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn', no_show: 'badge-danger' };
+    const statusClass = STATUS_BADGE[b.status] || 'badge-neutral';
+    const studentCode = prof.studentCode || b.studentCode || user.studentCode || '—';
+    const studentName = prof.fullName || b.studentName || user.fullName || 'Student';
+
+    container.innerHTML = `
+      <!-- Success Header Banner -->
+      <div class="p-4 rounded-2xl bg-ok/10 border border-ok/30 flex items-center justify-between gap-4 print:hidden">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-ok/20 text-ok grid place-items-center text-xl shrink-0">
+            <i class="ti ti-circle-check"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-tx">Booking Successfully Confirmed!</h2>
+            <p class="text-xs text-tx3">Your slot is reserved. Download or keep your presentation pass below for attendance validation.</p>
+          </div>
+        </div>
+        <div class="shrink-0 flex items-center gap-2">
+          <button id="btn-page-download" class="btn btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shadow-sm">
+            <i class="ti ti-download"></i> Download Pass (PNG)
+          </button>
+          <button id="btn-page-print" class="btn btn-secondary text-xs py-2 px-3 flex items-center gap-1.5" title="Print Pass">
+            <i class="ti ti-printer"></i> Print
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Pass Card -->
+      <div class="card p-6 border border-bord/80 shadow-hive space-y-6 bg-s1">
+        <div class="flex items-center justify-between border-b border-bord/60 pb-4">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl leading-none">🐝</span>
+            <div>
+              <h1 class="text-lg font-bold text-tx leading-tight">SlotHive 2.0</h1>
+              <p class="text-[11px] font-mono uppercase tracking-wider text-tx3">Official Presentation Booking Pass</p>
+            </div>
+          </div>
+          <span class="badge ${statusClass} capitalize text-xs px-3 py-1">${b.status === 'no_show' ? 'No-Show' : escapeHtml(b.status || 'Confirmed')}</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <!-- Left details (8 cols) -->
+          <div class="md:col-span-8 space-y-4">
+            <div class="p-3.5 rounded-xl bg-s2/60 border border-bord/60 flex items-center justify-between">
+              <div>
+                <span class="text-[10px] font-mono uppercase text-tx3 block">Booking Reference / Token</span>
+                <span class="font-mono text-xl font-bold text-accent2">#${escapeHtml(b.token || '—')}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[10px] font-mono uppercase text-tx3 block">Student ID Validation</span>
+                <span class="font-mono text-base font-semibold text-tx">${escapeHtml(studentCode)}</span>
+              </div>
+            </div>
+
+            <dl class="grid grid-cols-2 gap-3 text-xs">
+              <div class="space-y-0.5">
+                <dt class="text-tx3">Student Name</dt>
+                <dd class="text-tx font-semibold text-sm">${escapeHtml(studentName)}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-tx3">Course</dt>
+                <dd class="text-tx font-medium">${escapeHtml(b.courseName || '—')}${b.courseCode ? ` (${escapeHtml(b.courseCode)})` : ''}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-tx3">Presentation Room</dt>
+                <dd class="text-tx font-semibold">Room ${escapeHtml(b.roomNumber || '—')}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-tx3">Slot Time</dt>
+                <dd class="text-tx font-mono font-medium">${b.startTime && b.endTime ? `${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}` : '—'}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-tx3">Date</dt>
+                <dd class="text-tx font-medium">${escapeHtml(b.date || '—')}</dd>
+              </div>
+              <div class="space-y-0.5">
+                <dt class="text-tx3">Booking Type</dt>
+                <dd class="text-tx capitalize font-medium">${escapeHtml(b.type || 'individual')}</dd>
+              </div>
+              ${b.topic ? `
+                <div class="col-span-2 space-y-0.5 pt-1 border-t border-bord/40">
+                  <dt class="text-tx3">Presentation Topic</dt>
+                  <dd class="text-tx font-medium">${escapeHtml(b.topic)}</dd>
+                </div>
+              ` : ''}
+            </dl>
+          </div>
+
+          <!-- Right QR Code (4 cols) -->
+          <div class="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl bg-s2/40 border border-bord/60 text-center space-y-2">
+            <canvas id="page-qr-canvas" width="150" height="150" class="rounded-xl bg-white p-2 border border-bord shadow-sm"></canvas>
+            <div class="text-[11px] font-semibold text-accent2 uppercase tracking-wider">Digital Check-In</div>
+            <p class="text-[10px] text-tx3 max-w-[180px]">Scan or present your Student ID to your instructor at the start of your session.</p>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-bord/40 text-[11px] text-tx3 flex items-center justify-between">
+          <span>SlotHive 2.0 Academic Pass</span>
+          <span>Attendance validates via registered Student ID</span>
+        </div>
+      </div>
+
+      <!-- Action Navigation -->
+      <div class="flex items-center justify-between pt-2 print:hidden">
+        <a href="bookings.html" class="text-xs text-tx3 hover:text-tx flex items-center gap-1.5">
+          <i class="ti ti-list"></i> Go to All Bookings
+        </a>
+        <a href="timeline.html" class="text-xs text-primary hover:underline flex items-center gap-1.5">
+          <i class="ti ti-timeline"></i> View Presentation Timeline
+        </a>
+      </div>
+    `;
+
+    const qrCanvas = document.getElementById('page-qr-canvas');
+    if (qrCanvas) {
+      loadQrLib().then(() => {
+        if (window.QRCode) {
+          window.QRCode.toCanvas(qrCanvas, String(b.token || studentCode || ''), {
+            width: 150,
+            margin: 1,
+            color: { dark: '#0f172a', light: '#ffffff' },
+          });
+        }
+      }).catch(() => {});
+    }
+
+    const downloadBtn = document.getElementById('btn-page-download');
+    if (downloadBtn) {
+      downloadBtn.addEventListener('click', async () => {
+        downloadBtn.disabled = true;
+        try {
+          await generateBookingPassPng(b, prof, qrCanvas);
+          showToast('Pass downloaded successfully!', 'ok');
+        } catch (err) {
+          showToast(err.message || 'Failed to download pass.', 'danger');
+        } finally {
+          downloadBtn.disabled = false;
+        }
+      });
+    }
+
+    const printBtn = document.getElementById('btn-page-print');
+    if (printBtn) {
+      printBtn.addEventListener('click', () => {
+        window.print();
+      });
+    }
+  }
+}
+</script>
+</body>
+</html>

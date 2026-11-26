@@ -28,5 +28,6 @@ module.exports = {
   put: (p, h) => add('PUT', p, h),
   patch: (p, h) => add('PATCH', p, h),
   del: (p, h) => add('DELETE', p, h),
+  delete: (p, h) => add('DELETE', p, h),
   match,
 };

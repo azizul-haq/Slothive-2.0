@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Student Profile — SlotHive</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex bg-s0 text-tx">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main class="flex-1 p-6 max-w-6xl w-full mx-auto space-y-6">
+      <!-- Breadcrumb & Back navigation -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs text-tx3">
+          <a href="dashboard.html" class="hover:text-tx">Dashboard</a>
+          <span>/</span>
+          <a href="bookings.html" class="hover:text-tx">Students</a>
+          <span>/</span>
+          <span class="text-tx font-medium">Student Profile</span>
+        </div>
+        <button onclick="history.back()" class="btn btn-secondary btn-sm flex items-center gap-1.5 text-xs">
+          <i class="ti ti-arrow-left"></i> Back
+        </button>
+      </div>
+
+      <!-- Main Profile Container -->
+      <div id="profile-container" class="space-y-6">
+        <div class="p-12 text-center text-tx3">
+          <i class="ti ti-loader animate-spin text-2xl inline-block mb-2"></i>
+          <p>Loading student profile...</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script type="module">
+import { requireAuth } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api, escapeHtml } from '../shared/api.js';
+
+let currentUser = null;
+let studentId = null;
+
+async function init() {
+  currentUser = await requireAuth(['teacher', 'admin']);
+  mountSidebar('teacher');
+  mountTopbar(currentUser);
+
+  const params = new URLSearchParams(window.location.search);
+  studentId = params.get('id') || params.get('studentId');
+
+  if (!studentId) {
+    document.getElementById('profile-container').innerHTML = `
+      <div class="card p-8 text-center text-tx3">
+        <i class="ti ti-user-x text-3xl mb-2 inline-block text-tx3/60"></i>
+        <h3 class="text-sm font-semibold text-tx">No Student Specified</h3>
+        <p class="text-xs">Please access this page by clicking a student name from bookings or submissions.</p>
+        <a href="bookings.html" class="btn btn-secondary btn-sm mt-3 inline-block">Go to Bookings</a>
+      </div>`;
+    return;
+  }
+
+  await loadProfile();
+}
+
+async function loadProfile() {
+  const container = document.getElementById('profile-container');
+  try {
+    const data = await api.get(`/teacher/students/${studentId}/profile-360`);
+    renderProfile(data);
+  } catch (err) {
+    if (err.status === 403) {
+      container.innerHTML = `
+        <div class="card p-8 text-center border-l-4 border-l-rose-500 bg-rose-500/5 space-y-3">
+          <div class="w-12 h-12 rounded-full bg-rose-500/10 text-rose-500 grid place-items-center text-2xl mx-auto">
+            <i class="ti ti-shield-lock"></i>
+          </div>
+          <h2 class="text-base font-bold text-tx">Access Restricted</h2>
+          <p class="text-sm text-tx3 max-w-md mx-auto">
+            You do not have an active academic or counselling relationship with this student. Student profiles are confidential and restricted to teachers who instruct them in courses, evaluate their presentations, or advise them in counselling.
+          </p>
+          <div class="pt-2">
+            <button onclick="history.back()" class="btn btn-secondary btn-sm">Return to Previous Page</button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="card p-8 text-center text-rose-500 space-y-2">
+        <i class="ti ti-alert-circle text-3xl inline-block"></i>
+        <p class="font-medium">${err.message || 'Failed to load student profile.'}</p>
+        <button onclick="location.reload()" class="btn btn-secondary btn-sm mt-2">Retry</button>
+      </div>`;
+  }
+}
+
+function renderProfile(data) {
+  const { student, stats, presentations = [], counselling = [] } = data;
+  const container = document.getElementById('profile-container');
+
+  const initials = student.name
+    ? student.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+    : 'ST';
+
+  container.innerHTML = `
+    <!-- Student Header Card -->
+    <div class="card p-6 bg-gradient-to-r from-s1 via-s1 to-s2/40 border border-bord shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <div class="w-16 h-16 rounded-2xl bg-primary text-white font-bold text-2xl grid place-items-center shadow-md shrink-0">
+            ${initials}
+          </div>
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <h1 class="text-xl font-bold text-tx">${escapeHtml(student.name)}</h1>
+              <span class="font-mono text-xs bg-s2 px-2 py-0.5 rounded border border-bord text-tx2 font-semibold">
+                ${student.studentCode || 'No Code'}
+              </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-tx3">
+              <span><i class="ti ti-building mr-1"></i>${student.department || 'Department N/A'}</span>
+              <span><i class="ti ti-mail mr-1"></i>${student.email || 'N/A'}</span>
+              ${student.phone ? `<span><i class="ti ti-phone mr-1"></i>${escapeHtml(student.phone)}</span>` : ''}
+              ${student.joinedAt ? `<span><i class="ti ti-calendar mr-1"></i>Joined ${escapeHtml(student.joinedAt)}</span>` : ''}
+            </div>
+          </div>
+        </div>
+
+        <!-- Relationship Badge -->
+        <div class="shrink-0 flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <i class="ti ti-check"></i> Academic Relationship Verified
+          </span>
+        </div>
+      </div>
+
+      <!-- Quick Stats Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-bord/60">
+        <div class="p-3 bg-s2/50 rounded-xl border border-bord/60">
+          <div class="text-[11px] font-semibold text-tx3 uppercase tracking-wider">Presentations</div>
+          <div class="text-lg font-bold text-tx mt-0.5">${stats.totalPresentations || 0}</div>
+          <div class="text-[11px] text-tx3">${stats.completedPresentations || 0} completed</div>
+        </div>
+        <div class="p-3 bg-s2/50 rounded-xl border border-bord/60">
+          <div class="text-[11px] font-semibold text-tx3 uppercase tracking-wider">Avg Marks (You)</div>
+          <div class="text-lg font-bold ${stats.averageMarks !== null ? 'text-emerald-500' : 'text-tx3'} mt-0.5">
+            ${stats.averageMarks !== null ? stats.averageMarks + '/100' : '—'}
+          </div>
+          <div class="text-[11px] text-tx3">Marks given by you</div>
+        </div>
+        <div class="p-3 bg-s2/50 rounded-xl border border-bord/60">
+          <div class="text-[11px] font-semibold text-tx3 uppercase tracking-wider">Counselling</div>
+          <div class="text-lg font-bold text-tx mt-0.5">${stats.totalCounseling || 0}</div>
+          <div class="text-[11px] text-tx3">${stats.completedCounseling || 0} completed</div>
+        </div>
+        <div class="p-3 bg-s2/50 rounded-xl border border-bord/60">
+          <div class="text-[11px] font-semibold text-tx3 uppercase tracking-wider">Open Follow-ups</div>
+          <div class="text-lg font-bold ${stats.pendingFollowups > 0 ? 'text-amber-500' : 'text-tx'} mt-0.5">
+            ${stats.pendingFollowups || 0}
+          </div>
+          <div class="text-[11px] text-tx3">Requires resolution</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1: Presentations & Submissions -->
+    <div class="card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-tx flex items-center gap-2">
+            <i class="ti ti-presentation text-primary"></i> Presentation Sessions & Submissions
+          </h2>
+          <p class="text-xs text-tx3">Student presentation history, deliverables, and marks given by you</p>
+        </div>
+        <span class="text-xs text-tx3 font-medium">(${presentations.length} total)</span>
+      </div>
+
+      ${presentations.length === 0 ? `
+        <div class="p-8 text-center text-tx3 text-xs border border-dashed border-bord rounded-xl">
+          No presentations recorded for this student.
+        </div>` : `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-bord text-[11px] font-semibold uppercase text-tx3">
+                <th class="pb-3">Session & Time</th>
+                <th class="pb-3">Course</th>
+                <th class="pb-3">Topic & Type</th>
+                <th class="pb-3">Session Status</th>
+                <th class="pb-3">Deliverables</th>
+                <th class="pb-3 text-right">Marks Given</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-bord/60">
+              ${presentations.map((p) => {
+                const isMyCourse = p.isMyCourse;
+                return `
+                  <tr class="hover:bg-s2/40 transition">
+                    <td class="py-3 pr-3">
+                      <div class="font-medium text-tx">${escapeHtml(p.sessionDate)}</div>
+                      <div class="text-xs text-tx3">${escapeHtml(p.time)} · Room ${escapeHtml(p.roomNumber)}</div>
+                    </td>
+                    <td class="py-3 pr-3">
+                      <div class="font-medium text-tx">${escapeHtml(p.courseCode)}</div>
+                      <div class="text-xs text-tx3">${escapeHtml(p.courseName)}</div>
+                    </td>
+                    <td class="py-3 pr-3">
+                      <div class="text-tx font-medium">${escapeHtml(p.topic || 'General Topic')}</div>
+                      <span class="text-[10px] uppercase font-semibold text-tx3 px-1.5 py-0.5 rounded bg-s2 border border-bord/60">
+                        ${escapeHtml(p.bookingType)}
+                      </span>
+                    </td>
+                    <td class="py-3 pr-3">
+                      ${renderStatusBadge(p.status)}
+                    </td>
+                    <td class="py-3 pr-3">
+                      ${renderSubmissionBadge(p.submissionStatus)}
+                    </td>
+                    <td class="py-3 text-right font-medium">
+                      ${isMyCourse ? (
+                        p.marks !== null ? `<span class="text-emerald-500 font-bold">${p.marks}/100</span>` : `<span class="text-tx3 text-xs italic">Ungraded</span>`
+                      ) : (
+                        `<span class="text-tx3 text-xs italic" title="Marks given by another instructor are private">—</span>`
+                      )}
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`}
+    </div>
+
+    <!-- Section 2: Counselling Consultations (Metadata Only) -->
+    <div class="card p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-tx flex items-center gap-2">
+            <i class="ti ti-message-2 text-blue-500"></i> Counselling Consultations (Metadata Only)
+          </h2>
+          <p class="text-xs text-tx3">Consultation history metadata. Note: Private notes of other instructors are strictly confidential and never displayed.</p>
+        </div>
+        <span class="text-xs text-tx3 font-medium">(${counselling.length} total)</span>
+      </div>
+
+      ${counselling.length === 0 ? `
+        <div class="p-8 text-center text-tx3 text-xs border border-dashed border-bord rounded-xl">
+          No counselling consultations logged for this student.
+        </div>` : `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-bord text-[11px] font-semibold uppercase text-tx3">
+                <th class="pb-3">Date & Time</th>
+                <th class="pb-3">Topic / Subject</th>
+                <th class="pb-3">Advisor</th>
+                <th class="pb-3">Status</th>
+                <th class="pb-3">Follow-up</th>
+                <th class="pb-3 text-right">Confidentiality</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-bord/60">
+              ${counselling.map((c) => `
+                <tr class="hover:bg-s2/40 transition">
+                  <td class="py-3 pr-3">
+                    <div class="font-medium text-tx">${escapeHtml(c.sessionDate)}</div>
+                    <div class="text-xs text-tx3">${escapeHtml(c.time)}</div>
+                  </td>
+                  <td class="py-3 pr-3">
+                    <div class="text-tx font-medium">${escapeHtml(c.topicCategory)}</div>
+                    ${c.title ? `<div class="text-xs text-tx3">${escapeHtml(c.title)}</div>` : ''}
+                  </td>
+                  <td class="py-3 pr-3">
+                    <div class="text-xs text-tx font-medium">
+                      ${c.isMySession ? `<span class="text-primary font-semibold">You</span>` : escapeHtml(c.teacherName || 'Other Advisor')}
+                    </div>
+                  </td>
+                  <td class="py-3 pr-3">
+                    ${renderStatusBadge(c.status)}
+                  </td>
+                  <td class="py-3 pr-3">
+                    ${c.followUpNeeded ? `
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                        Follow-up Needed
+                      </span>` : `
+                      <span class="text-xs text-tx3">None</span>`}
+                  </td>
+                  <td class="py-3 text-right text-xs text-tx3">
+                    <span class="inline-flex items-center gap-1 font-mono text-[10px] text-tx3 bg-s2 px-2 py-0.5 rounded border border-bord/60">
+                      <i class="ti ti-lock"></i> Metadata Only
+                    </span>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`}
+    </div>`;
+}
+
+function renderStatusBadge(status) {
+  if (!status) return '—';
+  const s = String(status).toLowerCase();
+  let cls = 'bg-s2 text-tx3 border-bord';
+  if (['completed', 'confirmed', 'attended'].includes(s)) cls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+  else if (['pending', 'requested', 'in_progress'].includes(s)) cls = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+  else if (['cancelled', 'no_show', 'declined'].includes(s)) cls = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+  return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${cls}">${status.replace(/_/g, ' ')}</span>`;
+}
+
+function renderSubmissionBadge(status) {
+  if (!status) return `<span class="text-tx3 text-xs italic">Not Submitted</span>`;
+  const s = String(status).toLowerCase();
+  let cls = 'bg-s2 text-tx3 border-bord';
+  if (['submitted', 'resubmitted', 'completed', 'reviewed'].includes(s)) cls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+  else if (['revision_required', 'under_review'].includes(s)) cls = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+  else if (['missed'].includes(s)) cls = 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+  return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${cls}">${status.replace(/_/g, ' ')}</span>`;
+}
+
+init();
+</script>
+</body>
+</html>

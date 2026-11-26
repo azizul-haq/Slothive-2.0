@@ -4,11 +4,11 @@ const NAV = {
   student: [
     { label: 'Workspace', items: [
       ['dashboard.html', 'ti-layout-dashboard', 'Dashboard'],
+      ['timeline.html', 'ti-timeline', 'Timeline'],
       ['browse.html', 'ti-search', 'Browse & Book'],
       ['bookings.html', 'ti-calendar-event', 'My Bookings'],
       ['counseling.html', 'ti-message-2', 'Counseling'],
       ['history.html', 'ti-history', 'History'],
-      ['feedback.html', 'ti-star', 'Feedback'],
     ]},
     { label: 'Account', items: [
       ['notifications.html', 'ti-bell', 'Notifications'],
@@ -23,6 +23,7 @@ const NAV = {
       ['bookings.html', 'ti-calendar-event', 'Bookings'],
       ['calendar.html', 'ti-calendar', 'Schedule'],
       ['counseling.html', 'ti-message-2', 'Counseling'],
+      ['history.html', 'ti-history', 'History'],
     ]},
     { label: 'Account', items: [
       ['notifications.html', 'ti-bell', 'Notifications'],
@@ -33,13 +34,17 @@ const NAV = {
     { label: 'Workspace', items: [
       ['dashboard.html', 'ti-layout-dashboard', 'Dashboard'],
       ['users.html', 'ti-users', 'Users'],
+      ['rooms.html', 'ti-door', 'Rooms'],
       ['bookings.html', 'ti-calendar-event', 'Bookings'],
+      ['submissions.html', 'ti-file-certificate', 'Submissions'],
     ]},
     { label: 'Admin', items: [
       ['courses.html', 'ti-book', 'Courses'],
+      ['counseling.html', 'ti-message-2', 'Counseling'],
       ['reports.html', 'ti-report', 'Reports'],
       ['activity.html', 'ti-activity', 'Activity Log'],
       ['analytics.html', 'ti-chart-bar', 'Analytics'],
+      ['settings.html', 'ti-settings', 'Settings'],
     ]},
     { label: 'Account', items: [
       ['notifications.html', 'ti-bell', 'Notifications'],
@@ -53,14 +58,20 @@ export function mountSidebar(role) {
   const current = window.location.pathname.split('/').pop();
 
   const el = document.createElement('aside');
-  el.className = 'w-64 shrink-0 bg-s1 border-r border-bord h-screen sticky top-0 flex flex-col';
+  el.id = 'app-sidebar';
+  el.className = 'w-64 shrink-0 bg-s1 border-r border-bord h-screen sticky top-0 flex flex-col max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:shadow-2xl max-md:-translate-x-full transition-transform duration-200 ease-in-out md:translate-x-0';
   el.innerHTML = `
-    <div class="flex items-center gap-3 px-5 py-3 border-b border-bord shrink-0">
-      <span class="text-[40px] leading-none">🐝</span>
-      <div class="leading-tight">
-        <div class="font-bold text-[28px] text-tx leading-none">SlotHive</div>
-        <div class="text-xs text-tx3 mt-1.5">Room Booking System</div>
+    <div class="flex items-center justify-between px-5 py-3 border-b border-bord shrink-0">
+      <div class="flex items-center gap-3">
+        <span class="text-[32px] md:text-[40px] leading-none">🐝</span>
+        <div class="leading-tight">
+          <div class="font-bold text-[24px] md:text-[28px] text-tx leading-none">SlotHive</div>
+          <div class="text-[11px] md:text-xs text-tx3 mt-1">Room Booking System</div>
+        </div>
       </div>
+      <button id="close-sidebar-btn" class="md:hidden p-1.5 text-tx3 hover:text-tx hover:bg-s2 rounded-lg" aria-label="Close navigation">
+        <i class="ti ti-x text-lg"></i>
+      </button>
     </div>
     <nav class="flex-1 overflow-y-auto py-4 space-y-4">
       ${sections.map(({ label, items }) => `
@@ -80,6 +91,35 @@ export function mountSidebar(role) {
     try { await api.post('/auth/logout'); } catch {}
     window.location.href = '/auth/login.html';
   });
+
+  const backdrop = document.createElement('div');
+  backdrop.id = 'sidebar-backdrop';
+  backdrop.className = 'fixed inset-0 bg-black/60 z-40 hidden md:hidden transition-opacity';
+  document.body.appendChild(backdrop);
+
+  function closeMobileSidebar() {
+    el.classList.add('max-md:-translate-x-full');
+    el.classList.remove('max-md:translate-x-0');
+    backdrop.classList.add('hidden');
+  }
+
+  function openMobileSidebar() {
+    el.classList.remove('max-md:-translate-x-full');
+    el.classList.add('max-md:translate-x-0');
+    backdrop.classList.remove('hidden');
+  }
+
+  function toggleMobileSidebar() {
+    if (el.classList.contains('max-md:-translate-x-full')) {
+      openMobileSidebar();
+    } else {
+      closeMobileSidebar();
+    }
+  }
+
+  window.addEventListener('toggle-sidebar', toggleMobileSidebar);
+  backdrop.addEventListener('click', closeMobileSidebar);
+  el.querySelector('#close-sidebar-btn')?.addEventListener('click', closeMobileSidebar);
 
   document.getElementById('sidebar-slot').appendChild(el);
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Activity Log — SlotHive</title>
+<title>Activity Log & Audit Trail — SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -15,14 +15,15 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast, renderPagination } from '../shared/ui.js';
 
 const user = await guard('admin');
 if (user) {
@@ -30,41 +31,407 @@ if (user) {
   await mountTopbar(user, { title: 'Activity Log' });
   const content = document.getElementById('page-content');
 
-  const { entries } = await api.get('/admin/activity-log');
-
-  const ROLE_BADGE = { admin: 'badge-ok', teacher: 'badge-neutral', student: 'badge-warn' };
+  const ROLE_BADGE = {
+    admin: 'badge-ok',
+    teacher: 'badge-neutral',
+    student: 'badge-warn',
+  };
 
   content.innerHTML = `
-    <div class="card overflow-x-auto">
-      <h2 class="text-sm font-semibold text-tx mb-3">Recent activity</h2>
-      ${entries.length === 0 ? '<p class="text-sm text-tx3">No activity recorded yet.</p>' : `
-      <table class="w-full text-sm">
-        <thead><tr class="text-left text-tx3 border-b border-bord">
-          <th class="py-2 pr-4">Activity type</th>
-          <th class="py-2 pr-4">User</th>
-          <th class="py-2 pr-4">User ID</th>
-          <th class="py-2 pr-4">Role</th>
-          <th class="py-2 pr-4">Description</th>
-          <th class="py-2 pr-4">Date</th>
-          <th class="py-2 pr-4">Time</th>
-        </tr></thead>
-        <tbody>
-          ${entries.map((e) => {
-            const created = new Date(e.createdAt);
-            return `
-            <tr class="border-b border-bord last:border-0 align-top">
-              <td class="py-3 pr-4"><span class="badge badge-neutral whitespace-nowrap"><i class="ti ti-activity text-xs"></i> ${e.activityType}</span></td>
-              <td class="py-3 pr-4 text-tx">${e.userName}</td>
-              <td class="py-3 pr-4 text-tx2 font-mono text-xs">${e.userId ?? '—'}</td>
-              <td class="py-3 pr-4">${e.role ? `<span class="badge ${ROLE_BADGE[e.role] || 'badge-neutral'}">${e.role}</span>` : '—'}</td>
-              <td class="py-3 pr-4 text-tx2 max-w-md">${e.description}</td>
-              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleDateString()}</td>
-              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${created.toLocaleTimeString(undefined, { hour12: true })}</td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table>`}
-    </div>`;
+    <!-- Top Action Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-tx">System Audit & Activity Log</h2>
+        <p class="text-xs text-tx3">Tamper-evident activity trail with cryptographic SHA-256 hash-chain verification.</p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="verify-btn" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 border border-bord hover:border-accent">
+          <i class="ti ti-shield-check text-sm text-ok"></i>
+          <span>Verify Integrity</span>
+        </button>
+        <button id="export-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5">
+          <i class="ti ti-download text-sm"></i>
+          <span>Export CSV</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Integrity Verification Banner -->
+    <div id="integrity-banner" class="hidden rounded-lg p-4 transition-all">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div id="integrity-icon-wrap" class="mt-0.5 text-lg shrink-0"></div>
+          <div>
+            <h4 id="integrity-title" class="text-xs font-semibold uppercase tracking-wider"></h4>
+            <p id="integrity-message" class="text-xs mt-1"></p>
+            <p class="text-[11px] text-tx3 mt-1.5 opacity-80">
+              * Note: Cryptographic hash chains are tamper-evident. Any unauthorized manual SQL modification, deletion, or record reordering breaks the chain hash link.
+            </p>
+          </div>
+        </div>
+        <button id="dismiss-banner-btn" class="text-tx3 hover:text-tx text-sm p-1" title="Dismiss">
+          <i class="ti ti-x"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card p-4 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- Search with Debounce -->
+        <div class="sm:col-span-2 lg:col-span-2 min-w-0">
+          <label class="label text-[11px] uppercase tracking-wider" for="filter-search">Search Actor or Action</label>
+          <div class="relative">
+            <i class="ti ti-search absolute left-3 top-2.5 text-tx3 text-sm"></i>
+            <input id="filter-search" type="text" placeholder="Search by name, email, action, entity..." class="input pl-9 text-xs w-full min-w-0 box-border" />
+          </div>
+        </div>
+
+        <!-- Role Filter -->
+        <div class="min-w-0">
+          <label class="label text-[11px] uppercase tracking-wider" for="filter-role">Actor Role</label>
+          <select id="filter-role" class="input text-xs w-full min-w-0 box-border">
+            <option value="">All Roles</option>
+            <option value="admin">Admin</option>
+            <option value="teacher">Teacher</option>
+            <option value="student">Student</option>
+          </select>
+        </div>
+
+        <!-- Date Range: From -->
+        <div class="min-w-0">
+          <label class="label text-[11px] uppercase tracking-wider" for="filter-from">From Date</label>
+          <input id="filter-from" type="date" class="input text-xs font-mono w-full min-w-0 box-border" />
+        </div>
+
+        <!-- Date Range: To -->
+        <div class="min-w-0">
+          <label class="label text-[11px] uppercase tracking-wider" for="filter-to">To Date</label>
+          <input id="filter-to" type="date" class="input text-xs font-mono w-full min-w-0 box-border" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-1 border-t border-bord/60 text-xs text-tx3">
+        <div class="flex items-center gap-2">
+          <span>Activity Type:</span>
+          <select id="filter-type" class="input py-1 text-xs w-48">
+            <option value="">All Activity Types</option>
+            <option value="Login Success">Login Success</option>
+            <option value="Logout">Logout</option>
+            <option value="Room Created">Room Created</option>
+            <option value="Room Updated">Room Updated</option>
+            <option value="Room Deleted">Room Deleted</option>
+            <option value="Slot Created">Slot Created</option>
+            <option value="Slot Booked">Slot Booked</option>
+            <option value="Slot Cancelled">Slot Cancelled</option>
+            <option value="Booking Cancelled">Booking Cancelled</option>
+            <option value="Course Created">Course Created</option>
+            <option value="Course Updated">Course Updated</option>
+            <option value="Course Deleted">Course Deleted</option>
+            <option value="User Approved">User Approved</option>
+            <option value="User Rejected">User Rejected</option>
+            <option value="User Deactivated">User Deactivated</option>
+            <option value="User Reactivated">User Reactivated</option>
+            <option value="Profile Updated">Profile Updated</option>
+            <option value="Settings Updated">Settings Updated</option>
+          </select>
+        </div>
+        <button id="clear-filters-btn" class="text-xs text-tx3 hover:text-tx flex items-center gap-1">
+          <i class="ti ti-filter-off text-sm"></i>
+          <span>Clear Filters</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Table Card -->
+    <div class="card p-0 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
+              <th class="py-3 px-4 w-16">Seq #</th>
+              <th class="py-3 px-4 w-40">Timestamp</th>
+              <th class="py-3 px-4 w-52">Actor</th>
+              <th class="py-3 px-4 w-36">Activity Type</th>
+              <th class="py-3 px-4">Action Description</th>
+              <th class="py-3 px-4 w-32">Target</th>
+              <th class="py-3 px-4 w-32 font-mono">Row Hash</th>
+            </tr>
+          </thead>
+          <tbody id="activity-tbody" class="divide-y divide-bord">
+            <tr>
+              <td colspan="7" class="py-8 text-center text-tx3">
+                <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+                <span>Loading activity log...</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div id="pagination-container" class="p-4 bg-card/30 border-t border-bord"></div>
+    </div>
+  `;
+
+  // State
+  let currentPage = 1;
+  const currentLimit = 25;
+  let activeFilters = {
+    search: '',
+    role: '',
+    activityType: '',
+    from: '',
+    to: '',
+  };
+
+  const tbody = document.getElementById('activity-tbody');
+  const paginationSlot = document.getElementById('pagination-container');
+  const searchInput = document.getElementById('filter-search');
+  const roleSelect = document.getElementById('filter-role');
+  const typeSelect = document.getElementById('filter-type');
+  const fromInput = document.getElementById('filter-from');
+  const toInput = document.getElementById('filter-to');
+  const clearBtn = document.getElementById('clear-filters-btn');
+  const verifyBtn = document.getElementById('verify-btn');
+  const exportBtn = document.getElementById('export-btn');
+  const banner = document.getElementById('integrity-banner');
+  const bannerTitle = document.getElementById('integrity-title');
+  const bannerMsg = document.getElementById('integrity-message');
+  const bannerIcon = document.getElementById('integrity-icon-wrap');
+  const dismissBannerBtn = document.getElementById('dismiss-banner-btn');
+
+  dismissBannerBtn.addEventListener('click', () => {
+    banner.classList.add('hidden');
+  });
+
+  // Debounced Search
+  let searchTimeout = null;
+  searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      activeFilters.search = e.target.value.trim();
+      currentPage = 1;
+      loadActivity();
+    }, 300);
+  });
+
+  roleSelect.addEventListener('change', (e) => {
+    activeFilters.role = e.target.value;
+    currentPage = 1;
+    loadActivity();
+  });
+
+  typeSelect.addEventListener('change', (e) => {
+    activeFilters.activityType = e.target.value;
+    currentPage = 1;
+    loadActivity();
+  });
+
+  fromInput.addEventListener('change', (e) => {
+    activeFilters.from = e.target.value;
+    currentPage = 1;
+    loadActivity();
+  });
+
+  toInput.addEventListener('change', (e) => {
+    activeFilters.to = e.target.value;
+    currentPage = 1;
+    loadActivity();
+  });
+
+  clearBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    roleSelect.value = '';
+    typeSelect.value = '';
+    fromInput.value = '';
+    toInput.value = '';
+    activeFilters = { search: '', role: '', activityType: '', from: '', to: '' };
+    currentPage = 1;
+    loadActivity();
+  });
+
+  // Load Activity Data
+  async function loadActivity(page = currentPage) {
+    currentPage = page;
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="py-8 text-center text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+          <span>Loading activity log...</span>
+        </td>
+      </tr>
+    `;
+
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      limit: String(currentLimit),
+    });
+
+    if (activeFilters.search) params.set('search', activeFilters.search);
+    if (activeFilters.role) params.set('role', activeFilters.role);
+    if (activeFilters.activityType) params.set('activityType', activeFilters.activityType);
+    if (activeFilters.from) params.set('from', activeFilters.from);
+    if (activeFilters.to) params.set('to', activeFilters.to);
+
+    try {
+      const data = await api.get(`/admin/activity-log?${params.toString()}`);
+      const items = data.items || data.entries || [];
+      const total = data.total || 0;
+
+      if (items.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-12 text-center text-tx3">
+              <i class="ti ti-file-search text-3xl mb-2 block opacity-40"></i>
+              <span>No activity records found matching the current filters.</span>
+            </td>
+          </tr>
+        `;
+        paginationSlot.innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      items.forEach((item) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-card/40 transition-colors align-top';
+
+        const created = item.createdAt ? new Date(item.createdAt) : null;
+        const dateStr = created ? created.toLocaleDateString() : '—';
+        const timeStr = created ? created.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+
+        // Safe cell builders using textContent
+        const seqTd = document.createElement('td');
+        seqTd.className = 'py-3 px-4 font-mono font-medium text-accent2 whitespace-nowrap';
+        seqTd.textContent = item.chainSeq != null ? `#${item.chainSeq}` : '—';
+        tr.appendChild(seqTd);
+
+        const timeTd = document.createElement('td');
+        timeTd.className = 'py-3 px-4 whitespace-nowrap';
+        timeTd.innerHTML = `
+          <div class="font-medium text-tx">${escapeHtml(dateStr)}</div>
+          <div class="text-[11px] text-tx3 font-mono">${escapeHtml(timeStr)}</div>
+        `;
+        tr.appendChild(timeTd);
+
+        const actorTd = document.createElement('td');
+        actorTd.className = 'py-3 px-4';
+        const roleBadgeClass = ROLE_BADGE[item.role] || 'badge-neutral';
+        actorTd.innerHTML = `
+          <div class="font-medium text-tx">${escapeHtml(item.userName || 'System')}</div>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            ${item.role ? `<span class="badge ${roleBadgeClass} text-[10px] py-0 px-1.5 uppercase">${escapeHtml(item.role)}</span>` : ''}
+            <span class="text-[11px] text-tx3 truncate max-w-[140px]" title="${escapeHtml(item.userEmail || '')}">${escapeHtml(item.userEmail || '')}</span>
+          </div>
+        `;
+        tr.appendChild(actorTd);
+
+        const typeTd = document.createElement('td');
+        typeTd.className = 'py-3 px-4 whitespace-nowrap';
+        typeTd.innerHTML = `<span class="badge badge-neutral text-xs font-medium"><i class="ti ti-activity text-xs"></i> ${escapeHtml(item.activityType)}</span>`;
+        tr.appendChild(typeTd);
+
+        const descTd = document.createElement('td');
+        descTd.className = 'py-3 px-4 text-tx2 max-w-md break-words';
+        descTd.textContent = item.description || '—';
+        tr.appendChild(descTd);
+
+        const targetTd = document.createElement('td');
+        targetTd.className = 'py-3 px-4 whitespace-nowrap';
+        if (item.target) {
+          targetTd.innerHTML = `<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-bord/40 text-tx2">${escapeHtml(item.target)}</span>`;
+        } else {
+          targetTd.textContent = '—';
+          targetTd.className += ' text-tx3';
+        }
+        tr.appendChild(targetTd);
+
+        const hashTd = document.createElement('td');
+        hashTd.className = 'py-3 px-4 font-mono text-[11px] whitespace-nowrap';
+        if (item.rowHash) {
+          const shortHash = item.rowHash.slice(0, 8) + '...' + item.rowHash.slice(-6);
+          hashTd.innerHTML = `
+            <span class="cursor-pointer text-tx3 hover:text-accent2 hover:underline" title="Full SHA-256 Hash:\n${escapeHtml(item.rowHash)}\n\nPrevious Hash:\n${escapeHtml(item.prevHash || 'Genesis')}">
+              ${escapeHtml(shortHash)}
+            </span>
+          `;
+        } else {
+          hashTd.textContent = '—';
+          hashTd.className += ' text-tx3';
+        }
+        tr.appendChild(hashTd);
+
+        tbody.appendChild(tr);
+      });
+
+      renderPagination(paginationSlot, {
+        page: currentPage,
+        limit: currentLimit,
+        total,
+        onChange: (newPage) => loadActivity(newPage),
+      });
+    } catch (err) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="py-8 text-center text-danger">
+            <i class="ti ti-alert-circle text-base inline-block mr-1"></i>
+            <span>${escapeHtml(err.message || 'Failed to load activity log.')}</span>
+          </td>
+        </tr>
+      `;
+      showToast(err.message || 'Failed to load activity log.', 'error');
+    }
+  }
+
+  // Export CSV Handler
+  exportBtn.addEventListener('click', () => {
+    const params = new URLSearchParams();
+    if (activeFilters.search) params.set('search', activeFilters.search);
+    if (activeFilters.role) params.set('role', activeFilters.role);
+    if (activeFilters.activityType) params.set('activityType', activeFilters.activityType);
+    if (activeFilters.from) params.set('from', activeFilters.from);
+    if (activeFilters.to) params.set('to', activeFilters.to);
+
+    const exportUrl = `/api/admin/activity-log/export?${params.toString()}`;
+    showToast('Exporting activity log to CSV...', 'info');
+    window.location.href = exportUrl;
+  });
+
+  // Verify Audit Chain Integrity
+  verifyBtn.addEventListener('click', async () => {
+    verifyBtn.disabled = true;
+    const origHtml = verifyBtn.innerHTML;
+    verifyBtn.innerHTML = '<i class="ti ti-loader-2 animate-spin text-sm text-accent"></i> <span>Verifying...</span>';
+
+    try {
+      const res = await api.get('/api/admin/activity-log/verify');
+      banner.classList.remove('hidden', 'bg-ok/10', 'border-ok/30', 'text-ok', 'bg-danger/10', 'border-danger/30', 'text-danger');
+
+      if (res.ok) {
+        banner.classList.add('bg-ok/10', 'border', 'border-ok/30', 'text-ok');
+        bannerIcon.innerHTML = '<i class="ti ti-circle-check text-xl text-ok"></i>';
+        bannerTitle.textContent = 'Cryptographic Audit Trail Verified';
+        bannerMsg.textContent = `Verified: ${res.checked} records cryptographically intact. Sequential chain links and audit head hash match.`;
+        showToast(`Audit chain verified: ${res.checked} records intact.`, 'success');
+      } else {
+        banner.classList.add('bg-danger/10', 'border', 'border-danger/30', 'text-danger');
+        bannerIcon.innerHTML = '<i class="ti ti-alert-triangle text-xl text-danger"></i>';
+        bannerTitle.textContent = 'Integrity Violation Detected';
+        bannerMsg.textContent = `Tampered at record #${res.brokenAtSeq}: ${res.reason}`;
+        showToast(`Tampered at record #${res.brokenAtSeq}: ${res.reason}`, 'error');
+      }
+
+      banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (err) {
+      showToast(err.message || 'Failed to verify audit integrity.', 'error');
+    } finally {
+      verifyBtn.disabled = false;
+      verifyBtn.innerHTML = origHtml;
+    }
+  });
+
+  loadActivity(1);
 }
 </script>
 </body>

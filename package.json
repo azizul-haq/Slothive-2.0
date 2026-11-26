@@ -5,9 +5,11 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
+    "test": "node scripts/test-suite.js",
     "seed:users": "node scripts/seed-users.js"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "oracledb": "^6.5.1"
   },
   "engines": {

@@ -1,15 +1,20 @@
+const fs = require('fs');
+const path = require('path');
 const router = require('../router');
 const { withConnection } = require('../db/pool');
 const { readJsonBody, sendJson, sendError, handle } = require('../lib/http');
 const { requireAuth } = require('../middleware/requireRole');
 const { saveDataUrl } = require('../lib/uploads');
 const { logActivity } = require('../lib/activityLog');
+const { validateMagicBytes } = require('../lib/fileValidation');
+
+const UPLOAD_ROOT = path.resolve(path.join(__dirname, '..', '..', 'public', 'uploads'));
 
 function initials(fullName) {
   return String(fullName || '?').split(' ').filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 }
 
-const EMPTY_STATS = { bookings: 0, active: 0, feedback: 0, activity: 'Today' };
+const EMPTY_STATS = { bookings: 0, active: 0, activity: 'Today' };
 
 router.get('/api/profile/me', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
@@ -29,14 +34,14 @@ router.get('/api/profile/me', handle(async (req, res) => {
       const s = await conn.execute(`SELECT student_code, batch, department, id_card_path FROM students WHERE student_id = :id`, { id: req.user.id });
       const row = s.rows[0];
       const bookings = await conn.execute(`SELECT status FROM bookings WHERE student_id = :id`, { id: req.user.id });
-      const feedback = await conn.execute(`SELECT COUNT(*) AS cnt FROM feedback WHERE student_id = :id`, { id: req.user.id });
       return {
         ...base,
-        studentCode: row.STUDENT_CODE, batch: row.BATCH, department: row.DEPARTMENT, idCardUrl: row.ID_CARD_PATH || null,
+        studentCode: row.STUDENT_CODE, batch: row.BATCH, department: row.DEPARTMENT,
+        idCardUrl: row.ID_CARD_PATH ? '/api/profile/id-card' : null,
+        idCardExt: row.ID_CARD_PATH ? path.extname(row.ID_CARD_PATH).toLowerCase() : null,
         stats: {
           bookings: bookings.rows.length,
           active: bookings.rows.filter((b) => b.STATUS === 'confirmed').length,
-          feedback: feedback.rows[0].CNT,
           activity: 'Today',
         },
       };
@@ -50,14 +55,13 @@ router.get('/api/profile/me', handle(async (req, res) => {
         `SELECT COUNT(*) AS cnt FROM bookings b JOIN slots s ON s.slot_id = b.slot_id JOIN rooms r ON r.room_id = s.room_id WHERE r.teacher_id = :id`,
         { id: req.user.id }
       );
-      const rating = await conn.execute(`SELECT AVG(rating) AS avg, COUNT(*) AS cnt FROM feedback WHERE teacher_id = :id`, { id: req.user.id });
       return {
         ...base,
         teacherCode: row.TEACHER_CODE, department: row.DEPARTMENT, designation: row.DESIGNATION,
         qualification: row.QUALIFICATION, specialization: row.SPECIALIZATION, officeRoom: row.OFFICE_ROOM,
         stats: {
           bookings: bookings.rows[0].CNT, active: rooms.rows[0].CNT,
-          feedback: rating.rows[0].CNT, activity: 'Today',
+          activity: 'Today',
         },
       };
     }
@@ -90,11 +94,83 @@ router.post('/api/profile/id-card', handle(async (req, res) => {
 
   const idCardUrl = saveDataUrl(dataUrl, 'idcards', `student-${req.user.id}`);
   await withConnection(async (conn) => {
-    await conn.execute(`UPDATE students SET id_card_path = :path WHERE student_id = :id`, { path: idCardUrl, id: req.user.id });
+    await conn.execute(
+      `UPDATE students
+          SET id_card_path = :path,
+              verification_status = 'pending',
+              verification_note = NULL,
+              verified_by = NULL,
+              verified_at = NULL
+        WHERE student_id = :id`,
+      { path: idCardUrl, id: req.user.id }
+    );
+    await conn.execute(`UPDATE users SET is_verified = 0 WHERE user_id = :id`, { id: req.user.id });
+    await logActivity(conn, {
+      actorUserId: req.user.id,
+      activityType: 'ID Card Uploaded',
+      action: 'Uploaded new student ID card for verification',
+      entityType: 'user',
+      entityId: req.user.id,
+    });
     await conn.commit();
   });
-  sendJson(res, 200, { idCardUrl });
+  sendJson(res, 200, { idCardUrl: '/api/profile/id-card' });
 }, 'Failed to upload ID card.'));
+
+router.get('/api/profile/id-card', handle(async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  if (req.user.role !== 'student') return sendError(res, 403, 'Only students have an ID card.');
+
+  const student = await withConnection(async (conn) => {
+    const q = await conn.execute(
+      `SELECT id_card_path FROM students WHERE student_id = :id`,
+      { id: req.user.id }
+    );
+    return q.rows[0];
+  });
+
+  if (!student || !student.ID_CARD_PATH) return sendError(res, 404, 'No ID card uploaded.');
+
+  const rawPath = String(student.ID_CARD_PATH).trim();
+  if (rawPath.includes('..') || rawPath.includes('\0')) {
+    return sendError(res, 400, 'Invalid file path: path traversal detected.');
+  }
+
+  const relPath = rawPath.replace(/^\/?(uploads\/)?/, '');
+  const resolvedPath = path.resolve(UPLOAD_ROOT, relPath);
+
+  if (!resolvedPath.startsWith(UPLOAD_ROOT + path.sep) && resolvedPath !== UPLOAD_ROOT) {
+    return sendError(res, 400, 'Invalid file path: path traversal detected.');
+  }
+
+  if (!fs.existsSync(resolvedPath) || fs.statSync(resolvedPath).isDirectory()) {
+    return sendError(res, 404, 'ID card file not found on disk.');
+  }
+
+  const ext = path.extname(resolvedPath).toLowerCase();
+  const buffer = fs.readFileSync(resolvedPath);
+
+  if (!validateMagicBytes(buffer, ext)) {
+    return sendError(res, 400, 'Invalid file format or corrupted file content.');
+  }
+
+  const mimeTypes = {
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.pdf': 'application/pdf',
+  };
+  const contentType = mimeTypes[ext] || 'application/octet-stream';
+
+  res.writeHead(200, {
+    'Content-Type': contentType,
+    'Content-Length': buffer.length,
+    'Cache-Control': 'private, no-cache',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(buffer);
+}, 'Failed to stream ID card.'));
 
 router.patch('/api/profile/me', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
@@ -104,12 +180,24 @@ router.patch('/api/profile/me', handle(async (req, res) => {
     if (phone !== undefined) {
       await conn.execute(`UPDATE users SET phone = :phone WHERE user_id = :id`, { phone: phone || null, id: req.user.id });
     }
-    if (req.user.role === 'teacher' && (qualification !== undefined || specialization !== undefined || officeRoom !== undefined)) {
-      await conn.execute(
-        `UPDATE teachers SET qualification = COALESCE(:q, qualification), specialization = COALESCE(:s, specialization),
-                office_room = COALESCE(:o, office_room) WHERE teacher_id = :id`,
-        { q: qualification || null, s: specialization || null, o: officeRoom || null, id: req.user.id }
-      );
+    if (req.user.role === 'teacher') {
+      const sets = [];
+      const binds = { id: req.user.id };
+      if (qualification !== undefined) {
+        sets.push('qualification = :q');
+        binds.q = qualification ? String(qualification).trim() : null;
+      }
+      if (specialization !== undefined) {
+        sets.push('specialization = :s');
+        binds.s = specialization ? String(specialization).trim() : null;
+      }
+      if (officeRoom !== undefined) {
+        sets.push('office_room = :o');
+        binds.o = officeRoom ? String(officeRoom).trim() : null;
+      }
+      if (sets.length > 0) {
+        await conn.execute(`UPDATE teachers SET ${sets.join(', ')} WHERE teacher_id = :id`, binds);
+      }
     }
     await logActivity(conn, { actorUserId: req.user.id, activityType: 'Profile Updated', action: 'Updated profile details', entityType: 'user', entityId: req.user.id });
     await conn.commit();

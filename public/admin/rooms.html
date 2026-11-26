@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rooms & Blackout Dates — SlotHive Admin</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { confirmDialog, showToast, openModal, renderPagination } from '../shared/ui.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Room Management & Blackouts' });
+  const content = document.getElementById('page-content');
+
+  const urlParams = new URLSearchParams(window.location.search);
+  let activeTab = urlParams.get('tab') === 'blackouts' ? 'blackouts' : 'rooms';
+  let maintenanceFilter = urlParams.get('filter') === 'maintenance';
+
+  let currentPage = 1;
+  const pageLimit = 15;
+  let cachedTeachers = [];
+
+  content.innerHTML = `
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-tx">Global Room Management & Blackout Dates</h2>
+        <p class="text-xs text-tx3">Monitor institutional presentation rooms, control maintenance states, resolve overrides, and enforce blackout periods.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="add-catalog-room-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5 ${activeTab === 'catalog' ? '' : 'hidden'}">
+          <i class="ti ti-plus text-sm"></i>
+          <span>Add Physical Room</span>
+        </button>
+        <button id="add-blackout-btn" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 ${activeTab === 'blackouts' ? '' : 'hidden'}">
+          <i class="ti ti-calendar-plus text-sm"></i>
+          <span>Add Blackout Date</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Navigation Tabs -->
+    <div class="card p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-bord pb-2">
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="tab-rooms" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && !maintenanceFilter ? 'active' : ''}">
+            <i class="ti ti-door text-xs"></i>
+            <span>All Sessions</span>
+          </button>
+          <button id="tab-catalog" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'catalog' ? 'active' : ''}">
+            <i class="ti ti-building text-xs"></i>
+            <span>Rooms Catalog</span>
+            <span id="catalog-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-accent/20 text-accent2 border border-accent/30">0</span>
+          </button>
+          <button id="tab-maintenance" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && maintenanceFilter ? 'active text-danger border-b-2 border-danger' : 'text-tx3 hover:text-tx'}">
+            <i class="ti ti-tools text-xs"></i>
+            <span>Under Maintenance</span>
+            <span id="maint-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-danger/20 text-danger border border-danger/30">0</span>
+          </button>
+          <button id="tab-blackouts" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'blackouts' ? 'active' : ''}">
+            <i class="ti ti-calendar-off text-xs"></i>
+            <span>Blackout Dates</span>
+            <span id="blackouts-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-warn/20 text-warn border border-warn/30">0</span>
+          </button>
+        </div>
+
+        <div id="rooms-search-wrap" class="relative w-full max-w-xs ${activeTab === 'blackouts' ? 'hidden' : ''}">
+          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3 text-xs"></i>
+          <input id="search-input" class="input pl-8 py-1.5 text-xs w-full" placeholder="Search room, teacher, or course..." value="${urlParams.get('q') || ''}" />
+        </div>
+      </div>
+
+      <!-- Filters for Rooms Tab -->
+      <div id="rooms-filter-bar" class="flex flex-wrap items-center gap-3 text-xs ${activeTab === 'blackouts' ? 'hidden' : ''}">
+        <select id="status-select" class="input max-w-[150px] py-1 text-xs">
+          <option value="all">All statuses</option>
+          <option value="active" selected>Active</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <select id="teacher-select" class="input max-w-[200px] py-1 text-xs">
+          <option value="">All teachers</option>
+        </select>
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span class="text-tx3 text-[11px]">Date:</span>
+          <input id="from-date" type="date" class="input py-1 text-xs min-w-0 box-border" title="From date" />
+          <span class="text-tx3 text-[11px]">to</span>
+          <input id="to-date" type="date" class="input py-1 text-xs min-w-0 box-border" title="To date" />
+        </div>
+        <button id="filter-clear-btn" class="btn btn-ghost text-xs text-tx3 hover:text-tx flex items-center gap-1 py-1">
+          <i class="ti ti-filter-off"></i> Clear
+        </button>
+      </div>
+    </div>
+
+    <!-- Rooms Table View -->
+    <div id="rooms-view" class="space-y-4 ${activeTab === 'blackouts' ? 'hidden' : ''}">
+      <div class="card p-0 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
+                <th class="py-3 px-4">Room & Course</th>
+                <th class="py-3 px-4 w-36">Teacher</th>
+                <th class="py-3 px-4 w-40">Schedule</th>
+                <th class="py-3 px-4 w-44">Utilization</th>
+                <th class="py-3 px-4 w-32">Status</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rooms-tbody" class="divide-y divide-bord">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-tx3">
+                  <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+                  <span>Loading rooms...</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="rooms-pagination"></div>
+    </div>
+
+    <!-- Blackout Dates View -->
+    <div id="blackouts-view" class="space-y-4 ${activeTab === 'blackouts' ? '' : 'hidden'}">
+      <div class="card p-0 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
+                <th class="py-3 px-4 w-36">Start Date</th>
+                <th class="py-3 px-4 w-36">End Date</th>
+                <th class="py-3 px-4">Reason</th>
+                <th class="py-3 px-4 w-44">Affected Scope</th>
+                <th class="py-3 px-4 w-36">Created By</th>
+                <th class="py-3 px-4 text-right w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="blackouts-tbody" class="divide-y divide-bord">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-tx3">
+                  <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+                  <span>Loading blackout dates...</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Physical Rooms Catalog View -->
+    <div id="catalog-view" class="space-y-4 ${activeTab === 'catalog' ? '' : 'hidden'}">
+      <div class="card p-0 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
+                <th class="py-3 px-4 w-32">Room Number</th>
+                <th class="py-3 px-4">Building & Floor</th>
+                <th class="py-3 px-4 w-24">Capacity</th>
+                <th class="py-3 px-4">Room Type & Equipment</th>
+                <th class="py-3 px-4 w-32">Status</th>
+                <th class="py-3 px-4 text-right w-44">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-tbody" class="divide-y divide-bord">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-tx3">
+                  <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+                  <span>Loading rooms catalog...</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div id="catalog-pagination"></div>
+    </div>
+  `;
+
+  const roomsView = document.getElementById('rooms-view');
+  const blackoutsView = document.getElementById('blackouts-view');
+  const catalogView = document.getElementById('catalog-view');
+  const roomsTbody = document.getElementById('rooms-tbody');
+  const blackoutsTbody = document.getElementById('blackouts-tbody');
+  const catalogTbody = document.getElementById('catalog-tbody');
+  const roomsPagination = document.getElementById('rooms-pagination');
+  const catalogPagination = document.getElementById('catalog-pagination');
+  const addBlackoutBtn = document.getElementById('add-blackout-btn');
+  const addCatalogRoomBtn = document.getElementById('add-catalog-room-btn');
+  const searchInput = document.getElementById('search-input');
+  const statusSelect = document.getElementById('status-select');
+  const teacherSelect = document.getElementById('teacher-select');
+  const fromDate = document.getElementById('from-date');
+  const toDate = document.getElementById('to-date');
+
+  // Load teachers for dropdown filter
+  async function loadTeachers() {
+    try {
+      const { teachers } = await api.get('/teachers');
+      cachedTeachers = teachers || [];
+      teacherSelect.innerHTML = `<option value="">All teachers</option>` +
+        cachedTeachers.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+    } catch (_) {}
+  }
+
+  // Load and render Rooms
+  async function loadRooms() {
+    roomsTbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="py-8 text-center text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+          <span>Loading rooms...</span>
+        </td>
+      </tr>
+    `;
+
+    const params = new URLSearchParams({
+      page: currentPage,
+      limit: pageLimit,
+    });
+
+    if (maintenanceFilter) {
+      params.set('maintenance', 'true');
+    }
+    if (statusSelect.value && statusSelect.value !== 'all') {
+      params.set('status', statusSelect.value);
+    }
+    if (teacherSelect.value) {
+      params.set('teacher', teacherSelect.value);
+    }
+    if (fromDate.value) {
+      params.set('from', fromDate.value);
+    }
+    if (toDate.value) {
+      params.set('to', toDate.value);
+    }
+    const q = searchInput.value.trim();
+    if (q) {
+      params.set('search', q);
+    }
+
+    try {
+      const data = await api.get('/admin/rooms?' + params.toString());
+      const { rooms, total, page, limit } = data;
+
+      // Update maintenance count chip if we fetch without maintenance filter
+      if (!maintenanceFilter) {
+        const maintCount = (rooms || []).filter((r) => r.isMaintenance).length;
+        document.getElementById('maint-count-chip').textContent = maintCount;
+      }
+
+      if (!rooms || rooms.length === 0) {
+        roomsTbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-tx3">No rooms match your filter criteria.</td></tr>`;
+        roomsPagination.innerHTML = '';
+        return;
+      }
+
+      roomsTbody.innerHTML = '';
+      rooms.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-card/40 transition-colors align-middle';
+
+        // Utilization Bar
+        let utilColor = 'bg-ok';
+        if (r.utilization >= 85) utilColor = 'bg-danger';
+        else if (r.utilization >= 50) utilColor = 'bg-warn';
+
+        const utilHtml = `
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span class="font-mono text-tx font-medium">${r.bookedSlots} / ${r.totalSlots} booked</span>
+              <span class="font-semibold text-tx">${r.utilization}%</span>
+            </div>
+            <div class="w-full bg-s2 rounded-full h-1.5 overflow-hidden">
+              <div class="${utilColor} h-1.5 rounded-full" style="width: ${r.utilization}%"></div>
+            </div>
+          </div>
+        `;
+
+        // Status & Badges
+        let statusBadges = [];
+        if (r.isMaintenance) {
+          statusBadges.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-danger/15 text-danger border border-danger/30" title="${r.maintenanceNote ? `Maintenance: ${r.maintenanceNote}` : 'Room under maintenance'}"><i class="ti ti-tools text-xs"></i> Maintenance</span>`);
+        }
+        if (r.isBlackout) {
+          statusBadges.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-warn/15 text-warn border border-warn/30" title="${r.blackoutReason ? `Blackout: ${r.blackoutReason}` : 'Scheduled blackout'}"><i class="ti ti-calendar-off text-xs"></i> Blackout</span>`);
+        }
+        if (!r.isMaintenance && !r.isBlackout) {
+          statusBadges.push(`<span class="chip chip-ok capitalize">${r.status}</span>`);
+        }
+
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-semibold text-tx">Room ${escapeHtml(r.roomNumber)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(r.course.name)} <span class="font-mono font-medium">(${escapeHtml(r.course.code)})</span></div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <div class="text-tx font-medium">${escapeHtml(r.teacher.name)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(r.course.department)}</div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <div class="font-medium text-tx">${escapeHtml(r.date)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(r.startTime)} – ${escapeHtml(r.endTime)}</div>
+          </td>
+          <td class="py-3 px-4">${utilHtml}</td>
+          <td class="py-3 px-4 whitespace-nowrap space-y-1">${statusBadges.join(' ')}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+            <!-- Edit Room details -->
+            <button data-edit-room="${r.id}" data-num="${escapeHtml(r.roomNumber)}" class="btn btn-secondary text-xs px-2.5 py-1" title="Edit Room Details">
+              <i class="ti ti-edit text-xs"></i>
+              <span>Edit</span>
+            </button>
+
+            <!-- Toggle Maintenance -->
+            <button data-toggle-maint="${r.id}" data-num="${escapeHtml(r.roomNumber)}" data-maint="${r.isMaintenance ? '1' : '0'}"
+              data-note="${escapeHtml(r.maintenanceNote || '')}" data-active-bookings="${r.bookedSlots}"
+              class="btn ${r.isMaintenance ? 'btn-secondary text-ok border-ok/30 hover:border-ok' : 'btn-secondary text-danger border-danger/30 hover:border-danger'} text-xs px-2.5 py-1">
+              <i class="ti ti-tools text-xs"></i>
+              <span>${r.isMaintenance ? 'Clear Maint' : 'Set Maint'}</span>
+            </button>
+          </td>
+        `;
+
+        roomsTbody.appendChild(tr);
+      });
+
+      attachRoomActions();
+      renderPagination(roomsPagination, {
+        page,
+        limit,
+        total,
+        onChange: (newPage) => {
+          currentPage = newPage;
+          loadRooms();
+        },
+      });
+    } catch (err) {
+      roomsTbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="py-8 text-center text-danger">
+            <i class="ti ti-alert-circle text-base inline-block mr-1"></i>
+            <span>${err.message || 'Failed to load rooms.'}</span>
+          </td>
+        </tr>
+      `;
+      showToast(err.message || 'Failed to load rooms.', 'error');
+    }
+  }
+
+  function attachRoomActions() {
+    // 1. Edit Room
+    roomsTbody.querySelectorAll('[data-edit-room]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const roomId = btn.dataset.editRoom;
+        const currentNumber = btn.dataset.num;
+
+        const body = document.createElement('div');
+        body.className = 'space-y-3 text-xs';
+        body.innerHTML = `
+          <div>
+            <label class="label text-[11px]">Room Number / Identifier <span class="text-danger">*</span></label>
+            <input id="edit-room-number" class="input text-xs" value="${escapeHtml(currentNumber)}" required />
+            <p class="text-[11px] text-tx3 mt-1">Modifies the institutional room tag for this schedule session.</p>
+          </div>
+        `;
+
+        openModal({
+          title: `Edit Room: ${escapeHtml(currentNumber)}`,
+          bodyHtmlOrNode: body,
+          submitText: 'Save Changes',
+          onSubmit: async ({ setError, setLoading, close }) => {
+            const newNum = body.querySelector('#edit-room-number').value.trim();
+            if (!newNum) {
+              setError('Room number is required.');
+              return;
+            }
+            setLoading(true);
+            try {
+              await api.patch(`/admin/rooms/${roomId}/override`, { roomNumber: newNum });
+              showToast('Room updated successfully.', 'success');
+              close();
+              loadRooms();
+            } catch (err) {
+              setError(err.message || 'Failed to update room.');
+              setLoading(false);
+            }
+          },
+        });
+      });
+    });
+
+    // 2. Toggle Maintenance
+    roomsTbody.querySelectorAll('[data-toggle-maint]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const roomId = btn.dataset.toggleMaint;
+        const roomNumber = btn.dataset.num;
+        const isCurrentMaint = btn.dataset.maint === '1';
+        const currentNote = btn.dataset.note;
+        const activeBookings = parseInt(btn.dataset.activeBookings, 10) || 0;
+
+        if (isCurrentMaint) {
+          // Disable Maintenance
+          confirmDialog({
+            title: `Disable Maintenance (Room ${roomNumber})`,
+            message: `Are you sure you want to restore Room ${roomNumber} to normal operational status? Students will once again be able to book open slots in this room.`,
+            confirmText: 'Restore Room',
+            danger: false,
+          }).then(async (confirmed) => {
+            if (!confirmed) return;
+            try {
+              await api.patch(`/admin/rooms/${roomId}/override`, { maintenance: false });
+              showToast(`Room ${roomNumber} restored to operational status.`, 'success');
+              loadRooms();
+            } catch (err) {
+              showToast(err.message || 'Failed to remove maintenance status.', 'error');
+            }
+          });
+        } else {
+          // Enable Maintenance Modal
+          const body = document.createElement('div');
+          body.className = 'space-y-4 text-xs';
+          body.innerHTML = `
+            <div class="p-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-[11px] leading-relaxed">
+              <strong class="font-semibold block mb-0.5 flex items-center gap-1">
+                <i class="ti ti-alert-triangle"></i> Maintenance Mode Warning:
+              </strong>
+              Placing Room ${escapeHtml(roomNumber)} into maintenance will immediately disable booking for all students.
+            </div>
+
+            <div>
+              <label class="label text-[11px]">Maintenance Reason / Note <span class="text-tx3">(Visible to students)</span></label>
+              <input id="maint-note" class="input text-xs" placeholder="e.g. Projector replacement / electrical maintenance / AC repair" value="${escapeHtml(currentNote || '')}" />
+            </div>
+
+            <div class="p-3 rounded-lg bg-card border border-bord space-y-2">
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="text-tx2">Active confirmed bookings in this room:</span>
+                <span class="font-bold text-tx font-mono">${activeBookings}</span>
+              </div>
+
+              ${activeBookings > 0 ? `
+                <div class="pt-2 border-t border-bord">
+                  <label class="flex items-start gap-2 cursor-pointer select-none">
+                    <input id="cancel-bookings-chk" type="checkbox" checked class="mt-0.5 rounded border-bord" />
+                    <div class="text-[11px] leading-snug">
+                      <strong class="text-tx block font-medium">Cancel all ${activeBookings} active booking(s)</strong>
+                      <span class="text-tx3">Bookings will be cancelled, slots reopened, and every affected student & teacher will receive an instant in-app notification.</span>
+                    </div>
+                  </label>
+                </div>
+              ` : `
+                <p class="text-[11px] text-ok flex items-center gap-1">
+                  <i class="ti ti-check"></i> No active student bookings will be disrupted.
+                </p>
+              `}
+            </div>
+          `;
+
+          openModal({
+            title: `Set Maintenance Mode: Room ${roomNumber}`,
+            bodyHtmlOrNode: body,
+            submitText: 'Enable Maintenance',
+            danger: true,
+            onSubmit: async ({ setError, setLoading, close }) => {
+              const note = body.querySelector('#maint-note').value.trim();
+              const cancelChk = body.querySelector('#cancel-bookings-chk');
+              const cancelBookings = cancelChk ? cancelChk.checked : false;
+
+              setLoading(true);
+              try {
+                const res = await api.patch(`/admin/rooms/${roomId}/override`, {
+                  maintenance: true,
+                  note,
+                  cancelBookings,
+                });
+                showToast(`Room ${roomNumber} placed under maintenance successfully.`, 'success');
+                close();
+                loadRooms();
+              } catch (err) {
+                setError(err.message || 'Failed to enable maintenance.');
+                setLoading(false);
+              }
+            },
+          });
+        }
+      });
+    });
+  }
+
+  // Load and render Blackout Dates
+  async function loadBlackouts() {
+    blackoutsTbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="py-8 text-center text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+          <span>Loading blackout dates...</span>
+        </td>
+      </tr>
+    `;
+
+    try {
+      const { blackouts } = await api.get('/admin/blackouts');
+      document.getElementById('blackouts-count-chip').textContent = (blackouts || []).length;
+
+      if (!blackouts || blackouts.length === 0) {
+        blackoutsTbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-10 text-center text-tx3">
+              No blackout dates configured. Click "+ Add Blackout Date" to schedule university holidays or campus closures.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      blackoutsTbody.innerHTML = '';
+      blackouts.forEach((b) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-card/40 transition-colors align-middle';
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono font-medium text-tx whitespace-nowrap">${escapeHtml(b.startDate)}</td>
+          <td class="py-3 px-4 font-mono font-medium text-tx whitespace-nowrap">${escapeHtml(b.endDate)}</td>
+          <td class="py-3 px-4">
+            <div class="font-medium text-tx">${escapeHtml(b.reason)}</div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${b.roomId ? 'bg-accent/15 text-accent2 border border-accent/30' : 'bg-warn/15 text-warn border border-warn/30'}">
+              <i class="ti ${b.roomId ? 'ti-door' : 'ti-building'} text-xs"></i>
+              <span>${escapeHtml(b.scope)}</span>
+            </span>
+          </td>
+          <td class="py-3 px-4 text-tx2 whitespace-nowrap">${escapeHtml(b.createdByName || 'Administrator')}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <button data-del-blackout="${b.id}" data-reason="${escapeHtml(b.reason)}" class="btn btn-secondary text-xs px-2.5 py-1 text-danger border-danger/30 hover:border-danger" title="Remove Blackout Date">
+              <i class="ti ti-trash text-xs"></i>
+              <span>Delete</span>
+            </button>
+          </td>
+        `;
+
+        blackoutsTbody.appendChild(tr);
+      });
+
+      // Attach delete actions
+      blackoutsTbody.querySelectorAll('[data-del-blackout]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const bId = btn.dataset.delBlackout;
+          const reason = btn.dataset.reason;
+
+          const confirmed = await confirmDialog({
+            title: 'Delete Blackout Date',
+            message: `Are you sure you want to remove this blackout period ("${reason}")? Room booking restrictions for these dates will be lifted.`,
+            confirmText: 'Delete Blackout',
+            danger: true,
+          });
+
+          if (!confirmed) return;
+
+          try {
+            await api.del(`/admin/blackouts/${bId}`);
+            showToast('Blackout date removed successfully.', 'success');
+            loadBlackouts();
+          } catch (err) {
+            showToast(err.message || 'Failed to delete blackout date.', 'error');
+          }
+        });
+      });
+    } catch (err) {
+      blackoutsTbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="py-8 text-center text-danger">
+            <i class="ti ti-alert-circle text-base inline-block mr-1"></i>
+            <span>${err.message || 'Failed to load blackout dates.'}</span>
+          </td>
+        </tr>
+      `;
+      showToast(err.message || 'Failed to load blackout dates.', 'error');
+    }
+  }
+
+  // "+ Add Blackout Date" Modal
+  addBlackoutBtn.addEventListener('click', () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    const body = document.createElement('div');
+    body.className = 'space-y-3 text-xs';
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="label text-[11px]">Start Date <span class="text-danger">*</span></label>
+          <input id="bo-start" type="date" class="input text-xs" value="${today}" required />
+        </div>
+        <div>
+          <label class="label text-[11px]">End Date <span class="text-danger">*</span></label>
+          <input id="bo-end" type="date" class="input text-xs" value="${today}" required />
+        </div>
+      </div>
+
+      <div>
+        <label class="label text-[11px]">Reason / Event Title <span class="text-danger">*</span></label>
+        <input id="bo-reason" class="input text-xs" placeholder="e.g. Eid Vacation / Campus Renovation / Semester Break" required />
+      </div>
+
+      <div>
+        <label class="label text-[11px]">Applies To Scope</label>
+        <select id="bo-room" class="input text-xs">
+          <option value="">All Rooms (University / Campus-Wide)</option>
+        </select>
+        <p class="text-[11px] text-tx3 mt-1">Leave empty to blackout all presentation rooms on campus, or pick a specific room.</p>
+      </div>
+    `;
+
+    // Populate room options dynamically
+    const roomSelect = body.querySelector('#bo-room');
+    api.get('/admin/rooms?limit=100').then((data) => {
+      if (data && data.rooms) {
+        data.rooms.forEach((r) => {
+          const opt = document.createElement('option');
+          opt.value = r.id;
+          opt.textContent = `Room ${r.roomNumber} (${r.course.name} - ${r.date})`;
+          roomSelect.appendChild(opt);
+        });
+      }
+    }).catch(() => {});
+
+    openModal({
+      title: 'Schedule Blackout Period',
+      bodyHtmlOrNode: body,
+      submitText: 'Create Blackout Date',
+      onSubmit: async ({ setError, setLoading, close }) => {
+        const startDate = body.querySelector('#bo-start').value;
+        const endDate = body.querySelector('#bo-end').value;
+        const reason = body.querySelector('#bo-reason').value.trim();
+        const roomId = body.querySelector('#bo-room').value;
+
+        if (!startDate || !endDate) {
+          setError('Start date and end date are required.');
+          return;
+        }
+        if (endDate < startDate) {
+          setError('End date cannot be earlier than start date.');
+          return;
+        }
+        if (!reason) {
+          setError('Reason or event title is required.');
+          return;
+        }
+
+        setLoading(true);
+        try {
+          await api.post('/admin/blackouts', {
+            startDate,
+            endDate,
+            reason,
+            roomId: roomId ? parseInt(roomId, 10) : null,
+          });
+          showToast('Blackout date created successfully.', 'success');
+          close();
+          loadBlackouts();
+        } catch (err) {
+          setError(err.message || 'Failed to create blackout date.');
+          setLoading(false);
+        }
+      },
+    });
+  });
+
+  // Tab switching
+  function switchTab(newTab, isMaint = false) {
+    activeTab = newTab;
+    maintenanceFilter = isMaint;
+
+    const currentUrl = new URL(window.location.href);
+    if (activeTab === 'blackouts') {
+      currentUrl.searchParams.set('tab', 'blackouts');
+      currentUrl.searchParams.delete('filter');
+    } else if (activeTab === 'catalog') {
+      currentUrl.searchParams.set('tab', 'catalog');
+      currentUrl.searchParams.delete('filter');
+    } else {
+      currentUrl.searchParams.delete('tab');
+      if (maintenanceFilter) {
+        currentUrl.searchParams.set('filter', 'maintenance');
+      } else {
+        currentUrl.searchParams.delete('filter');
+      }
+    }
+    window.history.replaceState({}, '', currentUrl.toString());
+
+    // Update Tab UI classes
+    document.getElementById('tab-rooms').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && !maintenanceFilter ? 'active' : ''}`;
+    document.getElementById('tab-catalog').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'catalog' ? 'active' : ''}`;
+    document.getElementById('tab-maintenance').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && maintenanceFilter ? 'active text-danger border-b-2 border-danger' : 'text-tx3 hover:text-tx'}`;
+    document.getElementById('tab-blackouts').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'blackouts' ? 'active' : ''}`;
+
+    const isCatalog = activeTab === 'catalog';
+    const isBlackout = activeTab === 'blackouts';
+    const isRooms = activeTab === 'rooms';
+
+    document.getElementById('rooms-search-wrap').classList.toggle('hidden', isBlackout || isCatalog);
+    document.getElementById('rooms-filter-bar').classList.toggle('hidden', isBlackout || isCatalog);
+    roomsView.classList.toggle('hidden', !isRooms);
+    blackoutsView.classList.toggle('hidden', !isBlackout);
+    catalogView.classList.toggle('hidden', !isCatalog);
+    addBlackoutBtn.classList.toggle('hidden', !isBlackout);
+    addCatalogRoomBtn.classList.toggle('hidden', !isCatalog);
+
+    if (isRooms) {
+      currentPage = 1;
+      loadRooms();
+    } else if (isCatalog) {
+      loadCatalogRooms();
+    } else {
+      loadBlackouts();
+    }
+  }
+
+  // Load and render Catalog Rooms
+  async function loadCatalogRooms() {
+    catalogTbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="py-8 text-center text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+          <span>Loading rooms catalog...</span>
+        </td>
+      </tr>
+    `;
+
+    try {
+      const data = await api.get('/admin/rooms-catalog?page=1&limit=50');
+      const { catalog, total } = data;
+      document.getElementById('catalog-count-chip').textContent = total || 0;
+
+      if (!catalog || catalog.length === 0) {
+        catalogTbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-12 text-center text-tx3">
+              <i class="ti ti-building-off text-2xl block mb-2 opacity-50"></i>
+              <span>No physical rooms in the catalog yet. Click "+ Add Physical Room" to register one.</span>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      catalogTbody.innerHTML = '';
+      catalog.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-card/40 transition-colors';
+
+        const statusBadge = !r.isActive
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-tx3/15 text-tx3 border border-tx3/30"><i class="ti ti-archive text-xs"></i> Archived</span>`
+          : r.isMaintenance
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-danger/15 text-danger border border-danger/30"><i class="ti ti-tools text-xs"></i> Maintenance</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-ok/15 text-ok border border-ok/30"><i class="ti ti-circle-check text-xs"></i> Active</span>`;
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono font-semibold text-tx whitespace-nowrap">Room ${escapeHtml(r.roomNumber)}</td>
+          <td class="py-3 px-4">
+            <div class="font-medium text-tx">${escapeHtml(r.building)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(r.floor)}</div>
+          </td>
+          <td class="py-3 px-4 font-mono">${escapeHtml(r.capacity)} seats</td>
+          <td class="py-3 px-4">
+            <div class="font-medium text-tx">${escapeHtml(r.roomType || 'Presentation Room')}</div>
+            <div class="text-[11px] text-tx3 truncate max-w-xs">${escapeHtml(r.equipment || 'Standard equipment')}</div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">${statusBadge}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+            <button data-edit-catalog="${r.id}" class="btn btn-secondary text-xs px-2.5 py-1" title="Edit Room">
+              <i class="ti ti-pencil text-xs"></i> Edit
+            </button>
+            <button data-maint-catalog="${r.id}" data-maint="${r.isMaintenance ? '1' : '0'}" class="btn btn-secondary text-xs px-2.5 py-1 ${r.isMaintenance ? 'text-ok border-ok/30' : 'text-danger border-danger/30'}" title="${r.isMaintenance ? 'Clear Maintenance' : 'Set Under Maintenance'}">
+              <i class="ti ti-tools text-xs"></i> ${r.isMaintenance ? 'Re-open' : 'Maint'}
+            </button>
+            ${r.isActive ? `
+            <button data-archive-catalog="${r.id}" data-name="${escapeHtml(r.roomNumber)}" class="btn btn-secondary text-xs px-2.5 py-1 text-tx3 hover:text-danger" title="Archive Room">
+              <i class="ti ti-archive text-xs"></i>
+            </button>` : ''}
+          </td>
+        `;
+
+        catalogTbody.appendChild(tr);
+      });
+
+      // Attach actions
+      catalogTbody.querySelectorAll('[data-edit-catalog]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const catId = Number(btn.dataset.editCatalog);
+          const room = catalog.find((x) => x.id === catId);
+          if (room) openRoomCatalogModal(room);
+        });
+      });
+
+      catalogTbody.querySelectorAll('[data-maint-catalog]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const catId = Number(btn.dataset.maintCatalog);
+          const isMaint = btn.dataset.maint === '1';
+          try {
+            await api.patch(`/admin/rooms-catalog/${catId}/maintenance`, { isMaintenance: !isMaint });
+            showToast(`Room maintenance mode ${!isMaint ? 'enabled' : 'disabled'}.`, 'success');
+            loadCatalogRooms();
+          } catch (err) {
+            showToast(err.message || 'Failed to toggle maintenance mode.', 'error');
+          }
+        });
+      });
+
+      catalogTbody.querySelectorAll('[data-archive-catalog]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const catId = Number(btn.dataset.archiveCatalog);
+          const rName = btn.dataset.name;
+          const confirmed = await confirmDialog({
+            title: 'Archive Catalog Room',
+            message: `Are you sure you want to archive Room ${rName}? Teachers will no longer be able to schedule new sessions in this room.`,
+            confirmText: 'Archive Room',
+            danger: true,
+          });
+          if (!confirmed) return;
+          try {
+            await api.del(`/admin/rooms-catalog/${catId}`);
+            showToast('Room archived from catalog.', 'success');
+            loadCatalogRooms();
+          } catch (err) {
+            showToast(err.message || 'Failed to archive room.', 'error');
+          }
+        });
+      });
+    } catch (err) {
+      catalogTbody.innerHTML = `
+        <tr>
+          <td colspan="6" class="py-8 text-center text-danger">
+            <i class="ti ti-alert-circle text-base inline-block mr-1"></i>
+            <span>${err.message || 'Failed to load rooms catalog.'}</span>
+          </td>
+        </tr>
+      `;
+    }
+  }
+
+  function openRoomCatalogModal(room = null) {
+    const isEdit = !!room;
+    const body = document.createElement('div');
+    body.className = 'space-y-3 text-xs';
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="label text-[11px]">Room Number / ID <span class="text-danger">*</span></label>
+          <input id="cat-num" class="input text-xs" placeholder="e.g. 902 or LAB-A" value="${room ? escapeHtml(room.roomNumber) : ''}" required />
+        </div>
+        <div>
+          <label class="label text-[11px]">Seating Capacity <span class="text-danger">*</span></label>
+          <input id="cat-cap" type="number" min="1" max="500" class="input text-xs" value="${room ? escapeHtml(room.capacity) : '40'}" required />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="label text-[11px]">Building</label>
+          <input id="cat-bld" class="input text-xs" placeholder="e.g. Academic Building" value="${room ? escapeHtml(room.building) : 'Academic Building'}" />
+        </div>
+        <div>
+          <label class="label text-[11px]">Floor</label>
+          <input id="cat-fl" class="input text-xs" placeholder="e.g. 9th Floor" value="${room ? escapeHtml(room.floor) : '1st Floor'}" />
+        </div>
+      </div>
+      <div>
+        <label class="label text-[11px]">Room Type</label>
+        <select id="cat-type" class="input text-xs">
+          <option value="Presentation Room" ${room && room.roomType === 'Presentation Room' ? 'selected' : ''}>Presentation Room</option>
+          <option value="Computer Lab" ${room && room.roomType === 'Computer Lab' ? 'selected' : ''}>Computer Lab</option>
+          <option value="Seminar Hall" ${room && room.roomType === 'Seminar Hall' ? 'selected' : ''}>Seminar Hall</option>
+          <option value="Auditorium" ${room && room.roomType === 'Auditorium' ? 'selected' : ''}>Auditorium</option>
+        </select>
+      </div>
+      <div>
+        <label class="label text-[11px]">Equipment & Facilities</label>
+        <input id="cat-eq" class="input text-xs" placeholder="e.g. Projector, Sound System, Smart Board, 40 PCs" value="${room && room.equipment ? escapeHtml(room.equipment) : ''}" />
+      </div>
+    `;
+
+    openModal({
+      title: isEdit ? `Edit Physical Room ${escapeHtml(room.roomNumber)}` : 'Add Physical Room to Catalog',
+      bodyHtmlOrNode: body,
+      submitText: isEdit ? 'Save Changes' : 'Add to Catalog',
+      onSubmit: async ({ setError, setLoading, close }) => {
+        const roomNumber = body.querySelector('#cat-num').value.trim();
+        const capacity = parseInt(body.querySelector('#cat-cap').value, 10);
+        const building = body.querySelector('#cat-bld').value.trim();
+        const floor = body.querySelector('#cat-fl').value.trim();
+        const roomType = body.querySelector('#cat-type').value;
+        const equipment = body.querySelector('#cat-eq').value.trim();
+
+        if (!roomNumber) return setError('Room number is required.');
+        if (isNaN(capacity) || capacity <= 0) return setError('Capacity must be a positive number.');
+
+        setLoading(true);
+        try {
+          if (isEdit) {
+            await api.patch(`/admin/rooms-catalog/${room.id}`, {
+              roomNumber, capacity, building, floor, roomType, equipment,
+            });
+            showToast('Room details updated.', 'success');
+          } else {
+            await api.post('/admin/rooms-catalog', {
+              roomNumber, capacity, building, floor, roomType, equipment,
+            });
+            showToast('Room added to catalog.', 'success');
+          }
+          close();
+          loadCatalogRooms();
+        } catch (err) {
+          setError(err.message || 'Operation failed.');
+          setLoading(false);
+        }
+      },
+    });
+  }
+
+  addCatalogRoomBtn.addEventListener('click', () => openRoomCatalogModal());
+
+  document.getElementById('tab-rooms').addEventListener('click', () => switchTab('rooms', false));
+  document.getElementById('tab-catalog').addEventListener('click', () => switchTab('catalog', false));
+  document.getElementById('tab-maintenance').addEventListener('click', () => switchTab('rooms', true));
+  document.getElementById('tab-blackouts').addEventListener('click', () => switchTab('blackouts', false));
+
+  // Filter Event Listeners
+  searchInput.addEventListener('input', () => {
+    currentPage = 1;
+    loadRooms();
+  });
+  statusSelect.addEventListener('change', () => {
+    currentPage = 1;
+    loadRooms();
+  });
+  teacherSelect.addEventListener('change', () => {
+    currentPage = 1;
+    loadRooms();
+  });
+  fromDate.addEventListener('change', () => {
+    currentPage = 1;
+    loadRooms();
+  });
+  toDate.addEventListener('change', () => {
+    currentPage = 1;
+    loadRooms();
+  });
+
+  document.getElementById('filter-clear-btn').addEventListener('click', () => {
+    searchInput.value = '';
+    statusSelect.value = 'all';
+    teacherSelect.value = '';
+    fromDate.value = '';
+    toDate.value = '';
+    currentPage = 1;
+    loadRooms();
+  });
+
+  // Initial load
+  loadTeachers();
+  if (urlParams.get('filter') === 'today' || urlParams.get('date') === 'today') {
+    const todayStr = new Date().toISOString().split('T')[0];
+    fromDate.value = todayStr;
+    toDate.value = todayStr;
+  }
+  if (activeTab === 'blackouts') {
+    loadBlackouts();
+  } else {
+    loadRooms();
+  }
+}
+</script>
+</body>
+</html>

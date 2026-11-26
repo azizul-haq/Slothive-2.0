@@ -15,15 +15,15 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
-import { showToast } from '../shared/toast.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast, confirmDialog, openModal } from '../shared/ui.js';
 import { mountSearchableSelect } from '../shared/searchable-select.js';
 
 const user = await guard('admin');
@@ -32,93 +32,532 @@ if (user) {
   await mountTopbar(user, { title: 'Courses' });
   const content = document.getElementById('page-content');
 
+  const FALLBACK_DEPTS = ['CSE', 'EEE', 'ECE', 'BBA', 'ENG', 'CIVIL', 'MATH', 'LAW'];
+  let availableDepts = [...FALLBACK_DEPTS];
+
+  try {
+    const facets = await api.get('/admin/facets');
+    if (Array.isArray(facets.departments) && facets.departments.length > 0) {
+      availableDepts = Array.from(new Set([...facets.departments, ...FALLBACK_DEPTS])).sort();
+    }
+  } catch (_) {}
+
   content.innerHTML = `
-    <div class="card space-y-3">
-      <h2 class="text-sm font-semibold text-tx">Add course</h2>
-      <div class="grid grid-cols-3 gap-3">
-        <input id="new-code" class="input" placeholder="Code (e.g. CSE327)" />
-        <input id="new-name" class="input" placeholder="Course name" />
-        <input id="new-dept" class="input" placeholder="Department" />
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-tx">Course Catalog & Administration</h2>
+        <p class="text-xs text-tx3">Manage academic courses, submission deadlines, and faculty course assignments.</p>
       </div>
-      <p id="add-error" class="text-sm text-danger hidden"></p>
-      <button id="add-btn" class="btn btn-primary">Add course</button>
+      <button id="toggle-add-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5">
+        <i class="ti ti-plus text-sm"></i>
+        <span>Add New Course</span>
+      </button>
     </div>
-    <div id="courses-table" class="card overflow-x-auto"></div>
 
-    <div class="card space-y-3">
-      <h2 class="text-sm font-semibold text-tx">Assign courses to a teacher</h2>
-      <p class="text-xs text-tx3">Only admins can assign courses. Once assigned, a teacher can use that course freely — e.g. when creating a room — without any further permission.</p>
-      <div id="teacher-picker" class="max-w-md"></div>
-      <div id="assign-list" class="text-sm text-tx3"></div>
-    </div>`;
+    <!-- Add Course Form (Collapsible Card) -->
+    <div id="add-course-card" class="card space-y-4 hidden">
+      <div class="flex items-center justify-between pb-2 border-b border-bord">
+        <h3 class="text-sm font-semibold text-tx flex items-center gap-2">
+          <i class="ti ti-book text-accent2 text-base"></i>
+          <span>Add Academic Course</span>
+        </h3>
+        <button id="cancel-add-btn" class="text-xs text-tx3 hover:text-tx">Cancel</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="label" for="new-code">Course Code <span class="text-danger">*</span></label>
+          <input id="new-code" class="input font-mono uppercase" placeholder="e.g. CSE327" maxlength="20" />
+        </div>
+        <div>
+          <label class="label" for="new-name">Course Name <span class="text-danger">*</span></label>
+          <input id="new-name" class="input" placeholder="e.g. Software Engineering" maxlength="150" />
+        </div>
+        <div>
+          <label class="label" for="new-dept">Department <span class="text-danger">*</span></label>
+          <select id="new-dept" class="input">
+            ${availableDepts.map((d) => `<option value="${d}">${d}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div id="add-error" class="hidden rounded-lg p-3 bg-danger/10 border border-danger/30 text-danger text-xs font-medium"></div>
+      <div class="flex justify-end pt-1">
+        <button id="add-btn" class="btn btn-primary text-xs px-4 py-2">Create Course</button>
+      </div>
+    </div>
 
-  async function load() {
-    const { courses } = await api.get('/courses');
-    document.getElementById('courses-table').innerHTML = `
-      <table class="data">
-        <thead><tr>
-          <th>Code</th><th>Name</th><th>Department</th><th>Active rooms</th><th>Total bookings</th><th></th>
-        </tr></thead>
-        <tbody>
-          ${courses.map((c) => `
+    <!-- Courses Table Card -->
+    <div class="card p-0 overflow-hidden">
+      <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-bord bg-card/40">
+        <h3 class="text-sm font-semibold text-tx flex items-center gap-2">
+          <i class="ti ti-list text-accent2 text-base"></i>
+          <span>All Courses</span>
+        </h3>
+        <div class="w-full sm:w-64 relative">
+          <i class="ti ti-search absolute left-3 top-2.5 text-tx3 text-xs"></i>
+          <input id="course-search" type="text" placeholder="Search by code or name..." class="input pl-8 py-1.5 text-xs w-full" />
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
+              <th class="py-3 px-4 w-28">Code</th>
+              <th class="py-3 px-4">Course Name</th>
+              <th class="py-3 px-4 w-24">Dept</th>
+              <th class="py-3 px-4 w-40">Assigned Teachers</th>
+              <th class="py-3 px-4 w-24 text-center">Active Rooms</th>
+              <th class="py-3 px-4 w-24 text-center">Bookings</th>
+              <th class="py-3 px-4 w-44">Active Deadline</th>
+              <th class="py-3 px-4 w-44 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="courses-tbody" class="divide-y divide-bord">
             <tr>
-              <td class="text-tx font-mono text-xs">${c.code}</td>
-              <td class="text-tx font-medium">${c.name}</td>
-              <td class="text-tx2">${c.department}</td>
-              <td class="text-tx2">${c.activeRooms ?? 0}</td>
-              <td class="text-tx2">${c.totalBookings ?? 0}</td>
-              <td class="text-right whitespace-nowrap">
-                <button data-edit="${c.id}" data-name="${c.name}" data-dept="${c.department}" class="btn btn-secondary text-xs">Edit</button>
-                <button data-delete="${c.id}" class="btn btn-danger text-xs">Archive</button>
+              <td colspan="8" class="py-8 text-center text-tx3">
+                <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+                <span>Loading courses...</span>
               </td>
-            </tr>`).join('') || `<tr><td colspan="6" class="py-8 text-center text-tx3">No courses yet.</td></tr>`}
-        </tbody>
-      </table>`;
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-    document.querySelectorAll('[data-edit]').forEach((btn) => {
+    <!-- Teacher <-> Course Assignment Card -->
+    <div class="card space-y-4">
+      <div>
+        <h3 class="text-sm font-semibold text-tx flex items-center gap-2">
+          <i class="ti ti-user-check text-accent2 text-base"></i>
+          <span>Assign Courses to Faculty</span>
+        </h3>
+        <p class="text-xs text-tx3 mt-1">
+          Assigned faculty members can schedule presentation rooms and manage student submissions for these courses without requiring additional permissions.
+        </p>
+      </div>
+      <div id="teacher-picker" class="max-w-md"></div>
+      <div id="assign-list" class="text-xs text-tx3 pt-1"></div>
+    </div>
+  `;
+
+  const tbody = document.getElementById('courses-tbody');
+  const addCard = document.getElementById('add-course-card');
+  const toggleAddBtn = document.getElementById('toggle-add-btn');
+  const cancelAddBtn = document.getElementById('cancel-add-btn');
+  const addBtn = document.getElementById('add-btn');
+  const addError = document.getElementById('add-error');
+  const searchInput = document.getElementById('course-search');
+
+  toggleAddBtn.addEventListener('click', () => {
+    addCard.classList.toggle('hidden');
+    if (!addCard.classList.contains('hidden')) {
+      document.getElementById('new-code').focus();
+    }
+  });
+
+  cancelAddBtn.addEventListener('click', () => {
+    addCard.classList.add('hidden');
+    addError.classList.add('hidden');
+  });
+
+  let loadedCourses = [];
+
+  // Search input with debounce
+  let searchTimer = null;
+  searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      renderCoursesTable(e.target.value.trim().toLowerCase());
+    }, 250);
+  });
+
+  async function loadCourses() {
+    try {
+      const data = await api.get('/courses');
+      loadedCourses = data.courses || [];
+      renderCoursesTable(searchInput.value.trim().toLowerCase());
+    } catch (err) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="py-8 text-center text-danger">
+            <i class="ti ti-alert-circle text-base inline-block mr-1"></i>
+            <span>${err.message || 'Failed to load courses.'}</span>
+          </td>
+        </tr>
+      `;
+      showToast(err.message || 'Failed to load courses.', 'error');
+    }
+  }
+
+  function renderCoursesTable(filterQuery = '') {
+    const list = loadedCourses.filter((c) => {
+      if (!filterQuery) return true;
+      return (
+        (c.code && c.code.toLowerCase().includes(filterQuery)) ||
+        (c.name && c.name.toLowerCase().includes(filterQuery)) ||
+        (c.department && c.department.toLowerCase().includes(filterQuery))
+      );
+    });
+
+    if (list.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="py-8 text-center text-tx3">
+            <i class="ti ti-book-off text-2xl mb-1 block opacity-40"></i>
+            <span>No courses found.</span>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = '';
+
+    list.forEach((c) => {
+      // Main row
+      const tr = document.createElement('tr');
+      tr.id = `course-row-${c.id}`;
+      tr.className = 'hover:bg-card/40 transition-colors align-middle';
+
+      // Format current deadline
+      let deadlineHtml = '<span class="text-tx3 italic">No active rooms</span>';
+      if (c.deadline) {
+        const dlDate = new Date(c.deadline);
+        const isPast = dlDate.getTime() < Date.now();
+        const formatted = dlDate.toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        deadlineHtml = `
+          <div class="flex items-center gap-1.5 whitespace-nowrap">
+            <i class="ti ti-calendar-time text-xs ${isPast ? 'text-warn' : 'text-accent2'}"></i>
+            <span class="font-mono text-[11px] ${isPast ? 'text-warn' : 'text-tx font-medium'}">${formatted}</span>
+          </div>
+        `;
+      }
+
+      const teacherCount = c.assignedTeachersCount ?? 0;
+
+      tr.innerHTML = `
+        <td class="py-3 px-4 font-mono font-semibold text-accent2 whitespace-nowrap">${escapeHtml(c.code)}</td>
+        <td class="py-3 px-4 font-medium text-tx">${escapeHtml(c.name)}</td>
+        <td class="py-3 px-4 whitespace-nowrap">
+          <span class="badge badge-neutral text-[10px] uppercase font-mono">${escapeHtml(c.department)}</span>
+        </td>
+        <td class="py-3 px-4 whitespace-nowrap">
+          <button class="btn btn-secondary text-[11px] py-1 px-2 flex items-center gap-1 text-tx2 hover:text-tx border border-bord/80" data-expand="${c.id}" title="Toggle assigned faculty list">
+            <i class="ti ti-users text-xs"></i>
+            <span>${teacherCount} Assigned</span>
+            <i class="ti ti-chevron-down text-xs transition-transform" id="chevron-${c.id}"></i>
+          </button>
+        </td>
+        <td class="py-3 px-4 text-center font-mono text-tx2">${c.activeRooms ?? 0}</td>
+        <td class="py-3 px-4 text-center font-mono text-tx2">${c.totalBookings ?? 0}</td>
+        <td class="py-3 px-4">${deadlineHtml}</td>
+        <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+          <button class="btn btn-secondary text-xs px-2.5 py-1" data-edit="${c.id}" title="Edit Course Details">
+            <i class="ti ti-edit text-xs"></i>
+            <span>Edit</span>
+          </button>
+          <button class="btn btn-secondary text-xs px-2.5 py-1 text-accent2 border-accent2/30 hover:border-accent2" data-deadline="${c.id}" title="Set Submission Deadline">
+            <i class="ti ti-clock text-xs"></i>
+            <span>Deadline</span>
+          </button>
+          <button class="btn btn-danger text-xs px-2 py-1" data-archive="${c.id}" title="Archive Course">
+            <i class="ti ti-trash text-xs"></i>
+          </button>
+        </td>
+      `;
+
+      tbody.appendChild(tr);
+
+      // Expandable Row for Assigned Teachers
+      const expandTr = document.createElement('tr');
+      expandTr.id = `teachers-row-${c.id}`;
+      expandTr.className = 'hidden bg-card/25 border-b border-bord';
+      expandTr.innerHTML = `
+        <td colspan="8" class="p-4 pl-12">
+          <div id="teachers-content-${c.id}" class="space-y-2">
+            <div class="flex items-center gap-2 text-tx3 text-xs">
+              <i class="ti ti-loader-2 animate-spin text-sm"></i>
+              <span>Loading assigned teachers...</span>
+            </div>
+          </div>
+        </td>
+      `;
+      tbody.appendChild(expandTr);
+    });
+
+    attachRowListeners();
+  }
+
+  function attachRowListeners() {
+    // 1. Expand / Collapse Assigned Teachers
+    tbody.querySelectorAll('[data-expand]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const name = prompt('Course name:', btn.dataset.name);
-        if (name === null) return;
-        const department = prompt('Department:', btn.dataset.dept);
-        if (department === null) return;
-        try {
-          await api.put(`/courses/${btn.dataset.edit}`, { name: name.trim(), department: department.trim() });
-          showToast('Course updated.', 'ok');
-          load();
-        } catch (err) { showToast(err.message, 'danger'); }
+        const courseId = btn.dataset.expand;
+        const expandRow = document.getElementById(`teachers-row-${courseId}`);
+        const chevron = document.getElementById(`chevron-${courseId}`);
+        const contentBox = document.getElementById(`teachers-content-${courseId}`);
+
+        if (!expandRow) return;
+
+        const isHidden = expandRow.classList.contains('hidden');
+        if (isHidden) {
+          expandRow.classList.remove('hidden');
+          chevron.classList.add('rotate-180');
+
+          try {
+            const data = await api.get(`/admin/courses/${courseId}/teachers`);
+            const teachers = data.teachers || [];
+
+            if (teachers.length === 0) {
+              contentBox.innerHTML = `
+                <div class="flex items-center justify-between text-xs text-tx3 py-1">
+                  <span>No faculty assigned to this course yet.</span>
+                  <a href="#teacher-picker" class="text-accent2 hover:underline">Assign faculty below &darr;</a>
+                </div>
+              `;
+            } else {
+              contentBox.innerHTML = `
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold text-tx3 uppercase tracking-wider flex items-center justify-between">
+                    <span>Assigned Faculty Members (${teachers.length})</span>
+                    <a href="#teacher-picker" class="text-accent2 lowercase font-normal hover:underline">Manage assignments &darr;</a>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                    ${teachers.map((t) => `
+                      <div class="p-2.5 rounded-lg border border-bord bg-card/60 flex items-start gap-2.5 text-xs">
+                        <div class="w-7 h-7 rounded-full bg-accent/20 text-accent2 flex items-center justify-center font-bold text-xs shrink-0">
+                          ${escapeHtml((t.name || 'T')[0].toUpperCase())}
+                        </div>
+                        <div class="min-w-0">
+                          <div class="font-medium text-tx truncate">${escapeHtml(t.name)}</div>
+                          <div class="text-[11px] text-tx3 font-mono">${escapeHtml(t.teacherCode || '')} &middot; ${escapeHtml(t.department || '')}</div>
+                          <div class="text-[10px] text-tx3 truncate">${escapeHtml(t.email || '')}</div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            }
+          } catch (err) {
+            contentBox.innerHTML = `
+              <div class="text-xs text-danger py-1 flex items-center gap-1.5">
+                <i class="ti ti-alert-circle"></i>
+                <span>${err.message || 'Failed to load assigned teachers.'}</span>
+              </div>
+            `;
+          }
+        } else {
+          expandRow.classList.add('hidden');
+          chevron.classList.remove('rotate-180');
+        }
       });
     });
-    document.querySelectorAll('[data-delete]').forEach((btn) => {
+
+    // 2. Edit Course Modal (Replacing native prompt)
+    tbody.querySelectorAll('[data-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const courseId = Number(btn.dataset.edit);
+        const course = loadedCourses.find((x) => x.id === courseId);
+        if (!course) return;
+
+        const body = document.createElement('div');
+        body.className = 'space-y-4';
+
+        body.innerHTML = `
+          <div>
+            <label class="label">Course Code</label>
+            <input type="text" value="${escapeHtml(course.code)}" disabled class="input font-mono bg-bg/60 cursor-not-allowed text-tx3" />
+            <p class="text-[11px] text-tx3 mt-1">Course code is a permanent identifier and cannot be modified.</p>
+          </div>
+          <div>
+            <label class="label" for="edit-course-name">Course Name <span class="text-danger">*</span></label>
+            <input id="edit-course-name" type="text" maxlength="150" value="${escapeHtml(course.name)}" class="input" placeholder="e.g. Software Engineering" required />
+            <p class="text-[11px] text-tx3 mt-1">Max 150 characters.</p>
+          </div>
+          <div>
+            <label class="label" for="edit-course-dept">Department <span class="text-danger">*</span></label>
+            <select id="edit-course-dept" class="input">
+              ${availableDepts.map((d) => `<option value="${escapeHtml(d)}" ${d === course.department ? 'selected' : ''}>${escapeHtml(d)}</option>`).join('')}
+            </select>
+          </div>
+        `;
+
+        openModal({
+          title: `Edit Course (${escapeHtml(course.code)})`,
+          bodyHtmlOrNode: body,
+          submitText: 'Save Changes',
+          onSubmit: async ({ setError, setLoading, close }) => {
+            const nameInput = body.querySelector('#edit-course-name');
+            const deptSelect = body.querySelector('#edit-course-dept');
+            const newName = nameInput.value.trim();
+            const newDept = deptSelect.value.trim();
+
+            if (!newName) {
+              setError('Course name is required and cannot be empty.');
+              nameInput.focus();
+              return false;
+            }
+            if (newName.length > 150) {
+              setError('Course name cannot exceed 150 characters.');
+              nameInput.focus();
+              return false;
+            }
+            if (!newDept) {
+              setError('Department is required.');
+              deptSelect.focus();
+              return false;
+            }
+
+            setLoading(true);
+            try {
+              await api.put(`/courses/${course.id}`, { name: newName, department: newDept });
+              showToast('Course updated successfully.', 'success');
+              close();
+              loadCourses();
+            } catch (err) {
+              setError(err.message || 'Failed to update course.');
+              setLoading(false);
+            }
+          },
+        });
+      });
+    });
+
+    // 3. Set Deadline Action Modal
+    tbody.querySelectorAll('[data-deadline]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const courseId = Number(btn.dataset.deadline);
+        const course = loadedCourses.find((x) => x.id === courseId);
+        if (!course) return;
+
+        const body = document.createElement('div');
+        body.className = 'space-y-4';
+
+        let defaultDt = '';
+        if (course.deadline) {
+          const d = new Date(course.deadline);
+          const pad = (n) => String(n).padStart(2, '0');
+          defaultDt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        } else {
+          // Default to 3 days ahead at 23:59
+          const d = new Date(Date.now() + 3 * 86400000);
+          const pad = (n) => String(n).padStart(2, '0');
+          defaultDt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T23:59`;
+        }
+
+        body.innerHTML = `
+          <p class="text-xs text-tx3">
+            Sets the submission deadline across all active presentation rooms of <strong>${escapeHtml(course.code)} &mdash; ${escapeHtml(course.name)}</strong>. Students must upload their presentation deliverables before this deadline.
+          </p>
+          <div>
+            <label class="label" for="course-deadline-input">Submission Deadline <span class="text-danger">*</span></label>
+            <input id="course-deadline-input" type="datetime-local" value="${escapeHtml(defaultDt)}" class="input font-mono" required />
+            <p class="text-[11px] text-tx3 mt-1">Select date and time in local time.</p>
+          </div>
+        `;
+
+        openModal({
+          title: `Set Deadline &mdash; ${escapeHtml(course.code)}`,
+          bodyHtmlOrNode: body,
+          submitText: 'Update Deadline',
+          onSubmit: async ({ setError, setLoading, close }) => {
+            const dtInput = body.querySelector('#course-deadline-input');
+            const val = dtInput.value;
+            if (!val) {
+              setError('Please specify a submission deadline.');
+              dtInput.focus();
+              return false;
+            }
+
+            const targetDate = new Date(val);
+            if (isNaN(targetDate.getTime())) {
+              setError('Invalid date/time format.');
+              return false;
+            }
+
+            setLoading(true);
+            try {
+              await api.patch(`/courses/${course.id}/deadline`, { deadline: targetDate.toISOString() });
+              showToast('Course submission deadline updated.', 'success');
+              close();
+              loadCourses();
+            } catch (err) {
+              setError(err.message || 'Failed to update course deadline.');
+              setLoading(false);
+            }
+          },
+        });
+      });
+    });
+
+    // 4. Archive Course Dialog (Replacing native confirm)
+    tbody.querySelectorAll('[data-archive]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (!confirm('Archive this course?')) return;
-        try {
-          await api.del(`/courses/${btn.dataset.delete}`);
-          showToast('Course archived.', 'ok');
-          load();
-        } catch (err) { showToast(err.message, 'danger'); }
+        const courseId = Number(btn.dataset.archive);
+        const course = loadedCourses.find((x) => x.id === courseId);
+        if (!course) return;
+
+        const confirmed = await confirmDialog({
+          title: `Archive Course ${course.code}`,
+          message: `Are you sure you want to archive "${course.code} &mdash; ${course.name}"? Active presentation rooms must be archived first.`,
+          confirmText: 'Archive Course',
+          danger: true,
+        });
+
+        if (confirmed) {
+          try {
+            await api.del(`/courses/${course.id}`);
+            showToast('Course archived successfully.', 'success');
+            loadCourses();
+          } catch (err) {
+            showToast(err.message || 'Failed to archive course.', 'error');
+          }
+        }
       });
     });
   }
 
-  document.getElementById('add-btn').addEventListener('click', async () => {
-    const errorEl = document.getElementById('add-error');
-    errorEl.classList.add('hidden');
-    const code = document.getElementById('new-code').value.trim();
+  // Create Course Handler
+  addBtn.addEventListener('click', async () => {
+    addError.classList.add('hidden');
+    const code = document.getElementById('new-code').value.trim().toUpperCase();
     const name = document.getElementById('new-name').value.trim();
     const department = document.getElementById('new-dept').value.trim();
-    if (!code || !name || !department) { errorEl.textContent = 'All fields are required.'; errorEl.classList.remove('hidden'); return; }
+
+    if (!code || !name || !department) {
+      addError.textContent = 'All fields (code, name, and department) are required.';
+      addError.classList.remove('hidden');
+      return;
+    }
+
+    addBtn.disabled = true;
+    addBtn.textContent = 'Creating...';
+
     try {
       await api.post('/courses', { code, name, department });
-      showToast('Course added.', 'ok');
-      document.getElementById('new-code').value = ''; document.getElementById('new-name').value = ''; document.getElementById('new-dept').value = '';
-      load();
+      showToast('Course added successfully.', 'success');
+      document.getElementById('new-code').value = '';
+      document.getElementById('new-name').value = '';
+      addCard.classList.add('hidden');
+      loadCourses();
     } catch (err) {
-      errorEl.textContent = err.message; // e.g. case-insensitive duplicate name error
-      errorEl.classList.remove('hidden');
+      addError.textContent = err.message || 'Failed to add course.';
+      addError.classList.remove('hidden');
+    } finally {
+      addBtn.disabled = false;
+      addBtn.textContent = 'Create Course';
     }
   });
 
-  load();
+  loadCourses();
 
   // ---- Teacher <-> course assignment panel ---------------------------------
   let selectedTeacherId = null;
@@ -129,38 +568,54 @@ if (user) {
       const { teachers } = await api.get(`/teachers${q ? `?q=${encodeURIComponent(q)}` : ''}`);
       return teachers.map((t) => ({ id: t.id, label: t.name, sublabel: `${t.teacherCode} · ${t.department}` }));
     },
-    onSelect: (item) => { selectedTeacherId = item ? item.id : null; loadAssignments(); },
+    onSelect: (item) => {
+      selectedTeacherId = item ? item.id : null;
+      loadAssignments();
+    },
   });
 
   async function loadAssignments() {
     const wrap = document.getElementById('assign-list');
-    if (!selectedTeacherId) { wrap.innerHTML = ''; return; }
-    wrap.textContent = 'Loading…';
-    const { courses } = await api.get(`/admin/teachers/${selectedTeacherId}/courses`);
-    wrap.innerHTML = courses.length ? `
-      <div class="space-y-2 mt-2">
-        ${courses.map((c) => `
-          <label class="flex items-center gap-2 border border-bord rounded-lg px-3 py-2">
-            <input type="checkbox" data-course="${c.id}" ${c.assigned ? 'checked' : ''} />
-            <span class="text-tx">${c.name}</span>
-            <span class="text-tx3 text-xs">${c.code} · ${c.department}</span>
-          </label>`).join('')}
-      </div>` : '<p class="mt-2">No courses available yet.</p>';
+    if (!selectedTeacherId) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = '<i class="ti ti-loader-2 animate-spin mr-1"></i> Loading course assignments...';
+    try {
+      const { courses } = await api.get(`/admin/teachers/${selectedTeacherId}/courses`);
+      wrap.innerHTML = courses.length ? `
+        <div class="space-y-2 mt-2">
+          ${courses.map((c) => `
+            <label class="flex items-center gap-2 border border-bord rounded-lg px-3 py-2 hover:bg-card/40 cursor-pointer transition-colors">
+              <input type="checkbox" data-course="${c.id}" ${c.assigned ? 'checked' : ''} class="rounded border-bord" />
+              <span class="text-tx font-medium">${escapeHtml(c.name)}</span>
+              <span class="text-tx3 text-xs font-mono">${escapeHtml(c.code)} · ${escapeHtml(c.department)}</span>
+            </label>
+          `).join('')}
+        </div>
+      ` : '<p class="mt-2 text-tx3">No courses available to assign.</p>';
 
-    wrap.querySelectorAll('input[data-course]').forEach((box) => {
-      box.addEventListener('change', async () => {
-        const courseId = box.dataset.course;
-        try {
-          if (box.checked) {
-            await api.post(`/admin/teachers/${selectedTeacherId}/courses`, { courseId: Number(courseId) });
-            showToast('Course assigned.', 'ok');
-          } else {
-            await api.del(`/admin/teachers/${selectedTeacherId}/courses/${courseId}`);
-            showToast('Course unassigned.', 'ok');
+      wrap.querySelectorAll('input[data-course]').forEach((box) => {
+        box.addEventListener('change', async () => {
+          const courseId = box.dataset.course;
+          try {
+            if (box.checked) {
+              await api.post(`/admin/teachers/${selectedTeacherId}/courses`, { courseId: Number(courseId) });
+              showToast('Course assigned to teacher.', 'success');
+            } else {
+              await api.del(`/admin/teachers/${selectedTeacherId}/courses/${courseId}`);
+              showToast('Course unassigned from teacher.', 'success');
+            }
+            loadCourses();
+          } catch (err) {
+            box.checked = !box.checked;
+            showToast(err.message || 'Assignment failed.', 'error');
           }
-        } catch (err) { box.checked = !box.checked; showToast(err.message, 'danger'); }
+        });
       });
-    });
+    } catch (err) {
+      wrap.innerHTML = `<p class="mt-2 text-danger text-xs">${err.message || 'Failed to load assignments.'}</p>`;
+    }
   }
 }
 </script>

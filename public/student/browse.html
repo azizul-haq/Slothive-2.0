@@ -22,7 +22,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { openBookingModal } from '../shared/modals.js';
 import { todayStr, dateStr } from '../shared/dates.js';
@@ -46,6 +46,7 @@ if (user) {
         <button id="f-clear" class="btn btn-ghost text-xs"><i class="ti ti-filter-off"></i> Clear</button>
       </div>
     </div>
+    <div id="waitlist-banner-slot"></div>
     <div id="rooms-list" class="space-y-4"></div>
   `;
 
@@ -54,17 +55,20 @@ if (user) {
   const deptSelect = document.getElementById('f-dept');
 
   const [{ courses }, { teachers }] = await Promise.all([api.get('/courses'), api.get('/teachers')]);
-  courseSelect.innerHTML = `<option value="">All courses</option>` + courses.map((c) => `<option value="${c.id}">${c.name}</option>`).join('');
-  teacherSelect.innerHTML = `<option value="">All teachers</option>` + teachers.map((t) => `<option value="${t.id}">${t.name}</option>`).join('');
-  deptSelect.innerHTML = `<option value="">All departments</option>` + [...new Set(courses.map((c) => c.department).filter(Boolean))].sort().map((d) => `<option>${d}</option>`).join('');
+  courseSelect.innerHTML = `<option value="">All courses</option>` + courses.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+  teacherSelect.innerHTML = `<option value="">All teachers</option>` + teachers.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+  deptSelect.innerHTML = `<option value="">All departments</option>` + [...new Set(courses.map((c) => c.department).filter(Boolean))].sort().map((d) => `<option>${escapeHtml(d)}</option>`).join('');
   if (qs.get('course')) courseSelect.value = qs.get('course');
   if (qs.get('teacher')) teacherSelect.value = qs.get('teacher');
   if (qs.get('department')) deptSelect.value = qs.get('department');
 
   let currentRooms = [];
   let bookedCourseCodes = new Set();
+  let timerInterval = null;
 
   async function loadRooms() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+
     const params = {};
     if (courseSelect.value) params.course = courseSelect.value;
     if (teacherSelect.value) params.teacher = teacherSelect.value;
@@ -73,9 +77,85 @@ if (user) {
     if (room) params.room = room;
 
     const qsStr = Object.keys(params).length ? '?' + new URLSearchParams(params).toString() : '';
-    const [{ rooms }, { bookings }] = await Promise.all([api.get('/rooms' + qsStr), api.get('/bookings/mine')]);
+    const [{ rooms }, { bookings }, { waitlist }] = await Promise.all([
+      api.get('/rooms' + qsStr),
+      api.get('/bookings/mine'),
+      api.get('/waitlist/mine'),
+    ]);
     currentRooms = rooms;
     bookedCourseCodes = new Set(bookings.filter((b) => b.status === 'confirmed').map((b) => b.courseCode));
+
+    // Render urgent provisional offer banner if an offer is active
+    const bannerSlot = document.getElementById('waitlist-banner-slot');
+    const activeOffer = waitlist.find((w) => w.status === 'offered' && w.expiresInMs > 0);
+    if (activeOffer) {
+      let remainingSec = Math.floor(activeOffer.expiresInMs / 1000);
+      const formatCountdown = (sec) => {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${m}:${s < 10 ? '0' : ''}${s}`;
+      };
+
+      bannerSlot.innerHTML = `
+        <div class="p-4 rounded-xl bg-accent2/10 border-2 border-accent2 shadow-lg mb-4 flex flex-wrap items-center justify-between gap-4 animate-in fade-in">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-accent2/20 text-accent2 grid place-items-center text-xl shrink-0 animate-pulse">
+              <i class="ti ti-bell-ringing"></i>
+            </div>
+            <div>
+              <p class="font-bold text-base text-accent2">Slot Offered from Waitlist!</p>
+              <p class="text-xs text-tx">
+                Room <strong>${activeOffer.roomNumber}</strong> · <strong>${activeOffer.courseName}</strong> (${activeOffer.startTime}–${activeOffer.endTime} on ${activeOffer.date})
+              </p>
+              <p class="text-xs font-mono text-warn mt-1">
+                <i class="ti ti-clock"></i> Offer expires in: <span id="offer-timer-text" class="font-bold">${formatCountdown(remainingSec)}</span>
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="banner-accept-btn" class="btn btn-primary text-xs"><i class="ti ti-check"></i> Accept Offer</button>
+            <button id="banner-decline-btn" class="btn btn-secondary text-xs text-danger hover:bg-danger/10"><i class="ti ti-x"></i> Decline</button>
+          </div>
+        </div>
+      `;
+
+      timerInterval = setInterval(() => {
+        remainingSec--;
+        const timerEl = document.getElementById('offer-timer-text');
+        if (timerEl) {
+          if (remainingSec <= 0) {
+            timerEl.textContent = 'Expired';
+            clearInterval(timerInterval);
+            loadRooms();
+          } else {
+            timerEl.textContent = formatCountdown(remainingSec);
+          }
+        }
+      }, 1000);
+
+      document.getElementById('banner-accept-btn').addEventListener('click', async () => {
+        try {
+          const res = await api.post(`/waitlist/${activeOffer.id}/accept`, { topic: 'Waitlist Presentation' });
+          showToast(`Offer accepted! Token: ${res.token}`, 'ok');
+          loadRooms();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+
+      document.getElementById('banner-decline-btn').addEventListener('click', async () => {
+        if (!confirm('Are you sure you want to decline this slot offer? It will immediately be offered to the next student.')) return;
+        try {
+          await api.post(`/waitlist/${activeOffer.id}/decline`);
+          showToast('Offer declined.', 'neutral');
+          loadRooms();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+    } else {
+      bannerSlot.innerHTML = '';
+    }
 
     const list = document.getElementById('rooms-list');
     const today = todayStr();
@@ -89,37 +169,66 @@ if (user) {
       const expired = dateStr(r.date) < today;
       const openCount = r.slots.filter((s) => s.status === 'open').length;
       const alreadyBooked = bookedCourseCodes.has(r.course.code);
-      const statusBadge = expired
-        ? `<span class="chip chip-neutral">Expired</span>`
-        : openCount === 0
-          ? `<span class="chip chip-warn">Full</span>`
-          : `<span class="chip chip-ok">${openCount} open</span>`;
 
+      let statusBadge = '';
+      if (r.isMaintenance) {
+        statusBadge = `<span class="chip chip-danger flex items-center gap-1" title="${r.maintenanceNote ? `Maintenance: ${escapeHtml(r.maintenanceNote)}` : 'Room under maintenance'}"><i class="ti ti-tools text-xs"></i> Maintenance</span>`;
+      } else if (r.isBlackout) {
+        statusBadge = `<span class="chip chip-warn flex items-center gap-1" title="${r.blackoutReason ? `Blackout: ${escapeHtml(r.blackoutReason)}` : 'Scheduled Blackout'}"><i class="ti ti-calendar-off text-xs"></i> Blackout</span>`;
+      } else if (expired) {
+        statusBadge = `<span class="chip chip-neutral">Expired</span>`;
+      } else if (openCount === 0) {
+        statusBadge = `<span class="chip chip-warn">Full</span>`;
+      } else {
+        statusBadge = `<span class="chip chip-ok">${openCount} open</span>`;
+      }
+
+      const isRoomBlocked = r.isMaintenance || r.isBlackout;
       const slotButtons = r.slots.map((s) => {
-        const unavailable = expired || alreadyBooked || s.status !== 'open';
+        const unavailable = isRoomBlocked || expired || alreadyBooked || s.status !== 'open';
         const cls = unavailable ? 'slot-pill slot-booked' : 'slot-pill slot-open';
-        return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${unavailable ? 'disabled' : ''}>${s.start}–${s.end}</button>`;
+        return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${unavailable ? 'disabled' : ''}>${escapeHtml(s.start)}–${escapeHtml(s.end)}</button>`;
       }).join('');
 
-      const waitlistBtn = (!expired && !alreadyBooked && openCount === 0)
-        ? `<button data-waitlist="${r.id}" class="btn btn-ghost text-xs mt-3"><i class="ti ti-clock"></i> Join waitlist</button>`
-        : '';
+      let waitlistSection = '';
+      if (r.myWaitlist && r.myWaitlist.status === 'waiting') {
+        waitlistSection = `
+          <div class="mt-3 flex items-center justify-between p-2.5 rounded-lg bg-s2/60 border border-bord text-xs">
+            <span class="text-accent2 flex items-center gap-1.5 font-medium"><i class="ti ti-users"></i> You are <strong>#${escapeHtml(r.myWaitlist.position)}</strong> in waitlist queue</span>
+            <button data-leave-waitlist="${r.id}" class="btn btn-ghost text-xs text-danger hover:bg-danger/10"><i class="ti ti-x"></i> Leave waitlist</button>
+          </div>
+        `;
+      } else if (r.myWaitlist && r.myWaitlist.status === 'offered') {
+        waitlistSection = `
+          <div class="mt-3 p-2.5 rounded-lg bg-accent2/10 border border-accent2/40 text-xs text-accent2 flex items-center gap-1.5 font-medium">
+            <i class="ti ti-bell-ringing animate-pulse"></i> A slot has been offered to you! See the banner above to claim it.
+          </div>
+        `;
+      } else if (!expired && !alreadyBooked && !isRoomBlocked && openCount === 0) {
+        const queueSuffix = r.waitlistCount > 0 ? ` (${escapeHtml(r.waitlistCount)} waiting)` : '';
+        waitlistSection = `<button data-waitlist="${r.id}" class="btn btn-secondary text-xs mt-3"><i class="ti ti-clock"></i> Join waitlist${queueSuffix}</button>`;
+      }
 
-      const notice = alreadyBooked
-        ? `<p class="text-xs text-warn mt-3"><i class="ti ti-alert-triangle"></i> You already have an active booking for this course.</p>`
-        : '';
+      let blockNotice = '';
+      if (r.isMaintenance) {
+        blockNotice = `<p class="text-xs text-danger mt-3 flex items-center gap-1"><i class="ti ti-tools"></i> Room is temporarily under maintenance${r.maintenanceNote ? ': ' + escapeHtml(r.maintenanceNote) : '. Bookings are disabled.'}</p>`;
+      } else if (r.isBlackout) {
+        blockNotice = `<p class="text-xs text-warn mt-3 flex items-center gap-1"><i class="ti ti-calendar-off"></i> University blackout date${r.blackoutReason ? ': ' + escapeHtml(r.blackoutReason) : '. Bookings are disabled.'}</p>`;
+      } else if (alreadyBooked) {
+        blockNotice = `<p class="text-xs text-warn mt-3"><i class="ti ti-alert-triangle"></i> You already have an active booking for this course.</p>`;
+      }
 
       return `
         <div class="card ${expired ? 'opacity-50' : ''}">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
             <div>
-              <p class="text-tx font-medium">${r.course.name} <span class="text-tx3 font-normal">· ${r.course.code}</span></p>
-              <p class="text-sm text-tx2">Room ${r.roomNumber} · ${r.teacher.name} · ${r.date}</p>
+              <p class="text-tx font-medium">${escapeHtml(r.course.name)} <span class="text-tx3 font-normal">· ${escapeHtml(r.course.code)}</span></p>
+              <p class="text-sm text-tx2">Room ${escapeHtml(r.roomNumber)} · ${escapeHtml(r.teacher.name)} · ${escapeHtml(r.date)}</p>
             </div>
             ${statusBadge}
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">${slotButtons}</div>
-          ${waitlistBtn}${notice}
+          ${waitlistSection}${blockNotice}
         </div>`;
     }).join('');
 
@@ -133,8 +242,18 @@ if (user) {
     list.querySelectorAll('[data-waitlist]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         try {
-          await api.post(`/rooms/${btn.dataset.waitlist}/waitlist`);
-          showToast('Added to waitlist.', 'ok');
+          const res = await api.post(`/rooms/${btn.dataset.waitlist}/waitlist`);
+          showToast(`Added to waitlist! Position #${res.position || 1}`, 'ok');
+          loadRooms();
+        } catch (err) { showToast(err.message, 'danger'); }
+      });
+    });
+    list.querySelectorAll('[data-leave-waitlist]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await api.del(`/rooms/${btn.dataset.leaveWaitlist}/waitlist`);
+          showToast('Removed from waitlist.', 'neutral');
+          loadRooms();
         } catch (err) { showToast(err.message, 'danger'); }
       });
     });

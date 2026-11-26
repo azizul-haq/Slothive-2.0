@@ -5,6 +5,8 @@ const path = require('path');
 const { loadEnv } = require('./lib/env');
 const { sendJson } = require('./lib/http');
 const { createPool, closePool } = require('./db/pool');
+const { reloadSettings } = require('./lib/settings');
+const { startScheduler, stopScheduler } = require('./lib/scheduler');
 const { serveStatic } = require('./middleware/static');
 const { attachUser } = require('./middleware/session');
 const router = require('./router');
@@ -21,6 +23,12 @@ const server = http.createServer(async (req, res) => {
   const started = Date.now();
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   req.query = Object.fromEntries(searchParams);
+
+  // Security headers
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
   try {
     if (pathname.startsWith('/api/')) {
@@ -46,11 +54,14 @@ const server = http.createServer(async (req, res) => {
 
 async function start() {
   await createPool();
+  await reloadSettings();
+  startScheduler();
   server.listen(PORT, () => console.log(`SlotHive server listening on http://localhost:${PORT}`));
 }
 
 async function shutdown() {
   console.log('Shutting down...');
+  stopScheduler();
   server.close();
   await closePool();
   process.exit(0);

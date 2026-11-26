@@ -22,7 +22,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar, updateTopbarAvatar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { fileToUploadDataUrl } from '../shared/image-upload.js';
 
@@ -38,14 +38,14 @@ if (authUser) {
     <div class="card flex items-center justify-between flex-wrap gap-4">
       <div class="flex items-center gap-4">
         <div id="profile-avatar" class="w-16 h-16 rounded-full bg-accent/15 border border-accent/30 grid place-items-center text-accent2 text-xl font-semibold overflow-hidden">
-          ${p.avatarUrl ? `<img src="${p.avatarUrl}" alt="" class="w-full h-full object-cover" />` : p.initials}
+          ${p.avatarUrl ? `<img src="${escapeHtml(p.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHtml(p.initials)}
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <p class="text-lg font-semibold text-tx">${p.fullName}</p>
+            <p class="text-lg font-semibold text-tx">${escapeHtml(p.fullName)}</p>
             <span class="badge ${p.status === 'active' ? 'badge-ok' : 'badge-danger'}"><i class="ti ti-circle-check text-xs"></i> ${p.status === 'active' ? 'Active' : 'Deactivated'}</span>
           </div>
-          <p class="text-sm text-tx2">${p.teacherCode} · ${p.department}${p.designation ? ' · ' + p.designation : ''}</p>
+          <p class="text-sm text-tx2">${escapeHtml(p.teacherCode)} · ${escapeHtml(p.department)}${p.designation ? ' · ' + escapeHtml(p.designation) : ''}</p>
         </div>
       </div>
       <div>
@@ -58,10 +58,10 @@ if (authUser) {
       <div class="card">
         <h2 class="text-sm font-semibold text-tx mb-4">Basic information</h2>
         <dl class="space-y-3 text-sm">
-          <div class="flex justify-between"><dt class="text-tx2">Full name</dt><dd class="text-tx">${p.fullName}</dd></div>
-          <div class="flex justify-between items-center"><dt class="text-tx2">Teacher ID</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.teacherCode}</span></dd></div>
-          <div class="flex justify-between items-center"><dt class="text-tx2">Department</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.department}</span></dd></div>
-          <div class="flex justify-between items-center"><dt class="text-tx2">Designation</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.designation || '—'}</span></dd></div>
+          <div class="flex justify-between"><dt class="text-tx2">Full name</dt><dd class="text-tx">${escapeHtml(p.fullName)}</dd></div>
+          <div class="flex justify-between items-center"><dt class="text-tx2">Teacher ID</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${escapeHtml(p.teacherCode)}</span></dd></div>
+          <div class="flex justify-between items-center"><dt class="text-tx2">Department</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${escapeHtml(p.department)}</span></dd></div>
+          <div class="flex justify-between items-center"><dt class="text-tx2">Designation</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${escapeHtml(p.designation || '—')}</span></dd></div>
         </dl>
         <p class="text-xs text-tx3 mt-4"><i class="ti ti-info-circle text-xs"></i> Locked fields can only be changed by an administrator.</p>
       </div>
@@ -71,23 +71,22 @@ if (authUser) {
         <dl class="space-y-3 text-sm mb-4">
           <div class="flex justify-between items-center">
             <dt class="text-tx2"><i class="ti ti-mail text-xs mr-1"></i> Email</dt>
-            <dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.email}</span></dd>
+            <dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${escapeHtml(p.email)}</span></dd>
           </div>
         </dl>
         <div class="space-y-3 pt-3 border-t border-bord">
-          <div><label class="label">Mobile</label><input id="phone-input" class="input" value="${p.phone || ''}" placeholder="" /></div>
-          <div><label class="label">Qualification</label><input id="qual-input" class="input" value="${p.qualification || ''}" placeholder="" /></div>
-          <div><label class="label">Specialization</label><input id="spec-input" class="input" value="${p.specialization || ''}" placeholder="" /></div>
-          <div><label class="label">Office room</label><input id="office-input" class="input" value="${p.officeRoom || ''}" placeholder="" /></div>
+          <div><label class="label">Mobile</label><input id="phone-input" class="input" value="${escapeHtml(p.phone || '')}" placeholder="" /></div>
+          <div><label class="label">Qualification</label><input id="qual-input" class="input" value="${escapeHtml(p.qualification || '')}" placeholder="" /></div>
+          <div><label class="label">Specialization</label><input id="spec-input" class="input" value="${escapeHtml(p.specialization || '')}" placeholder="" /></div>
+          <div><label class="label">Office room</label><input id="office-input" class="input" value="${escapeHtml(p.officeRoom || '')}" placeholder="" /></div>
           <button id="save-details-btn" class="btn btn-secondary text-xs w-full">Save details</button>
         </div>
       </div>
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="card text-center"><p class="text-xs text-tx3 mb-1">Bookings</p><p class="text-2xl font-semibold text-tx">${p.stats.bookings}</p></div>
       <div class="card text-center"><p class="text-xs text-tx3 mb-1">Active rooms</p><p class="text-2xl font-semibold text-tx">${p.stats.active}</p></div>
-      <div class="card text-center"><p class="text-xs text-tx3 mb-1">Feedback</p><p class="text-2xl font-semibold text-tx">${p.stats.feedback}</p></div>
       <div class="card text-center"><p class="text-xs text-tx3 mb-1">Activity</p><p class="text-2xl font-semibold text-tx">${p.stats.activity}</p></div>
     </div>
 
@@ -123,7 +122,7 @@ if (authUser) {
     try {
       const dataUrl = await fileToUploadDataUrl(file);
       const { avatarUrl } = await api.post('/profile/photo', { dataUrl });
-      document.getElementById('profile-avatar').innerHTML = `<img src="${avatarUrl}" alt="" class="w-full h-full object-cover" />`;
+      document.getElementById('profile-avatar').innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="" class="w-full h-full object-cover" />`;
       updateTopbarAvatar(avatarUrl);
       showToast('Profile photo updated.', 'ok');
     } catch (err) {
@@ -161,7 +160,7 @@ if (authUser) {
   const sqSelect = document.getElementById('sq-select');
   const sqCustom = document.getElementById('sq-custom');
   api.get('/security-questions').then(({ questions }) => {
-    sqSelect.innerHTML = questions.map((q) => `<option value="${q.id}">${q.text}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
+    sqSelect.innerHTML = (questions || []).map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
   });
   sqSelect.addEventListener('change', () => sqCustom.classList.toggle('hidden', sqSelect.value !== 'custom'));
 

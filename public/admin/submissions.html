@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Submissions — SlotHive Admin</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
+<link rel="stylesheet" href="../css/base.css">
+</head>
+<body class="flex">
+  <div id="sidebar-slot"></div>
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
+    <div id="topbar-slot"></div>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full min-w-0"></main>
+  </div>
+
+<script type="module">
+import { guard } from '../shared/auth-guard.js';
+import { mountSidebar } from '../shared/sidebar.js';
+import { mountTopbar } from '../shared/topbar.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { showToast, openModal, renderPagination } from '../shared/ui.js';
+
+const user = await guard('admin');
+if (user) {
+  mountSidebar('admin');
+  await mountTopbar(user, { title: 'Submissions' });
+  const content = document.getElementById('page-content');
+
+  const urlParams = new URLSearchParams(window.location.search);
+  let isDeadline24hFilter = urlParams.get('filter') === 'deadline24h';
+
+  let currentPage = 1;
+  const pageLimit = 15;
+  let cachedCourses = [];
+  let cachedDepartments = [];
+
+  content.innerHTML = `
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-tx">Submissions</h2>
+        <p class="text-xs text-tx3">Review student presentation deliverables and submission deadlines.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="export-excel-btn" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-sm">
+          <i class="ti ti-file-spreadsheet text-sm text-emerald-600"></i>
+          <span>Export Excel</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary Metrics Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div class="card p-3.5 flex flex-col justify-between border border-bord bg-s1">
+        <div class="text-[11px] font-medium text-tx3 uppercase tracking-wider">Total Bookings</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metric-total" class="text-2xl font-bold font-mono text-tx">0</span>
+          <i class="ti ti-calendar-event text-tx3 text-lg opacity-40"></i>
+        </div>
+      </div>
+      <div class="card p-3.5 flex flex-col justify-between border border-bord bg-s1">
+        <div class="text-[11px] font-medium text-tx3 uppercase tracking-wider">Submitted</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metric-submitted" class="text-2xl font-bold font-mono text-emerald-500">0</span>
+          <i class="ti ti-circle-check text-tx3 text-lg opacity-40"></i>
+        </div>
+      </div>
+      <div class="card p-3.5 flex flex-col justify-between border border-bord bg-s1">
+        <div class="text-[11px] font-medium text-tx3 uppercase tracking-wider">Late</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metric-late" class="text-2xl font-bold font-mono text-amber-500">0</span>
+          <i class="ti ti-clock-exclamation text-tx3 text-lg opacity-40"></i>
+        </div>
+      </div>
+      <div class="card p-3.5 flex flex-col justify-between border border-bord bg-s1">
+        <div class="text-[11px] font-medium text-tx3 uppercase tracking-wider">Missed</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metric-missed" class="text-2xl font-bold font-mono text-rose-500">0</span>
+          <i class="ti ti-circle-x text-tx3 text-lg opacity-40"></i>
+        </div>
+      </div>
+      <div class="card p-3.5 flex flex-col justify-between border border-bord bg-s1">
+        <div class="text-[11px] font-medium text-tx3 uppercase tracking-wider">Pending</div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="metric-not-submitted" class="text-2xl font-bold font-mono text-tx2">0</span>
+          <i class="ti ti-hourglass text-tx3 text-lg opacity-40"></i>
+        </div>
+      </div>
+      <div class="card p-3.5 flex flex-col justify-between border border-bord bg-s1">
+        <div class="text-[11px] font-medium text-tx3 uppercase tracking-wider">Compliance Rate</div>
+        <div class="mt-1">
+          <div class="flex items-baseline justify-between">
+            <span id="metric-rate" class="text-2xl font-bold font-mono text-tx">0%</span>
+            <i class="ti ti-chart-pie text-tx3 text-lg opacity-40"></i>
+          </div>
+          <div class="w-full bg-s2 rounded-full h-1.5 mt-1.5 overflow-hidden">
+            <div id="metric-rate-bar" class="bg-primary h-full rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Bar Card -->
+    <div class="card p-4 space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <!-- Search Input -->
+        <div class="min-w-0">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-tx3 mb-1">Search</label>
+          <div class="relative">
+            <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3 text-xs"></i>
+            <input id="filter-search" class="input pl-8 py-1.5 text-xs w-full min-w-0 box-border" placeholder="Student, ID, topic..." />
+          </div>
+        </div>
+
+        <!-- Department Filter -->
+        <div class="min-w-0">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-tx3 mb-1">Department</label>
+          <select id="filter-department" class="input py-1.5 text-xs w-full min-w-0 box-border">
+            <option value="all">All Departments</option>
+          </select>
+        </div>
+
+        <!-- Course Filter -->
+        <div class="min-w-0">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-tx3 mb-1">Course</label>
+          <select id="filter-course" class="input py-1.5 text-xs w-full min-w-0 box-border">
+            <option value="all">All Courses</option>
+          </select>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="min-w-0">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-tx3 mb-1">Status</label>
+          <select id="filter-status" class="input py-1.5 text-xs w-full min-w-0 box-border">
+            <option value="all">All Statuses</option>
+            <option value="submitted">Submitted</option>
+            <option value="late">Late</option>
+            <option value="missed">Missed</option>
+            <option value="not_submitted">Not Submitted</option>
+          </select>
+        </div>
+
+        <!-- Date Range: From -->
+        <div class="min-w-0">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-tx3 mb-1">From Date</label>
+          <input id="filter-from" type="date" class="input py-1.5 text-xs w-full min-w-0 box-border px-2" />
+        </div>
+
+        <!-- Date Range: To -->
+        <div class="min-w-0">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-tx3 mb-1">To Date</label>
+          <input id="filter-to" type="date" class="input py-1.5 text-xs w-full min-w-0 box-border px-2" />
+        </div>
+      </div>
+
+      <!-- Quick Actions / Active Indicator -->
+      <div class="flex items-center justify-between pt-1 border-t border-bord text-[11px] text-tx3">
+        <div id="filter-summary-text">Showing all deliverables</div>
+        <button id="reset-filters-btn" class="text-primary hover:underline flex items-center gap-1">
+          <i class="ti ti-rotate"></i> Reset filters
+        </button>
+      </div>
+    </div>
+
+    <!-- Submissions Table Card -->
+    <div class="card p-0 overflow-hidden">
+      <div class="w-full overflow-x-auto">
+        <table class="table-compact w-full text-left text-xs min-w-[850px]">
+          <thead class="bg-s2 border-b border-bord text-tx3 uppercase tracking-wider font-semibold text-[10px]">
+            <tr>
+              <th class="py-3 px-4 whitespace-nowrap">Student / Group</th>
+              <th class="py-3 px-3 whitespace-nowrap">Course & Dept</th>
+              <th class="py-3 px-3 whitespace-nowrap">Room & Slot</th>
+              <th class="py-3 px-3 whitespace-nowrap">Deadline</th>
+              <th class="py-3 px-3 whitespace-nowrap">Submitted At</th>
+              <th class="py-3 px-3 whitespace-nowrap">Deliverables</th>
+              <th class="py-3 px-3 whitespace-nowrap text-center">Status</th>
+              <th class="py-3 px-4 whitespace-nowrap text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="submissions-tbody" class="divide-y divide-bord">
+            <tr>
+              <td colspan="8" class="text-center py-12 text-tx3">
+                <i class="ti ti-loader animate-spin text-xl text-primary inline-block mb-2"></i>
+                <p>Loading submission deliverables...</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div id="pagination-container" class="border-t border-bord p-4"></div>
+    </div>
+  `;
+
+  // Pre-load Courses for filter dropdown
+  try {
+    const res = await api.get('/courses');
+    cachedCourses = res.courses || [];
+    const depts = new Set();
+    const courseSelect = document.getElementById('filter-course');
+    for (const c of cachedCourses) {
+      if (c.department) depts.add(c.department);
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = `${c.code} — ${c.name}`;
+      courseSelect.appendChild(opt);
+    }
+    cachedDepartments = Array.from(depts).sort();
+    const deptSelect = document.getElementById('filter-department');
+    for (const d of cachedDepartments) {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = d;
+      deptSelect.appendChild(opt);
+    }
+  } catch (err) {
+    console.error('Failed to load courses filter:', err);
+  }
+
+  // State
+  let debounceTimer = null;
+
+  async function loadSubmissions() {
+    const tbody = document.getElementById('submissions-tbody');
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="8" class="text-center py-12 text-tx3">
+          <i class="ti ti-loader animate-spin text-xl text-primary inline-block mb-2"></i>
+          <p>Loading submissions...</p>
+        </td>
+      </tr>`;
+
+    const searchVal = document.getElementById('filter-search').value.trim();
+    const deptVal = document.getElementById('filter-department').value;
+    const courseVal = document.getElementById('filter-course').value;
+    const statusVal = document.getElementById('filter-status').value;
+    const fromVal = document.getElementById('filter-from').value;
+    const toVal = document.getElementById('filter-to').value;
+
+    const params = new URLSearchParams({
+      page: currentPage,
+      limit: pageLimit,
+    });
+    if (isDeadline24hFilter) params.set('filter', 'deadline24h');
+    if (searchVal) params.set('search', searchVal);
+    if (deptVal && deptVal !== 'all') params.set('department', deptVal);
+    if (courseVal && courseVal !== 'all') params.set('course', courseVal);
+    if (statusVal && statusVal !== 'all') params.set('status', statusVal);
+    if (fromVal) params.set('from', fromVal);
+    if (toVal) params.set('to', toVal);
+
+    try {
+      const data = await api.get(`/admin/submissions?${params.toString()}`);
+      renderTable(data.items || []);
+      renderSummary(data.summary || {});
+      renderPagination(document.getElementById('pagination-container'), {
+        page: data.page,
+        limit: data.limit,
+        total: data.total,
+        onChange: (newPage) => {
+          currentPage = newPage;
+          loadSubmissions();
+        },
+      });
+
+      const summaryText = document.getElementById('filter-summary-text');
+      if (summaryText) {
+        if (isDeadline24hFilter) {
+          summaryText.innerHTML = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-600 border border-amber-500/20">
+              <i class="ti ti-clock-exclamation text-xs"></i>
+              <span>Active Filter: Deadlines within 24 hours (${data.total} matches)</span>
+            </span>`;
+        } else {
+          summaryText.textContent = `Showing ${data.items.length} of ${data.total} deliverable(s)`;
+        }
+      }
+    } catch (err) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="text-center py-10 text-danger">
+            <i class="ti ti-alert-circle text-2xl mb-1 inline-block"></i>
+            <p>${err.message || 'Failed to load deliverables.'}</p>
+            <button id="retry-btn" class="btn btn-secondary text-xs mt-3">Retry</button>
+          </td>
+        </tr>`;
+      document.getElementById('retry-btn')?.addEventListener('click', loadSubmissions);
+      showToast(err.message || 'Failed to load submissions', 'error');
+    }
+  }
+
+  function renderSummary(summary) {
+    document.getElementById('metric-total').textContent = summary.total ?? 0;
+    document.getElementById('metric-submitted').textContent = summary.submitted ?? 0;
+    document.getElementById('metric-late').textContent = summary.late ?? 0;
+    document.getElementById('metric-missed').textContent = summary.missed ?? 0;
+    document.getElementById('metric-not-submitted').textContent = summary.notSubmitted ?? 0;
+    const rate = summary.total > 0 ? `${summary.completionRate ?? 0}%` : '—';
+    document.getElementById('metric-rate').textContent = rate;
+    document.getElementById('metric-rate-bar').style.width = summary.total > 0 ? `${Math.min(100, Math.max(0, summary.completionRate ?? 0))}%` : '0%';
+  }
+
+  function renderTable(items) {
+    const tbody = document.getElementById('submissions-tbody');
+    if (!items || items.length === 0) {
+      if (isDeadline24hFilter) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="text-center py-14 text-tx3">
+              <i class="ti ti-circle-check text-3xl mb-2 inline-block text-emerald-500 opacity-60"></i>
+              <p class="font-medium text-sm text-tx">No deadlines due within 24 hours</p>
+              <p class="text-xs text-tx3 mt-1">There are no upcoming presentation deadlines in the next 24 hours.</p>
+              <button id="empty-clear-filter-btn" class="btn btn-secondary text-xs mt-3 inline-flex items-center gap-1.5">
+                <i class="ti ti-filter-off text-xs"></i>
+                <span>View All Deliverables</span>
+              </button>
+            </td>
+          </tr>`;
+        document.getElementById('empty-clear-filter-btn')?.addEventListener('click', () => {
+          document.getElementById('reset-filters-btn')?.click();
+        });
+      } else {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="text-center py-14 text-tx3">
+              <i class="ti ti-folder-off text-3xl mb-2 inline-block opacity-40"></i>
+              <p class="font-medium text-sm text-tx">No matching submissions found</p>
+              <p class="text-xs text-tx3 mt-1">Try adjusting your filters or search keywords.</p>
+            </td>
+          </tr>`;
+      }
+      return;
+    }
+
+    tbody.innerHTML = items.map((item) => {
+      // Compliance Badge
+      let badgeCls = 'bg-slate-100 text-slate-700 border-slate-300';
+      let badgeIcon = 'ti-hourglass';
+      if (item.complianceStatus === 'Submitted') {
+        badgeCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        badgeIcon = 'ti-circle-check';
+      } else if (item.complianceStatus === 'Late') {
+        badgeCls = 'bg-amber-50 text-amber-700 border-amber-200';
+        badgeIcon = 'ti-clock-exclamation';
+      } else if (item.complianceStatus === 'Missed') {
+        badgeCls = 'bg-rose-50 text-rose-700 border-rose-200';
+        badgeIcon = 'ti-circle-x';
+      }
+
+      // Group badge
+      const isGroup = item.bookingType === 'group';
+      const groupCount = item.groupMembers ? item.groupMembers.length : 0;
+      const groupChip = isGroup
+        ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/10 text-primary border border-primary/20" title="${groupCount} group members">
+             <i class="ti ti-users text-[10px]"></i> Group (${groupCount + 1})
+           </span>`
+        : `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-tx3/10 text-tx3 border border-tx3/20">
+             <i class="ti ti-user text-[10px]"></i> Individual
+           </span>`;
+
+      // Deliverable chips
+      let deliverableHtml = '';
+      if (item.files && item.files.length > 0) {
+        const fileBadges = item.files.map((f) => {
+          const ext = f.extension || 'FILE';
+          let extBg = 'bg-slate-100 text-slate-700 border-slate-200';
+          if (ext === 'PDF') extBg = 'bg-red-50 text-red-700 border-red-200';
+          else if (['PPT', 'PPTX'].includes(ext)) extBg = 'bg-orange-50 text-orange-700 border-orange-200';
+          else if (['DOC', 'DOCX'].includes(ext)) extBg = 'bg-blue-50 text-blue-700 border-blue-200';
+          else if (['MP4', 'WEBM', 'MOV'].includes(ext)) extBg = 'bg-purple-50 text-purple-700 border-purple-200';
+          return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border ${extBg}" title="${escapeHtml(f.originalName)}">${escapeHtml(ext)}</span>`;
+        }).join(' ');
+
+        const sizeStr = item.totalFileSize >= 1048576
+          ? `${(item.totalFileSize / 1048576).toFixed(1)} MB`
+          : `${Math.round(item.totalFileSize / 1024)} KB`;
+
+        deliverableHtml += `<div class="flex items-center gap-1.5 flex-wrap">${fileBadges} <span class="text-[10px] text-tx3">(${sizeStr})</span></div>`;
+      }
+      if (item.videoLink) {
+        deliverableHtml += `
+          <div class="flex items-center gap-1 text-[11px] text-primary mt-1">
+            <i class="ti ti-video text-xs"></i>
+            <a href="${escapeHtml(item.videoLink)}" target="_blank" rel="noopener noreferrer" class="hover:underline truncate max-w-[120px]" title="${escapeHtml(item.videoLink)}">Video Link</a>
+          </div>`;
+      }
+      if (!deliverableHtml) {
+        deliverableHtml = '<span class="text-tx3 italic text-[11px]">No deliverables</span>';
+      }
+
+      // Dates
+      const deadlineStr = item.deadline ? item.deadline.replace('T', ' ').substring(0, 16) : '—';
+      const submittedStr = item.submittedAt ? item.submittedAt.replace('T', ' ').substring(0, 16) : '—';
+
+      return `
+        <tr class="hover:bg-s2/60 transition-colors">
+          <td class="py-3 px-4">
+            <div class="font-semibold text-tx leading-snug">${escapeHtml(item.student.name)}</div>
+            <div class="text-[11px] text-tx3 font-mono">${escapeHtml(item.student.code || item.student.email)}</div>
+            <div class="mt-1">${groupChip}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-medium text-tx">${escapeHtml(item.course.code)}</div>
+            <div class="text-[11px] text-tx3 truncate max-w-[150px]" title="${escapeHtml(item.course.name)}">${escapeHtml(item.course.name)}</div>
+            <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-s2 text-tx3 border border-bord">${escapeHtml(item.course.department || 'GEN')}</span>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-medium text-tx">${escapeHtml(item.room.roomNumber)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(item.room.sessionDate)}</div>
+            <div class="text-[10px] text-tx3 font-mono">${escapeHtml(item.room.startTime)}–${escapeHtml(item.room.endTime)}</div>
+          </td>
+          <td class="py-3 px-3 text-[11px]">
+            <div class="font-mono text-tx">${escapeHtml(deadlineStr)}</div>
+            ${item.isDeadlinePassed ? '<span class="text-[10px] text-rose-600 font-medium">Deadline passed</span>' : '<span class="text-[10px] text-emerald-600 font-medium">Open</span>'}
+          </td>
+          <td class="py-3 px-3 text-[11px] font-mono text-tx">
+            ${escapeHtml(submittedStr)}
+          </td>
+          <td class="py-3 px-3">
+            ${deliverableHtml}
+          </td>
+          <td class="py-3 px-3 text-center">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${badgeCls}">
+              <i class="ti ${badgeIcon}"></i>
+              <span>${escapeHtml(item.complianceStatus)}</span>
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <button class="btn btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1 inspect-btn shadow-sm" data-id="${item.bookingId}">
+              <i class="ti ti-eye text-xs"></i>
+              <span>Inspect</span>
+            </button>
+          </td>
+        </tr>`;
+    }).join('');
+
+    // Attach inspect listeners
+    tbody.querySelectorAll('.inspect-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bookingId = Number(btn.getAttribute('data-id'));
+        const item = items.find((i) => i.bookingId === bookingId);
+        if (item) openInspectModal(item);
+      });
+    });
+  }
+
+  function openInspectModal(item) {
+    const isGroup = item.bookingType === 'group';
+    const deadlineStr = item.deadline ? item.deadline.replace('T', ' ').substring(0, 16) : 'None';
+    const submittedStr = item.submittedAt ? item.submittedAt.replace('T', ' ').substring(0, 16) : 'Not submitted';
+
+    // Group members HTML
+    let groupHtml = '';
+    if (isGroup && item.groupMembers && item.groupMembers.length > 0) {
+      groupHtml = `
+        <div class="mt-2 p-2.5 bg-s2 rounded border border-bord text-xs">
+          <div class="font-semibold text-tx mb-1 text-[11px] uppercase tracking-wider">Group Members:</div>
+          <ul class="list-disc list-inside space-y-0.5 text-tx2">
+            <li><strong>${item.student.name}</strong> (${item.student.code || item.student.email}) — <em>Leader</em></li>
+            ${item.groupMembers.map((m) => `<li>${m.name} (${m.code})</li>`).join('')}
+          </ul>
+        </div>`;
+    }
+
+    // Deliverables list
+    let filesHtml = '';
+    let defaultPreviewFile = null;
+
+    if (item.files && item.files.length > 0) {
+      defaultPreviewFile = item.files[0];
+      filesHtml = `
+        <div class="space-y-1.5 mt-2">
+          ${item.files.map((f, idx) => {
+            const sizeStr = f.fileSize >= 1048576
+              ? `${(f.fileSize / 1048576).toFixed(1)} MB`
+              : `${Math.round(f.fileSize / 1024)} KB`;
+            return `
+              <div class="flex items-center justify-between p-2 rounded bg-s2 border border-bord text-xs">
+                <div class="flex items-center gap-2 truncate pr-2">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">${f.extension}</span>
+                  <span class="font-medium text-tx truncate" title="${f.originalName}">${f.originalName}</span>
+                  <span class="text-[10px] text-tx3">(${sizeStr})</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button class="btn btn-secondary text-[11px] px-2 py-1 preview-file-btn" data-file-id="${f.fileId}" data-ext="${f.extension}" data-name="${f.originalName}">
+                    <i class="ti ti-eye"></i> View
+                  </button>
+                  <a href="/api/admin/submissions/${f.fileId}/file?download=1" download class="btn btn-secondary text-[11px] px-2 py-1" title="Download original deliverable">
+                    <i class="ti ti-download"></i>
+                  </a>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    } else {
+      filesHtml = `<p class="text-xs text-tx3 italic p-2 bg-s2 rounded border border-bord">No files attached to this presentation booking.</p>`;
+    }
+
+    // Video Link
+    let videoHtml = '';
+    if (item.videoLink) {
+      videoHtml = `
+        <div class="mt-2 p-2.5 bg-s2 rounded border border-bord text-xs flex items-center justify-between">
+          <div class="flex items-center gap-2 truncate pr-2">
+            <i class="ti ti-video text-primary text-base"></i>
+            <span class="font-medium text-tx truncate">${item.videoLink}</span>
+          </div>
+          <a href="${item.videoLink}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-[11px] px-2 py-1 shrink-0 flex items-center gap-1">
+            <i class="ti ti-external-link"></i> Open Link
+          </a>
+        </div>`;
+    }
+
+    // Modal body
+    const bodyHtml = `
+      <div class="space-y-4 max-h-[80vh] overflow-y-auto pr-1">
+        <!-- Presentation & Student Meta -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-s2/70 p-3 rounded-lg border border-bord">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-tx3">Student</div>
+            <div class="font-semibold text-tx truncate mt-0.5">${item.student.name}</div>
+            <div class="text-[11px] text-tx3 font-mono">${item.student.code || ''}</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-tx3">Course</div>
+            <div class="font-semibold text-tx mt-0.5">${item.course.code}</div>
+            <div class="text-[11px] text-tx3 truncate">${item.course.name}</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-tx3">Room & Slot</div>
+            <div class="font-semibold text-tx mt-0.5">${item.room.roomNumber}</div>
+            <div class="text-[11px] text-tx3">${item.room.sessionDate} (${item.room.startTime})</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-tx3">Compliance Status</div>
+            <div class="font-bold text-tx mt-0.5">${item.complianceStatus}</div>
+            <div class="text-[10px] text-tx3 font-mono">Deadline: ${deadlineStr}</div>
+          </div>
+        </div>
+
+        ${groupHtml}
+
+        <!-- Topic & Notes -->
+        <div class="text-xs space-y-1">
+          <div class="font-semibold text-tx">Topic:</div>
+          <div class="p-2.5 bg-s2 rounded border border-bord text-tx2 font-medium">${item.topic || 'No topic assigned'}</div>
+        </div>
+
+        ${item.notes ? `
+          <div class="text-xs space-y-1">
+            <div class="font-semibold text-tx">Student Submission Notes:</div>
+            <div class="p-2.5 bg-s2 rounded border border-bord text-tx2 whitespace-pre-wrap">${item.notes}</div>
+          </div>` : ''}
+
+        <!-- Attached Files & Video -->
+        <div class="space-y-1">
+          <div class="text-xs font-semibold text-tx flex items-center justify-between">
+            <span>Attached Deliverables (${item.files ? item.files.length : 0})</span>
+            <span class="text-[10px] text-tx3">Submitted: ${submittedStr}</span>
+          </div>
+          ${filesHtml}
+          ${videoHtml}
+        </div>
+
+        <!-- Interactive Deliverable Preview Pane -->
+        <div class="space-y-1.5 pt-2 border-t border-bord">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-tx">Deliverable Viewer</span>
+            <span id="preview-active-name" class="text-[11px] text-tx3 truncate max-w-xs"></span>
+          </div>
+          <div id="preview-viewport" class="w-full bg-s2 rounded-lg border border-bord min-h-[280px] flex items-center justify-center p-2">
+            <span class="text-xs text-tx3 italic">Select a deliverable to preview.</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const modal = openModal({
+      title: `Inspect Deliverable — ${item.token || item.student.name}`,
+      bodyHtmlOrNode: bodyHtml,
+      submitText: 'Close',
+      onSubmit: async () => {
+        modal.close();
+      },
+    });
+
+    const viewport = document.getElementById('preview-viewport');
+    const activeName = document.getElementById('preview-active-name');
+
+    function renderPreview(fileId, ext, name) {
+      if (!viewport) return;
+      activeName.textContent = name;
+      const lowerExt = (ext || '').toLowerCase();
+
+      if (lowerExt === 'pdf') {
+        viewport.innerHTML = `
+          <iframe src="/api/admin/submissions/${fileId}/file" class="w-full h-[480px] rounded border border-bord bg-white" title="${escapeHtml(name)}"></iframe>`;
+      } else if (['mp4', 'webm', 'ogg'].includes(lowerExt)) {
+        viewport.innerHTML = `
+          <video controls class="w-full max-h-[440px] rounded bg-black" src="/api/admin/submissions/${fileId}/file">
+            Your browser does not support HTML5 video streaming.
+          </video>`;
+      } else if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(lowerExt)) {
+        viewport.innerHTML = `
+          <img src="/api/admin/submissions/${fileId}/file" alt="${escapeHtml(name)}" class="max-h-[440px] max-w-full rounded mx-auto object-contain" />`;
+      } else {
+        // Document / Archive Download Card
+        viewport.innerHTML = `
+          <div class="text-center py-10 px-4 space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-full bg-primary/10 flex items-center justify-center text-primary text-2xl font-bold">
+              ${ext}
+            </div>
+            <div>
+              <div class="font-semibold text-tx text-sm">${name}</div>
+              <div class="text-xs text-tx3 mt-1">This format cannot be rendered directly in-browser.</div>
+            </div>
+            <a href="/api/admin/submissions/${fileId}/file?download=1" download class="btn btn-primary text-xs px-4 py-2 inline-flex items-center gap-1.5 shadow-sm">
+              <i class="ti ti-download"></i> Download File
+            </a>
+          </div>`;
+      }
+    }
+
+    // Attach click listeners to "View" buttons
+    const btns = document.querySelectorAll('.preview-file-btn');
+    btns.forEach((b) => {
+      b.addEventListener('click', () => {
+        const fId = b.getAttribute('data-file-id');
+        const ext = b.getAttribute('data-ext');
+        const name = b.getAttribute('data-name');
+        renderPreview(fId, ext, name);
+      });
+    });
+
+    // Auto-preview first file if present
+    if (defaultPreviewFile) {
+      renderPreview(defaultPreviewFile.fileId, defaultPreviewFile.extension, defaultPreviewFile.originalName);
+    }
+  }
+
+  // Filter change listeners
+  document.getElementById('filter-department').addEventListener('change', () => { currentPage = 1; loadSubmissions(); });
+  document.getElementById('filter-course').addEventListener('change', () => { currentPage = 1; loadSubmissions(); });
+  document.getElementById('filter-status').addEventListener('change', () => { currentPage = 1; loadSubmissions(); });
+  document.getElementById('filter-from').addEventListener('change', () => { currentPage = 1; loadSubmissions(); });
+  document.getElementById('filter-to').addEventListener('change', () => { currentPage = 1; loadSubmissions(); });
+
+  document.getElementById('filter-search').addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      currentPage = 1;
+      loadSubmissions();
+    }, 300);
+  });
+
+  document.getElementById('reset-filters-btn').addEventListener('click', () => {
+    isDeadline24hFilter = false;
+    const currentUrl = new URL(window.location.href);
+    currentUrl.searchParams.delete('filter');
+    window.history.replaceState({}, '', currentUrl.toString());
+
+    document.getElementById('filter-search').value = '';
+    document.getElementById('filter-department').value = 'all';
+    document.getElementById('filter-course').value = 'all';
+    document.getElementById('filter-status').value = 'all';
+    document.getElementById('filter-from').value = '';
+    document.getElementById('filter-to').value = '';
+    currentPage = 1;
+    loadSubmissions();
+  });
+
+  // Export Excel button
+  document.getElementById('export-excel-btn').addEventListener('click', () => {
+    const searchVal = document.getElementById('filter-search').value.trim();
+    const deptVal = document.getElementById('filter-department').value;
+    const courseVal = document.getElementById('filter-course').value;
+    const statusVal = document.getElementById('filter-status').value;
+    const fromVal = document.getElementById('filter-from').value;
+    const toVal = document.getElementById('filter-to').value;
+
+    const params = new URLSearchParams();
+    if (isDeadline24hFilter) params.set('filter', 'deadline24h');
+    if (searchVal) params.set('search', searchVal);
+    if (deptVal && deptVal !== 'all') params.set('department', deptVal);
+    if (courseVal && courseVal !== 'all') params.set('course', courseVal);
+    if (statusVal && statusVal !== 'all') params.set('status', statusVal);
+    if (fromVal) params.set('from', fromVal);
+    if (toVal) params.set('to', toVal);
+
+    showToast('Preparing submissions Excel report...', 'info');
+    const exportUrl = `/api/admin/submissions/export?${params.toString()}`;
+    window.location.href = exportUrl;
+  });
+
+  // Initial load
+  loadSubmissions();
+}
+</script>
+</body>
+</html>

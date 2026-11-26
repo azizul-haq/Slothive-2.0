@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Counseling — SlotHive</title>
+<title>Counselling Management — SlotHive Teacher</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -15,54 +15,796 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 grid grid-cols-1 lg:grid-cols-2 gap-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
+  </div>
+
+  <!-- Complete Session Modal -->
+  <div id="complete-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="card max-w-lg w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-tx">Complete Consultation Session</h3>
+        <button id="close-complete-modal" class="text-tx3 hover:text-tx"><i class="ti ti-x text-lg"></i></button>
+      </div>
+      <div>
+        <label class="label">Shared Summary & Action Items <span class="text-tx3">(Visible to Student)</span></label>
+        <textarea id="complete-shared-note" class="input" rows="3" placeholder="Key discussion points, milestones, and recommendations for the student..."></textarea>
+      </div>
+      <div>
+        <label class="label">Private Confidential Notes <span class="text-rose-500 text-[11px] font-semibold">(Teacher Eyes Only)</span></label>
+        <textarea id="complete-private-note" class="input" rows="3" placeholder="Observations, academic risks, or internal remarks..."></textarea>
+      </div>
+      <div class="p-3 bg-s2 border border-bord rounded-lg space-y-3">
+        <label class="flex items-center gap-2 text-xs font-medium text-tx cursor-pointer">
+          <input id="complete-followup-needed" type="checkbox" class="rounded border-bord" />
+          <span>Follow-up consultation required</span>
+        </label>
+        <div id="followup-date-row" class="hidden">
+          <label class="label">Follow-up Target Due Date</label>
+          <input id="complete-followup-date" type="date" class="input" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="abort-complete-btn" class="btn btn-secondary text-sm">Cancel</button>
+        <button id="confirm-complete-btn" class="btn btn-primary text-sm flex items-center gap-1.5">
+          <i class="ti ti-check"></i>
+          <span>Finalize Session</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Decline Modal -->
+  <div id="decline-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="card max-w-md w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-tx">Decline Consultation Request</h3>
+        <button id="close-decline-modal" class="text-tx3 hover:text-tx"><i class="ti ti-x text-lg"></i></button>
+      </div>
+      <p class="text-xs text-tx3">Provide a reason to the student for declining their requested time slot.</p>
+      <div>
+        <label class="label">Reason for Decline</label>
+        <textarea id="decline-reason" class="input" rows="3" placeholder="e.g. Department meeting scheduled at this time, please book on Thursday..."></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="abort-decline-btn" class="btn btn-secondary text-sm">Cancel</button>
+        <button id="confirm-decline-btn" class="btn btn-danger text-sm">Decline Request</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reschedule Modal -->
+  <div id="reschedule-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="card max-w-md w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-tx">Reschedule Session</h3>
+        <button id="close-reschedule-modal" class="text-tx3 hover:text-tx"><i class="ti ti-x text-lg"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="label">New Date</label>
+          <input id="reschedule-date" type="date" class="input" />
+        </div>
+        <div>
+          <label class="label">New Time</label>
+          <input id="reschedule-time" type="time" class="input" />
+        </div>
+      </div>
+      <div>
+        <label class="label">Reason / Message for Student</label>
+        <input id="reschedule-reason" class="input" placeholder="e.g. Faculty committee rescheduled to original hour" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="abort-reschedule-btn" class="btn btn-secondary text-sm">Cancel</button>
+        <button id="confirm-reschedule-btn" class="btn btn-primary text-sm">Confirm Reschedule</button>
+      </div>
+    </div>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { mountSearchableSelect } from '../shared/searchable-select.js';
 
 const user = await guard('teacher');
 if (user) {
   mountSidebar('teacher');
-  await mountTopbar(user, { title: 'Counseling' });
+  await mountTopbar(user, { title: 'Counselling' });
   const content = document.getElementById('page-content');
 
+  const esc = escapeHtml;
+
   content.innerHTML = `
-    <div class="card space-y-4">
-      <h2 class="text-sm font-semibold text-tx">Log a session</h2>
+    <!-- Top Header & Navigation Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-bord pb-4">
+      <div>
+        <h1 class="text-lg font-semibold text-tx">Counselling & Student Mentorship</h1>
+        <p class="text-xs text-tx3">Manage incoming consultation requests, set weekly availability hours, track structured notes, and resolve follow-ups.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tab-requests" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-primary text-white border-primary shadow-sm flex items-center gap-1.5">
+          <i class="ti ti-inbox text-sm"></i>
+          <span>Requests & Appointments</span>
+        </button>
+        <button id="tab-followups" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
+          <i class="ti ti-bell-ringing text-sm"></i>
+          <span>Follow-Up Alerts</span>
+          <span id="badge-followup-count" class="badge badge-warn text-[10px] hidden">0</span>
+        </button>
+        <button id="tab-availability" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
+          <i class="ti ti-calendar-time text-sm"></i>
+          <span>Availability Schedule</span>
+        </button>
+        <button id="tab-direct-log" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
+          <i class="ti ti-edit text-sm"></i>
+          <span>Log Direct Session</span>
+        </button>
+        <button id="tab-feedback" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
+          <i class="ti ti-star text-sm text-amber-500"></i>
+          <span>Student Feedback</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: Requests & Appointments -->
+    <div id="view-requests" class="space-y-6">
+      <!-- Section: Pending Student Requests -->
+      <div class="card space-y-3 border-l-4 border-l-amber-500">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
+            <i class="ti ti-clock-pause text-amber-500"></i>
+            <span>Pending Student Requests</span>
+          </h2>
+          <span id="pending-requests-count" class="text-xs text-tx3">0 pending</span>
+        </div>
+        <div id="pending-requests-list" class="space-y-2">
+          <div class="text-xs text-tx3 py-4 text-center">Checking for requests...</div>
+        </div>
+      </div>
+
+      <!-- Section: Confirmed & Scheduled Appointments -->
+      <div class="card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
+            <i class="ti ti-calendar-event text-primary"></i>
+            <span>Consultation Schedule & Session History</span>
+          </h2>
+          <div class="flex items-center gap-2">
+            <select id="filter-session-status" class="input text-xs py-1 px-2.5 w-auto">
+              <option value="all">All Statuses</option>
+              <option value="active">Active & Upcoming</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled / Declined / No-Show</option>
+            </select>
+            <button id="btn-refresh-sessions" class="btn btn-secondary text-xs px-2.5 py-1 flex items-center gap-1">
+              <i class="ti ti-refresh text-xs"></i>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="sessions-table-wrap" class="overflow-x-auto">
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-left text-tx3 border-b border-bord bg-s2">
+                <th class="py-2.5 px-3">Student</th>
+                <th class="py-2.5 px-3">Topic / Title</th>
+                <th class="py-2.5 px-3">Date & Time</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Follow-up</th>
+                <th class="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-tbody">
+              <tr><td colspan="6" class="text-center py-8 text-tx3">Loading sessions...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: Follow-Up Alerts -->
+    <div id="view-followups" class="space-y-4 hidden">
+      <div class="card p-3 bg-amber-500/5 border border-amber-500/20 rounded-lg flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs">
+          <i class="ti ti-alert-triangle text-amber-500 text-base"></i>
+          <span class="text-tx font-medium">Follow-Up SLA Tracking:</span>
+          <span class="text-tx2">Students marked for follow-up become overdue after 7 days without resolution.</span>
+        </div>
+        <button id="btn-refresh-followups" class="btn btn-secondary text-xs px-2.5 py-1">Refresh</button>
+      </div>
+
+      <div id="followups-list" class="space-y-3">
+        <div class="card text-center py-10 text-tx3 text-xs">Loading follow-ups...</div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: Availability Schedule -->
+    <div id="view-availability" class="grid grid-cols-1 lg:grid-cols-3 gap-6 hidden">
+      <!-- Left: Configure Availability Form -->
+      <div class="card space-y-4">
+        <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
+          <i class="ti ti-clock-plus text-primary"></i>
+          <span>Set Working Hours</span>
+        </h2>
+
+        <div>
+          <label class="label">Day of Week</label>
+          <select id="avail-day" class="input">
+            <option value="Sunday">Sunday</option>
+            <option value="Monday">Monday</option>
+            <option value="Tuesday">Tuesday</option>
+            <option value="Wednesday">Wednesday</option>
+            <option value="Thursday">Thursday</option>
+            <option value="Friday">Friday</option>
+            <option value="Saturday">Saturday</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="label">Start Time</label>
+            <input id="avail-start" type="time" class="input" value="09:00" />
+          </div>
+          <div>
+            <label class="label">End Time</label>
+            <input id="avail-end" type="time" class="input" value="17:00" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="label">Slot Duration (min)</label>
+            <input id="avail-duration" type="number" class="input" value="30" min="10" max="120" />
+          </div>
+          <div>
+            <label class="label">Max Daily Slots</label>
+            <input id="avail-max-daily" type="number" class="input" value="8" min="1" max="20" />
+          </div>
+        </div>
+
+        <div class="border-t border-bord pt-3 space-y-2">
+          <label class="label">Lunch / Break Hours <span class="text-tx3">(optional)</span></label>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <input id="avail-break-start" type="time" class="input" placeholder="Start" />
+            </div>
+            <div>
+              <input id="avail-break-end" type="time" class="input" placeholder="End" />
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-save-availability" class="btn btn-primary w-full text-xs py-2.5 flex items-center justify-center gap-1.5 shadow-sm">
+          <i class="ti ti-device-floppy"></i>
+          <span>Save Day Schedule</span>
+        </button>
+      </div>
+
+      <!-- Right: Active Schedule & Unavailable Dates -->
+      <div class="lg:col-span-2 space-y-4">
+        <div class="card space-y-3">
+          <h2 class="text-sm font-semibold text-tx">Active Consultation Hours</h2>
+          <div id="availability-rules-list" class="space-y-2 text-xs">
+            <div class="text-tx3 py-4 text-center">Loading schedule...</div>
+          </div>
+        </div>
+
+        <div class="card space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-tx">Unavailable Dates (Holidays / Leave)</h2>
+            <div class="flex items-center gap-2">
+              <input id="unavail-date" type="date" class="input text-xs py-1 px-2.5 w-auto" />
+              <input id="unavail-reason" class="input text-xs py-1 px-2.5 w-40" placeholder="Reason (e.g. Leave)" />
+              <button id="btn-add-unavailable" class="btn btn-secondary text-xs px-2.5 py-1 text-primary flex items-center gap-1">
+                <i class="ti ti-plus"></i> Add
+              </button>
+            </div>
+          </div>
+          <div id="unavailable-dates-list" class="space-y-2 text-xs">
+            <div class="text-tx3 py-4 text-center">Loading unavailable dates...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: Direct Log Session (Preserved) -->
+    <div id="view-direct-log" class="card max-w-2xl mx-auto space-y-4 hidden">
+      <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
+        <i class="ti ti-edit text-primary"></i>
+        <span>Log a Direct Consultation Session</span>
+      </h2>
       <div>
         <label class="label">Student</label>
         <div id="student-picker"></div>
       </div>
-      <div><label class="label">Session title <span class="text-tx3">(optional)</span></label><input id="session-title" class="input" placeholder="e.g. Progress check-in" /></div>
-      <div><label class="label">Topic category</label>
-        <select id="topic-category" class="input">
-          <option>Project</option><option>Assignment</option><option>Career guidance</option><option>General</option>
+      <div>
+        <label class="label">Session Title <span class="text-tx3">(optional)</span></label>
+        <input id="direct-title" class="input" placeholder="e.g. Midterm Progress Review" />
+      </div>
+      <div>
+        <label class="label">Topic Category</label>
+        <select id="direct-category" class="input">
+          <option>Academic</option>
+          <option>Career guidance</option>
+          <option>Project</option>
+          <option>Assignment</option>
+          <option>Personal</option>
+          <option>General</option>
+          <option>Disciplinary</option>
         </select>
       </div>
       <div class="grid grid-cols-2 gap-4">
-        <div><label class="label">Date</label><input id="session-date" type="date" class="input" /></div>
-        <div><label class="label">Time</label><input id="session-time" type="time" class="input" /></div>
+        <div>
+          <label class="label">Date</label>
+          <input id="direct-date" type="date" class="input" />
+        </div>
+        <div>
+          <label class="label">Time</label>
+          <input id="direct-time" type="time" class="input" />
+        </div>
       </div>
-      <div><label class="label">Note</label><textarea id="session-note" class="input" rows="3"></textarea></div>
-      <label class="flex items-center gap-2 text-sm text-tx2"><input id="follow-up" type="checkbox" /> Follow-up needed</label>
-      <button id="log-session-btn" class="btn btn-primary w-full">Create session</button>
+      <div>
+        <label class="label">Shared Notes <span class="text-tx3">(Visible to Student)</span></label>
+        <textarea id="direct-note" class="input" rows="3" placeholder="Discussion points..."></textarea>
+      </div>
+      <div>
+        <label class="label">Private Confidential Notes <span class="text-rose-500 text-[11px] font-semibold">(Teacher Eyes Only)</span></label>
+        <textarea id="direct-private-note" class="input" rows="2" placeholder="Internal remarks..."></textarea>
+      </div>
+      <div class="p-3 bg-s2 border border-bord rounded-lg space-y-2">
+        <label class="flex items-center gap-2 text-xs text-tx font-medium cursor-pointer">
+          <input id="direct-followup" type="checkbox" />
+          <span>Follow-up needed</span>
+        </label>
+        <div id="direct-followup-date-row" class="hidden">
+          <label class="label">Follow-up Due Date</label>
+          <input id="direct-followup-date" type="date" class="input" />
+        </div>
+      </div>
+      <button id="btn-create-direct-session" class="btn btn-primary w-full text-xs py-2.5">Create & Finalize Session</button>
     </div>
 
-    <div class="card">
-      <h2 class="text-sm font-semibold text-tx mb-3">Session history</h2>
-      <div id="history-wrap" class="text-sm text-tx3">Select a student to view history.</div>
-    </div>`;
+    <!-- VIEW 5: Anonymous Student Feedback -->
+    <div id="view-feedback" class="space-y-6 hidden">
+      <div class="card space-y-4">
+        <div class="flex items-center justify-between border-b border-bord pb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
+              <i class="ti ti-star text-amber-500"></i>
+              <span>Anonymous Student Feedback</span>
+            </h2>
+            <p class="text-xs text-tx3 mt-0.5">Aggregated student evaluation scores and feedback comments. Student identities are strictly anonymized.</p>
+          </div>
+          <button id="btn-refresh-feedback" class="btn btn-secondary text-xs px-2.5 py-1 flex items-center gap-1">
+            <i class="ti ti-refresh text-xs"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
 
-  const STATUS_BADGE = { scheduled: 'badge-warn', completed: 'badge-ok' };
+        <div id="feedback-content-area" class="space-y-4">
+          <div class="text-xs text-tx3 py-8 text-center">Loading feedback...</div>
+        </div>
+      </div>
+    </div>
+  `;
 
-  let selectedStudent = null; // { id, name }
+  // State
+  let allSessions = [];
+  let currentActionSessionId = null;
+  let selectedStudentForDirect = null;
 
+  const STATUS_BADGE = {
+    requested: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
+    confirmed: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20',
+    scheduled: 'bg-sky-500/10 text-sky-500 border border-sky-500/20',
+    in_progress: 'bg-indigo-500/10 text-indigo-500 border border-indigo-500/20',
+    completed: 'bg-purple-500/10 text-purple-500 border border-purple-500/20',
+    declined: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
+    cancelled: 'bg-zinc-500/10 text-zinc-400 border border-zinc-500/20',
+    no_show: 'bg-rose-600/10 text-rose-600 border border-rose-600/20',
+  };
+
+  const FOLLOWUP_BADGE = {
+    due_today: 'bg-amber-500/10 text-amber-600 border border-amber-500/30',
+    overdue: 'bg-rose-500/10 text-rose-600 border border-rose-500/30 font-semibold',
+    pending: 'bg-blue-500/10 text-blue-600 border border-blue-500/30',
+    none: 'text-tx3 opacity-40',
+  };
+
+  // 1. Load Sessions
+  async function loadSessions() {
+    try {
+      const res = await api.get('/counseling/sessions');
+      allSessions = res.sessions || [];
+      renderSessions();
+      renderPendingRequests();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  }
+
+  function renderPendingRequests() {
+    const pendingList = document.getElementById('pending-requests-list');
+    const countEl = document.getElementById('pending-requests-count');
+    const pending = allSessions.filter((s) => s.status === 'requested');
+
+    countEl.textContent = `${pending.length} pending`;
+
+    if (pending.length === 0) {
+      pendingList.innerHTML = `<div class="text-xs text-tx3 py-3 text-center">No pending student requests.</div>`;
+      return;
+    }
+
+    pendingList.innerHTML = pending.map((s) => `
+      <div class="p-3 bg-s2 border border-bord rounded-lg flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-tx">${esc(s.studentName)}</span>
+            <span class="text-[11px] font-mono text-tx3">(${esc(s.studentCode)})</span>
+            <span class="badge badge-neutral text-[10px]">${esc(s.topicCategory)}</span>
+          </div>
+          <p class="text-xs text-tx2 mt-0.5"><i class="ti ti-calendar text-primary"></i> ${s.date} at ${s.formattedTime || s.time} · <em>${esc(s.title || 'Consultation')}</em></p>
+          ${s.note ? `<p class="text-xs text-tx3 mt-1 italic font-sans bg-card p-1.5 rounded border border-bord/60">"${esc(s.note)}"</p>` : ''}
+        </div>
+        <div class="flex items-center gap-2">
+          <button data-decline-req="${s.id}" class="btn btn-secondary text-xs text-rose-500 px-3 py-1.5 hover:bg-rose-500/10">
+            <i class="ti ti-x text-xs"></i> Decline
+          </button>
+          <button data-confirm-req="${s.id}" class="btn btn-primary text-xs px-3.5 py-1.5 shadow-sm">
+            <i class="ti ti-check text-xs"></i> Confirm
+          </button>
+        </div>
+      </div>
+    `).join('');
+
+    pendingList.querySelectorAll('[data-confirm-req]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const sid = Number(btn.dataset.confirmReq);
+        try {
+          await api.patch(`/counseling/sessions/${sid}/confirm`);
+          showToast('Consultation request confirmed.', 'ok');
+          loadSessions();
+        } catch (err) {
+          showToast(err.message, 'danger');
+        }
+      });
+    });
+
+    pendingList.querySelectorAll('[data-decline-req]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentActionSessionId = Number(btn.dataset.declineReq);
+        document.getElementById('decline-reason').value = '';
+        document.getElementById('decline-modal').classList.remove('hidden');
+      });
+    });
+  }
+
+  function renderSessions() {
+    const tbody = document.getElementById('sessions-tbody');
+    const filter = document.getElementById('filter-session-status').value;
+
+    let filtered = allSessions;
+    if (filter === 'active') {
+      filtered = allSessions.filter((s) => ['requested', 'confirmed', 'scheduled', 'in_progress'].includes(s.status));
+    } else if (filter === 'completed') {
+      filtered = allSessions.filter((s) => s.status === 'completed');
+    } else if (filter === 'cancelled') {
+      filtered = allSessions.filter((s) => ['cancelled', 'declined', 'no_show'].includes(s.status));
+    }
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-tx3">No sessions matching this filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((s) => `
+      <tr class="border-b border-bord hover:bg-s2/40 transition-colors">
+        <td class="py-2.5 px-3">
+          <div class="font-medium text-tx">${esc(s.studentName)}</div>
+          <div class="text-[11px] font-mono text-tx3">${esc(s.studentCode)}</div>
+        </td>
+        <td class="py-2.5 px-3">
+          <div class="font-medium text-tx">${esc(s.title || s.topicCategory)}</div>
+          <div class="text-[11px] text-tx3">${esc(s.topicCategory)}</div>
+        </td>
+        <td class="py-2.5 px-3">
+          <div class="text-tx font-medium">${s.date}</div>
+          <div class="text-[11px] text-tx3">${s.formattedTime || s.time}</div>
+        </td>
+        <td class="py-2.5 px-3">
+          <span class="badge ${STATUS_BADGE[s.status] || 'badge-neutral'} uppercase text-[10px] tracking-wider font-semibold">${esc(s.status.replace('_', ' '))}</span>
+        </td>
+        <td class="py-2.5 px-3">
+          ${s.followUpNeeded ? `
+            <span class="badge ${FOLLOWUP_BADGE[s.followUpStatus] || 'badge-neutral'} text-[10px] uppercase">
+              ${esc(s.followUpStatus.replace('_', ' '))} ${s.followUpDueDate ? `(${s.followUpDueDate})` : ''}
+            </span>
+          ` : '<span class="text-tx3 opacity-40">—</span>'}
+        </td>
+        <td class="py-2.5 px-3 text-right space-x-1">
+          ${s.status === 'requested' ? `
+            <button data-confirm-req="${s.id}" class="btn btn-primary text-[11px] px-2 py-0.5">Confirm</button>
+            <button data-decline-req="${s.id}" class="btn btn-secondary text-rose-500 text-[11px] px-2 py-0.5">Decline</button>
+          ` : ''}
+
+          ${['confirmed', 'scheduled'].includes(s.status) ? `
+            <button data-start-session="${s.id}" class="btn btn-secondary text-indigo-500 text-[11px] px-2 py-0.5" title="Start Session">Start</button>
+            <button data-complete-session="${s.id}" class="btn btn-primary text-[11px] px-2 py-0.5">Complete</button>
+            <button data-resched-session="${s.id}" class="btn btn-secondary text-[11px] px-2 py-0.5" title="Reschedule"><i class="ti ti-calendar-share"></i></button>
+            <button data-noshow-session="${s.id}" class="btn btn-secondary text-rose-500 text-[11px] px-2 py-0.5" title="Mark No-Show">No-Show</button>
+          ` : ''}
+
+          ${s.status === 'in_progress' ? `
+            <button data-complete-session="${s.id}" class="btn btn-primary text-[11px] px-2.5 py-0.5 animate-pulse">Complete Session</button>
+          ` : ''}
+
+          ${s.status === 'completed' ? `
+            <button data-view-notes="${s.id}" class="btn btn-secondary text-[11px] px-2 py-0.5"><i class="ti ti-notes"></i> Notes</button>
+          ` : ''}
+        </td>
+      </tr>
+    `).join('');
+
+    // Wire action buttons
+    tbody.querySelectorAll('[data-confirm-req]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await api.patch(`/counseling/sessions/${btn.dataset.confirmReq}/confirm`);
+          showToast('Session confirmed.', 'ok');
+          loadSessions();
+        } catch (e) { showToast(e.message, 'danger'); }
+      });
+    });
+
+    tbody.querySelectorAll('[data-decline-req]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentActionSessionId = Number(btn.dataset.declineReq);
+        document.getElementById('decline-reason').value = '';
+        document.getElementById('decline-modal').classList.remove('hidden');
+      });
+    });
+
+    tbody.querySelectorAll('[data-start-session]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await api.patch(`/counseling/sessions/${btn.dataset.startSession}/in-progress`);
+          showToast('Session marked in progress.', 'ok');
+          loadSessions();
+        } catch (e) { showToast(e.message, 'danger'); }
+      });
+    });
+
+    tbody.querySelectorAll('[data-noshow-session]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!confirm('Mark student as no-show for this consultation?')) return;
+        try {
+          await api.patch(`/counseling/sessions/${btn.dataset.noshowSession}/no-show`);
+          showToast('Marked as no-show.', 'ok');
+          loadSessions();
+        } catch (e) { showToast(e.message, 'danger'); }
+      });
+    });
+
+    tbody.querySelectorAll('[data-complete-session]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentActionSessionId = Number(btn.dataset.completeSession);
+        const s = allSessions.find((x) => x.id === currentActionSessionId);
+        document.getElementById('complete-shared-note').value = s?.note || '';
+        document.getElementById('complete-private-note').value = s?.privateNote || '';
+        document.getElementById('complete-followup-needed').checked = !!s?.followUpNeeded;
+        document.getElementById('complete-followup-date').value = s?.followUpDueDate || '';
+        document.getElementById('followup-date-row').classList.toggle('hidden', !s?.followUpNeeded);
+        document.getElementById('complete-modal').classList.remove('hidden');
+      });
+    });
+
+    tbody.querySelectorAll('[data-resched-session]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentActionSessionId = Number(btn.dataset.reschedSession);
+        const s = allSessions.find((x) => x.id === currentActionSessionId);
+        document.getElementById('reschedule-date').value = s?.date || '';
+        document.getElementById('reschedule-time').value = s?.time || '';
+        document.getElementById('reschedule-reason').value = '';
+        document.getElementById('reschedule-modal').classList.remove('hidden');
+      });
+    });
+
+    tbody.querySelectorAll('[data-view-notes]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const sid = Number(btn.dataset.viewNotes);
+        const s = allSessions.find((x) => x.id === sid);
+        if (!s) return;
+        try {
+          const res = await api.get(`/counseling/sessions/${sid}/notes`);
+          const notes = res.notes || [];
+          if (notes.length > 0) {
+            const formatted = notes.map((n, i) =>
+              `NOTE #${i + 1} [${n.visibility.toUpperCase()}]:\n` +
+              (n.problem ? `Problem: ${n.problem}\n` : '') +
+              (n.summary ? `Summary: ${n.summary}\n` : '') +
+              (n.observation ? `Observation: ${n.observation}\n` : '') +
+              (n.advice ? `Advice: ${n.advice}\n` : '') +
+              (n.recommendedActions ? `Actions: ${n.recommendedActions}\n` : '') +
+              (n.additional ? `Additional: ${n.additional}\n` : '')
+            ).join('\n---\n');
+            alert(formatted);
+          } else {
+            alert(`SHARED NOTES:\n${s.note || '(None)'}\n\nPRIVATE NOTES:\n${s.privateNote || '(None)'}`);
+          }
+        } catch (_) {
+          alert(`SHARED NOTES:\n${s.note || '(None)'}\n\nPRIVATE NOTES:\n${s.privateNote || '(None)'}`);
+        }
+      });
+    });
+  }
+
+  document.getElementById('filter-session-status').addEventListener('change', renderSessions);
+  document.getElementById('btn-refresh-sessions').addEventListener('click', loadSessions);
+
+  // 2. Load Follow-Ups
+  async function loadFollowups() {
+    const list = document.getElementById('followups-list');
+    list.innerHTML = '<div class="card text-center py-8 text-tx3 text-xs">Loading follow-ups...</div>';
+
+    try {
+      const res = await api.get('/counseling/follow-ups');
+      const followUps = res.followUps || [];
+      const badgeCount = document.getElementById('badge-followup-count');
+
+      if (followUps.length > 0) {
+        badgeCount.textContent = followUps.length;
+        badgeCount.classList.remove('hidden');
+      } else {
+        badgeCount.classList.add('hidden');
+      }
+
+      if (followUps.length === 0) {
+        list.innerHTML = `<div class="card text-center py-10 text-tx3 text-xs">All consultation follow-ups resolved! Zero overdue items.</div>`;
+        return;
+      }
+
+      list.innerHTML = followUps.map((f) => `
+        <div class="card flex flex-wrap items-center justify-between gap-3 border-l-4 ${f.followUpStatus === 'overdue' ? 'border-l-rose-500 bg-rose-500/5' : f.followUpStatus === 'due_today' ? 'border-l-amber-500 bg-amber-500/5' : 'border-l-blue-500'}">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-tx">${esc(f.studentName)}</span>
+              <span class="text-[11px] font-mono text-tx3">(${esc(f.studentCode)})</span>
+              <span class="badge ${FOLLOWUP_BADGE[f.followUpStatus]} text-[10px] uppercase font-semibold">${esc(f.followUpStatus.replace('_', ' '))}</span>
+            </div>
+            <p class="text-xs text-tx2 mt-0.5">Session: <strong>${esc(f.title || f.topicCategory)}</strong> on ${f.date} · Due: ${f.followUpDueDate || '7-day SLA'}</p>
+          </div>
+          <button data-resolve-followup="${f.sessionId}" class="btn btn-secondary text-xs px-3 py-1.5 text-emerald-600 hover:bg-emerald-500/10 flex items-center gap-1.5 shadow-sm">
+            <i class="ti ti-check text-xs"></i>
+            <span>Mark Resolved</span>
+          </button>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('[data-resolve-followup]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const sid = Number(btn.dataset.resolveFollowup);
+          try {
+            await api.patch(`/counseling/sessions/${sid}/resolve-follow-up`);
+            showToast('Follow-up marked as resolved.', 'ok');
+            loadFollowups();
+            loadSessions();
+          } catch (e) { showToast(e.message, 'danger'); }
+        });
+      });
+    } catch (err) {
+      list.innerHTML = `<div class="card text-center py-6 text-rose-500 text-xs">${esc(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById('btn-refresh-followups').addEventListener('click', loadFollowups);
+
+  // 3. Load Availability Schedule
+  async function loadAvailability() {
+    const list = document.getElementById('availability-rules-list');
+    const unavailList = document.getElementById('unavailable-dates-list');
+
+    try {
+      const res = await api.get('/counseling/availability');
+      const rules = res.availability || [];
+      const unavail = res.unavailableDates || [];
+
+      if (rules.length === 0) {
+        list.innerHTML = `<div class="text-xs text-tx3 py-4 text-center">No active availability schedule configured. Students cannot book consultations.</div>`;
+      } else {
+        list.innerHTML = rules.map((r) => `
+          <div class="p-3 bg-s2 border border-bord rounded-lg flex items-center justify-between">
+            <div>
+              <span class="font-semibold text-tx">${r.dayOfWeek}:</span>
+              <span class="text-tx2 ml-1">${r.startTime} – ${r.endTime}</span>
+              <span class="text-tx3 text-[11px] ml-2">(${r.slotDurationMin}m slots, max ${r.maxDailySessions}/day)</span>
+              ${r.breakStart && r.breakEnd ? `<span class="text-amber-500 text-[11px] ml-2">· Break: ${r.breakStart}–${r.breakEnd}</span>` : ''}
+            </div>
+            <button data-del-avail="${r.id}" class="text-rose-500 hover:text-rose-600 p-1"><i class="ti ti-trash"></i></button>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('[data-del-avail]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Remove availability for this day?')) return;
+            try {
+              await api.delete(`/counseling/availability/${btn.dataset.delAvail}`);
+              showToast('Availability rule removed.', 'ok');
+              loadAvailability();
+            } catch (e) { showToast(e.message, 'danger'); }
+          });
+        });
+      }
+
+      if (unavail.length === 0) {
+        unavailList.innerHTML = `<div class="text-xs text-tx3 py-2 text-center">No unavailable dates logged.</div>`;
+      } else {
+        unavailList.innerHTML = unavail.map((u) => `
+          <div class="p-2 bg-s2 border border-bord rounded flex items-center justify-between">
+            <span class="text-tx font-mono">${u.date} <span class="text-tx3 font-sans ml-2">(${esc(u.reason || 'Leave')})</span></span>
+            <button data-del-unavail="${u.id}" class="text-rose-500 hover:text-rose-600 p-1"><i class="ti ti-x text-xs"></i></button>
+          </div>
+        `).join('');
+
+        unavailList.querySelectorAll('[data-del-unavail]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              await api.delete(`/counseling/unavailable-dates/${btn.dataset.delUnavail}`);
+              showToast('Unavailable date removed.', 'ok');
+              loadAvailability();
+            } catch (e) { showToast(e.message, 'danger'); }
+          });
+        });
+      }
+    } catch (err) {
+      list.innerHTML = `<div class="text-xs text-rose-500">${esc(err.message)}</div>`;
+    }
+  }
+
+  document.getElementById('btn-save-availability').addEventListener('click', async () => {
+    const dayOfWeek = document.getElementById('avail-day').value;
+    const startTime = document.getElementById('avail-start').value;
+    const endTime = document.getElementById('avail-end').value;
+    const slotDurationMin = document.getElementById('avail-duration').value;
+    const maxDailySessions = document.getElementById('avail-max-daily').value;
+    const breakStart = document.getElementById('avail-break-start').value;
+    const breakEnd = document.getElementById('avail-break-end').value;
+
+    try {
+      await api.post('/counseling/availability', {
+        dayOfWeek,
+        startTime,
+        endTime,
+        slotDurationMin: Number(slotDurationMin),
+        maxDailySessions: Number(maxDailySessions),
+        breakStart: breakStart || undefined,
+        breakEnd: breakEnd || undefined,
+      });
+      showToast(`Schedule saved for ${dayOfWeek}.`, 'ok');
+      loadAvailability();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  });
+
+  document.getElementById('btn-add-unavailable').addEventListener('click', async () => {
+    const date = document.getElementById('unavail-date').value;
+    const reason = document.getElementById('unavail-reason').value.trim();
+    if (!date) return showToast('Please select a date.', 'warn');
+    try {
+      await api.post('/counseling/unavailable-dates', { date, reason });
+      showToast('Unavailable date added.', 'ok');
+      document.getElementById('unavail-date').value = '';
+      document.getElementById('unavail-reason').value = '';
+      loadAvailability();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  });
+
+  // Direct Log Setup
   mountSearchableSelect({
     root: document.getElementById('student-picker'),
     placeholder: 'Search by student name or ID…',
@@ -71,59 +813,219 @@ if (user) {
       return students.map((s) => ({ id: s.id, label: s.name, sublabel: `${s.studentCode} · ${s.department}` }));
     },
     onSelect: (item) => {
-      selectedStudent = item ? { id: item.id, name: item.label } : null;
-      loadHistory();
+      selectedStudentForDirect = item ? { id: item.id, name: item.label } : null;
     },
   });
 
-  async function loadHistory() {
-    const wrap = document.getElementById('history-wrap');
-    if (!selectedStudent) { wrap.innerHTML = 'Select a student to view history.'; return; }
-    wrap.textContent = 'Loading…';
-    const { sessions } = await api.get(`/counseling/sessions?studentId=${selectedStudent.id}`);
-    if (sessions.length === 0) { wrap.innerHTML = '<p>No counseling sessions logged for this student yet.</p>'; return; }
-    wrap.innerHTML = `
-      <table class="w-full text-sm">
-        <thead><tr class="text-left text-tx3 border-b border-bord">
-          <th class="py-2 pr-3">Student</th><th class="py-2 pr-3">ID</th><th class="py-2 pr-3">Date</th>
-          <th class="py-2 pr-3">Time</th><th class="py-2 pr-3">Status</th><th class="py-2 pr-3">Notes</th>
-        </tr></thead>
-        <tbody>
-          ${sessions.map((s) => `
-            <tr class="border-b border-bord last:border-0 align-top">
-              <td class="py-3 pr-3 text-tx">${s.studentName}</td>
-              <td class="py-3 pr-3 text-tx2 font-mono text-xs">${s.studentCode}</td>
-              <td class="py-3 pr-3 text-tx2">${new Date(s.date).toLocaleDateString()}</td>
-              <td class="py-3 pr-3 text-tx2">${s.time}</td>
-              <td class="py-3 pr-3"><span class="badge ${STATUS_BADGE[s.status] || 'badge-neutral'}">${s.status}</span></td>
-              <td class="py-3 pr-3 text-tx2 max-w-xs">${s.note ? s.note : '<span class="text-tx3">—</span>'}</td>
-            </tr>`).join('')}
-        </tbody>
-      </table>`;
-  }
+  document.getElementById('direct-followup').addEventListener('change', (e) => {
+    document.getElementById('direct-followup-date-row').classList.toggle('hidden', !e.target.checked);
+  });
 
-  document.getElementById('log-session-btn').addEventListener('click', async () => {
-    const sessionTitle = document.getElementById('session-title').value.trim();
-    const topicCategory = document.getElementById('topic-category').value;
-    const date = document.getElementById('session-date').value;
-    const time = document.getElementById('session-time').value;
-    const note = document.getElementById('session-note').value.trim();
-    const followUpNeeded = document.getElementById('follow-up').checked;
+  document.getElementById('complete-followup-needed').addEventListener('change', (e) => {
+    document.getElementById('followup-date-row').classList.toggle('hidden', !e.target.checked);
+  });
 
-    if (!selectedStudent) return showToast('Select a student first.', 'warn');
-    if (!date || !time) return showToast('Fill in the date and time.', 'warn');
+  document.getElementById('btn-create-direct-session').addEventListener('click', async () => {
+    if (!selectedStudentForDirect) return showToast('Select a student first.', 'warn');
+    const title = document.getElementById('direct-title').value.trim();
+    const topicCategory = document.getElementById('direct-category').value;
+    const date = document.getElementById('direct-date').value;
+    const time = document.getElementById('direct-time').value;
+    const note = document.getElementById('direct-note').value.trim();
+    const privateNote = document.getElementById('direct-private-note').value.trim();
+    const followUpNeeded = document.getElementById('direct-followup').checked;
+    const followUpDueDate = document.getElementById('direct-followup-date').value;
+
+    if (!date || !time) return showToast('Select date and time.', 'warn');
 
     try {
       await api.post('/counseling/sessions', {
-        studentId: selectedStudent.id, title: sessionTitle || undefined, topicCategory, note, date, time, followUpNeeded,
+        studentId: selectedStudentForDirect.id,
+        title: title || undefined,
+        topicCategory,
+        date,
+        time,
+        note: note || undefined,
+        privateNote: privateNote || undefined,
+        followUpNeeded,
+        followUpDueDate: followUpNeeded && followUpDueDate ? followUpDueDate : undefined,
       });
-      showToast('Session created.', 'ok');
-      document.getElementById('session-title').value = '';
-      document.getElementById('session-note').value = '';
-      document.getElementById('follow-up').checked = false;
-      await loadHistory();
-    } catch (err) { showToast(err.message, 'danger'); }
+      showToast('Direct consultation session recorded.', 'ok');
+      document.getElementById('tab-requests').click();
+      loadSessions();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
   });
+
+  // Tab Switching
+  const tabs = {
+    requests: { btn: document.getElementById('tab-requests'), view: document.getElementById('view-requests') },
+    followups: { btn: document.getElementById('tab-followups'), view: document.getElementById('view-followups') },
+    availability: { btn: document.getElementById('tab-availability'), view: document.getElementById('view-availability') },
+    direct: { btn: document.getElementById('tab-direct-log'), view: document.getElementById('view-direct-log') },
+    feedback: { btn: document.getElementById('tab-feedback'), view: document.getElementById('view-feedback') },
+  };
+
+  Object.entries(tabs).forEach(([key, { btn, view }]) => {
+    btn.addEventListener('click', () => {
+      Object.values(tabs).forEach((t) => {
+        t.btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5';
+        t.view.classList.add('hidden');
+      });
+      btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-primary text-white border-primary shadow-sm flex items-center gap-1.5';
+      view.classList.remove('hidden');
+
+      if (key === 'requests') loadSessions();
+      if (key === 'followups') loadFollowups();
+      if (key === 'availability') loadAvailability();
+      if (key === 'feedback') loadTeacherFeedback();
+    });
+  });
+
+  document.getElementById('btn-refresh-feedback')?.addEventListener('click', loadTeacherFeedback);
+
+  async function loadTeacherFeedback() {
+    const area = document.getElementById('feedback-content-area');
+    area.innerHTML = '<div class="text-xs text-tx3 py-8 text-center"><i class="ti ti-loader animate-spin text-sm"></i> Loading feedback...</div>';
+    try {
+      const res = await api.get('/teacher/counseling/feedback');
+      if (!res.thresholdMet) {
+        area.innerHTML = `
+          <div class="p-6 bg-s2 rounded-lg border border-bord text-center space-y-2">
+            <i class="ti ti-shield-lock text-3xl text-primary inline-block"></i>
+            <h3 class="text-sm font-semibold text-tx">Privacy Protection Threshold Active</h3>
+            <p class="text-xs text-tx3 max-w-md mx-auto">${esc(res.message || 'Minimum 3 student responses required to view aggregate ratings and student comments.')}</p>
+            <span class="inline-block mt-2 px-2.5 py-1 rounded-full text-xs font-mono bg-primary/10 text-primary border border-primary/20">
+              Total Responses: ${res.totalResponses || 0} / 3 Required
+            </span>
+          </div>
+        `;
+        return;
+      }
+
+      const agg = res.aggregates || {};
+      const comments = res.comments || [];
+
+      area.innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
+            <div class="text-[10px] text-tx3 uppercase font-medium">Overall Rating</div>
+            <div class="text-xl font-bold text-amber-500 mt-1 flex items-center justify-center gap-1">
+              <i class="ti ti-star"></i> ${agg.avgRating || '—'}
+            </div>
+            <div class="text-[10px] text-tx3 mt-0.5">${res.totalResponses} ratings</div>
+          </div>
+          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
+            <div class="text-[10px] text-tx3 uppercase font-medium">Helpfulness</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgHelpfulness || '—'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+          </div>
+          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
+            <div class="text-[10px] text-tx3 uppercase font-medium">Clarity</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgClarity || '—'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+          </div>
+          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
+            <div class="text-[10px] text-tx3 uppercase font-medium">Punctuality</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgPunctuality || '—'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+          </div>
+          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
+            <div class="text-[10px] text-tx3 uppercase font-medium">Satisfaction</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgOverall || '—'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-2">
+          <h3 class="text-xs font-semibold text-tx uppercase tracking-wider text-tx3">Anonymous Student Remarks (${comments.length})</h3>
+          ${comments.length === 0 ? '<p class="text-xs text-tx3 italic">No written comments provided.</p>' : `
+            <div class="space-y-2">
+              ${comments.map((c) => `
+                <div class="p-3 bg-s2 rounded-lg border border-bord text-xs space-y-1">
+                  <div class="flex items-center justify-between text-tx3 text-[11px]">
+                    <span class="flex items-center gap-1 text-amber-500 font-semibold"><i class="ti ti-star"></i> ${c.rating || 5} Stars</span>
+                    <span class="font-mono">${c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}</span>
+                  </div>
+                  <p class="text-tx2 whitespace-pre-wrap">${esc(c.comment)}</p>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    } catch (err) {
+      area.innerHTML = `<div class="p-6 text-center text-rose-500 text-xs">Failed to load feedback: ${esc(err.message)}</div>`;
+    }
+  }
+
+  // Modals Wiring
+  document.getElementById('close-complete-modal').addEventListener('click', () => document.getElementById('complete-modal').classList.add('hidden'));
+  document.getElementById('abort-complete-btn').addEventListener('click', () => document.getElementById('complete-modal').classList.add('hidden'));
+
+  document.getElementById('confirm-complete-btn').addEventListener('click', async () => {
+    if (!currentActionSessionId) return;
+    const note = document.getElementById('complete-shared-note').value.trim();
+    const privateNote = document.getElementById('complete-private-note').value.trim();
+    const followUpNeeded = document.getElementById('complete-followup-needed').checked;
+    const followUpDueDate = document.getElementById('complete-followup-date').value;
+
+    try {
+      await api.patch(`/counseling/sessions/${currentActionSessionId}/complete`, {
+        note: note || undefined,
+        privateNote: privateNote || undefined,
+        followUpNeeded,
+        followUpDueDate: followUpNeeded && followUpDueDate ? followUpDueDate : undefined,
+      });
+      showToast('Session finalized and completed.', 'ok');
+      document.getElementById('complete-modal').classList.add('hidden');
+      loadSessions();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  });
+
+  document.getElementById('close-decline-modal').addEventListener('click', () => document.getElementById('decline-modal').classList.add('hidden'));
+  document.getElementById('abort-decline-btn').addEventListener('click', () => document.getElementById('decline-modal').classList.add('hidden'));
+
+  document.getElementById('confirm-decline-btn').addEventListener('click', async () => {
+    if (!currentActionSessionId) return;
+    const reason = document.getElementById('decline-reason').value.trim();
+    if (!reason) return showToast('Please provide a decline reason.', 'warn');
+    try {
+      await api.patch(`/counseling/sessions/${currentActionSessionId}/decline`, { reason });
+      showToast('Consultation request declined.', 'ok');
+      document.getElementById('decline-modal').classList.add('hidden');
+      loadSessions();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  });
+
+  document.getElementById('close-reschedule-modal').addEventListener('click', () => document.getElementById('reschedule-modal').classList.add('hidden'));
+  document.getElementById('abort-reschedule-btn').addEventListener('click', () => document.getElementById('reschedule-modal').classList.add('hidden'));
+
+  document.getElementById('confirm-reschedule-btn').addEventListener('click', async () => {
+    if (!currentActionSessionId) return;
+    const date = document.getElementById('reschedule-date').value;
+    const time = document.getElementById('reschedule-time').value;
+    const reason = document.getElementById('reschedule-reason').value.trim();
+    if (!date || !time) return showToast('Select new date and time.', 'warn');
+
+    try {
+      await api.patch(`/counseling/sessions/${currentActionSessionId}/reschedule`, { date, time, reason });
+      showToast('Session rescheduled successfully.', 'ok');
+      document.getElementById('reschedule-modal').classList.add('hidden');
+      loadSessions();
+    } catch (err) {
+      showToast(err.message, 'danger');
+    }
+  });
+
+  // Initial load
+  loadSessions();
+  loadFollowups();
 }
 </script>
 </body>

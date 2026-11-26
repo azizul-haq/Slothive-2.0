@@ -9,11 +9,49 @@ const { randomToken } = require('../lib/token');
 const session = require('../middleware/session');
 const { logActivity } = require('../lib/activityLog');
 const { notifyAdmins } = require('../lib/notify');
+const { getSetting } = require('../lib/settings');
 
 const RESET_ATTEMPT_LIMIT = 5;
 const RESET_LOCK_MINUTES = 15;
 const RESET_TOKEN_TTL_MINUTES = 10;
 const GENERIC_QUESTION = 'What is your favorite place?';
+
+// In-memory rate limiting for login attempts
+const loginAttempts = new Map();
+
+function checkLoginRateLimit(key) {
+  const now = Date.now();
+  const maxAttempts = getSetting('LOGIN_MAX_ATTEMPTS') || 15;
+  const windowMinutes = getSetting('LOGIN_WINDOW_MINUTES') || 15;
+  const windowMs = windowMinutes * 60 * 1000;
+
+  const entry = loginAttempts.get(key);
+  if (!entry || now - entry.windowStart > windowMs) {
+    loginAttempts.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count++;
+  if (entry.count > maxAttempts) {
+    return false;
+  }
+  return true;
+}
+
+function resetLoginRateLimit(key) {
+  loginAttempts.delete(key);
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
+}
+
+function validatePassword(pw) {
+  if (!pw || typeof pw !== 'string') return 'Password is required.';
+  if (pw.length < 8) return 'Password must be at least 8 characters long.';
+  if (!/[A-Za-z]/.test(pw)) return 'Password must contain at least one letter.';
+  if (!/[0-9]/.test(pw)) return 'Password must contain at least one digit.';
+  return null;
+}
 
 router.get('/api/security-questions', handle(async (req, res) => {
   const result = await withConnection((conn) =>
@@ -36,6 +74,9 @@ router.post('/api/auth/signup', handle(async (req, res) => {
 
   if (!['student', 'teacher'].includes(role)) return sendError(res, 400, 'role must be student or teacher.');
   if (!email || !fullName || !plainPassword) return sendError(res, 400, 'email, fullName and password are required.');
+  if (!isValidEmail(email)) return sendError(res, 400, 'Please enter a valid email address.');
+  const pwError = validatePassword(plainPassword);
+  if (pwError) return sendError(res, 400, pwError);
   if (!plainAnswer || securityAnswer.normalize(plainAnswer).length < 2) return sendError(res, 400, 'A security answer is required (min 2 characters).');
   if (!securityQuestionId && !customSecurityQuestion) return sendError(res, 400, 'Select a security question or write your own.');
   if (role === 'student' && (!studentCode || !batch || !department)) return sendError(res, 400, 'studentCode, batch and department are required for students.');
@@ -56,14 +97,15 @@ router.post('/api/auth/signup', handle(async (req, res) => {
 
     const userInsert = await conn.execute(
       `INSERT INTO users (role, email, password_hash, full_name, phone, status,
-         security_question_id, custom_security_question, security_answer_hash)
+         security_question_id, custom_security_question, security_answer_hash, is_verified)
        VALUES (:role, :email, :passwordHash, :fullName, :phone, 'active',
-         :sqId, :customQ, :answerHash)
+         :sqId, :customQ, :answerHash, :isVerified)
        RETURNING user_id INTO :outId`,
       {
         role, email, passwordHash: password.hash(plainPassword), fullName, phone: phone || null,
         sqId: securityQuestionId || null, customQ: customSecurityQuestion || null,
         answerHash: securityAnswer.hashAnswer(plainAnswer),
+        isVerified: 1,
         outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
       }
     );
@@ -71,7 +113,7 @@ router.post('/api/auth/signup', handle(async (req, res) => {
 
     if (role === 'student') {
       await conn.execute(
-        `INSERT INTO students (student_id, student_code, batch, department) VALUES (:id, :code, :batch, :dept)`,
+        `INSERT INTO students (student_id, student_code, batch, department, verification_status) VALUES (:id, :code, :batch, :dept, 'approved')`,
         { id, code: studentCode, batch, dept: department }
       );
     } else {
@@ -96,18 +138,26 @@ router.post('/api/auth/signup', handle(async (req, res) => {
 }, 'Signup failed.'));
 
 router.post('/api/auth/login', handle(async (req, res) => {
+  const clientIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'ip').split(',')[0].trim();
   const { email, password: plainPassword, role } = await readJsonBody(req);
   if (!email || !plainPassword || !role) return sendError(res, 400, 'email, password and role are required.');
 
+  const rateKey = `${clientIp}:${email.toLowerCase().trim()}`;
+  if (!checkLoginRateLimit(rateKey)) {
+    const windowMinutes = getSetting('LOGIN_WINDOW_MINUTES') || 15;
+    return sendError(res, 429, `Too many login attempts. Please try again after ${windowMinutes} minutes.`);
+  }
+
   const user = await withConnection(async (conn) => {
     const result = await conn.execute(
-      `SELECT user_id, role, password_hash, status, full_name FROM users WHERE LOWER(email) = LOWER(:email)`,
+      `SELECT user_id, role, password_hash, status, full_name, must_change_password FROM users WHERE LOWER(email) = LOWER(:email)`,
       { email }
     );
     return result.rows[0] || null;
   });
 
   if (!user || !password.verify(plainPassword, user.PASSWORD_HASH)) return sendError(res, 401, 'Invalid email or password.');
+  resetLoginRateLimit(rateKey);
   if (user.ROLE !== role) return sendError(res, 401, `This account is registered as ${user.ROLE}, not ${role}.`);
   if (user.STATUS === 'deactivated') return sendError(res, 403, 'This account has been deactivated. Contact an administrator.');
 
@@ -120,7 +170,14 @@ router.post('/api/auth/login', handle(async (req, res) => {
     });
     await conn.commit();
   });
-  sendJson(res, 200, { user: { id: user.USER_ID, role: user.ROLE, fullName: user.FULL_NAME } });
+  sendJson(res, 200, {
+    user: {
+      id: user.USER_ID,
+      role: user.ROLE,
+      fullName: user.FULL_NAME,
+      mustChangePassword: Number(user.MUST_CHANGE_PASSWORD) === 1,
+    },
+  });
 }, 'Login failed.'));
 
 router.post('/api/auth/logout', handle(async (req, res) => {
@@ -216,7 +273,8 @@ router.post('/api/auth/reset-password', handle(async (req, res) => {
   const { resetToken, newPassword, confirmPassword } = await readJsonBody(req);
   if (!resetToken || !newPassword || !confirmPassword) return sendError(res, 400, 'resetToken, newPassword and confirmPassword are required.');
   if (newPassword !== confirmPassword) return sendError(res, 400, 'Passwords do not match.');
-  if (newPassword.length < 8) return sendError(res, 400, 'Password must be at least 8 characters.');
+  const resetPwErr = validatePassword(newPassword);
+  if (resetPwErr) return sendError(res, 400, resetPwErr);
 
   await withConnection(async (conn) => {
     const result = await conn.execute(
@@ -242,17 +300,31 @@ router.post('/api/auth/change-password', handle(async (req, res) => {
   const { currentPassword, newPassword, confirmPassword } = await readJsonBody(req);
   if (!currentPassword || !newPassword || !confirmPassword) return sendError(res, 400, 'currentPassword, newPassword and confirmPassword are required.');
   if (newPassword !== confirmPassword) return sendError(res, 400, 'Passwords do not match.');
-  if (newPassword.length < 8) return sendError(res, 400, 'Password must be at least 8 characters.');
+  const changePwErr = validatePassword(newPassword);
+  if (changePwErr) return sendError(res, 400, changePwErr);
 
   await withConnection(async (conn) => {
     const result = await conn.execute(`SELECT password_hash FROM users WHERE user_id = :id`, { id: req.user.id });
     if (result.rows.length === 0) throw httpError(400, 'Could not update password.');
     if (!password.verify(currentPassword, result.rows[0].PASSWORD_HASH)) throw httpError(401, 'Current password is incorrect.');
-    await conn.execute(`UPDATE users SET password_hash = :h WHERE user_id = :id`, { h: password.hash(newPassword), id: req.user.id });
+    await conn.execute(
+      `UPDATE users
+          SET password_hash = :h, must_change_password = 0, reset_attempt_count = 0, reset_locked_until = NULL, updated_at = SYSTIMESTAMP
+        WHERE user_id = :id`,
+      { h: password.hash(newPassword), id: req.user.id }
+    );
+    await logActivity(conn, {
+      actorUserId: req.user.id,
+      activityType: 'Password Changed',
+      action: `${req.user.fullName} updated their password`,
+      entityType: 'user',
+      entityId: req.user.id,
+    });
     await conn.commit();
   });
 
-  sendJson(res, 200, { message: 'Password updated.' });
+  if (req.user) req.user.mustChangePassword = false;
+  sendJson(res, 200, { message: 'Password updated successfully.' });
 }, 'Failed to update password.'));
 
 router.patch('/api/auth/security-question', handle(async (req, res) => {

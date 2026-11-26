@@ -22,7 +22,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar, updateTopbarAvatar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { fileToUploadDataUrl } from '../shared/image-upload.js';
 
@@ -38,14 +38,14 @@ if (authUser) {
     <div class="card flex items-center justify-between flex-wrap gap-4">
       <div class="flex items-center gap-4">
         <div id="profile-avatar" class="w-16 h-16 rounded-full bg-accent/15 border border-accent/30 grid place-items-center text-accent2 text-xl font-semibold overflow-hidden">
-          ${p.avatarUrl ? `<img src="${p.avatarUrl}" alt="" class="w-full h-full object-cover" />` : p.initials}
+          ${p.avatarUrl ? `<img src="${escapeHtml(p.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHtml(p.initials)}
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <p class="text-lg font-semibold text-tx">${p.fullName}</p>
+            <p class="text-lg font-semibold text-tx">${escapeHtml(p.fullName)}</p>
             <span class="badge badge-ok"><i class="ti ti-shield-check text-xs"></i> Administrator</span>
           </div>
-          <p class="text-sm text-tx2">${p.email}</p>
+          <p class="text-sm text-tx2">${escapeHtml(p.email)}</p>
         </div>
       </div>
       <div>
@@ -57,13 +57,13 @@ if (authUser) {
     <div class="card max-w-md">
       <h2 class="text-sm font-semibold text-tx mb-4">Basic information</h2>
       <dl class="space-y-3 text-sm mb-4">
-        <div class="flex justify-between"><dt class="text-tx2">Full name</dt><dd class="text-tx">${p.fullName}</dd></div>
-        <div class="flex justify-between items-center"><dt class="text-tx2">Email</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${p.email}</span></dd></div>
+        <div class="flex justify-between"><dt class="text-tx2">Full name</dt><dd class="text-tx">${escapeHtml(p.fullName)}</dd></div>
+        <div class="flex justify-between items-center"><dt class="text-tx2">Email</dt><dd><span class="badge badge-neutral"><i class="ti ti-lock text-xs"></i> ${escapeHtml(p.email)}</span></dd></div>
       </dl>
       <div class="pt-3 border-t border-bord">
         <label class="label">Mobile</label>
         <div class="flex gap-2">
-          <input id="phone-input" class="input" value="${p.phone || ''}" placeholder="+880 1XXX-XXXXXX" />
+          <input id="phone-input" class="input" value="${escapeHtml(p.phone || '')}" placeholder="+880 1XXX-XXXXXX" />
           <button id="save-phone-btn" class="btn btn-secondary text-xs shrink-0">Save</button>
         </div>
       </div>
@@ -101,7 +101,7 @@ if (authUser) {
     try {
       const dataUrl = await fileToUploadDataUrl(file);
       const { avatarUrl } = await api.post('/profile/photo', { dataUrl });
-      document.getElementById('profile-avatar').innerHTML = `<img src="${avatarUrl}" alt="" class="w-full h-full object-cover" />`;
+      document.getElementById('profile-avatar').innerHTML = `<img src="${escapeHtml(avatarUrl)}" alt="" class="w-full h-full object-cover" />`;
       updateTopbarAvatar(avatarUrl);
       showToast('Profile photo updated.', 'ok');
     } catch (err) {
@@ -134,7 +134,7 @@ if (authUser) {
   const sqSelect = document.getElementById('sq-select');
   const sqCustom = document.getElementById('sq-custom');
   api.get('/security-questions').then(({ questions }) => {
-    sqSelect.innerHTML = questions.map((q) => `<option value="${q.id}">${q.text}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
+    sqSelect.innerHTML = questions.map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
   });
   sqSelect.addEventListener('change', () => sqCustom.classList.toggle('hidden', sqSelect.value !== 'custom'));
 

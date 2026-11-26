@@ -15,179 +15,833 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api } from '../shared/api.js';
-import { showToast } from '../shared/toast.js';
+import { api, escapeHtml } from '../shared/api.js';
+import { confirmDialog, showToast, openModal } from '../shared/ui.js';
 
 const user = await guard('admin');
 if (user) {
   mountSidebar('admin');
-  await mountTopbar(user, { title: 'Users' });
+  await mountTopbar(user, { title: 'User Management' });
   const content = document.getElementById('page-content');
   let role = 'student';
   const urlParams = new URLSearchParams(window.location.search);
+  let isPendingFilter = urlParams.get('filter') === 'pending';
+  let isLockedFilter = urlParams.get('filter') === 'locked';
+  if (isPendingFilter) {
+    role = 'student';
+  }
 
   content.innerHTML = `
-    <div class="card">
-      <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <div class="flex gap-5">
-          <button data-role="student" class="tab-btn role-tab">Students</button>
-          <button data-role="teacher" class="tab-btn role-tab">Teachers</button>
+    <!-- Top Action Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="text-base font-semibold text-tx">User Accounts & Access Control</h2>
+        <p class="text-xs text-tx3">Provision institutional users, review student ID cards, reset credentials, and manage administrative privileges.</p>
+      </div>
+      <button id="add-user-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5">
+        <i class="ti ti-user-plus text-sm"></i>
+        <span>Add New User</span>
+      </button>
+    </div>
+
+    <!-- Filter Card -->
+    <div class="card p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2 border-b border-bord pb-2 w-full sm:w-auto">
+          <button data-role="student" class="tab-btn role-tab ${role === 'student' && !isPendingFilter && !isLockedFilter ? 'active' : ''} font-medium text-xs">Students</button>
+          <button data-role="teacher" class="tab-btn role-tab ${role === 'teacher' && !isLockedFilter ? 'active' : ''} font-medium text-xs">Teachers</button>
+          <button data-role="admin" class="tab-btn role-tab ${role === 'admin' && !isLockedFilter ? 'active' : ''} font-medium text-xs">Administrators</button>
+          <div class="h-4 w-px bg-bord mx-1 hidden sm:block"></div>
+          <button id="pending-filter-chip" class="tab-btn font-medium text-xs flex items-center gap-1.5 transition-all ${isPendingFilter ? 'active text-warn border-b-2 border-warn' : 'text-tx3 hover:text-tx'}">
+            <i class="ti ti-id text-xs"></i>
+            <span>Pending Verification</span>
+            <span id="pending-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-warn/20 text-warn border border-warn/30">0</span>
+          </button>
+          <button id="locked-filter-chip" class="tab-btn font-medium text-xs flex items-center gap-1.5 transition-all ${isLockedFilter ? 'active text-rose-600 border-b-2 border-rose-600' : 'text-tx3 hover:text-tx'}">
+            <i class="ti ti-lock text-xs"></i>
+            <span>Locked Accounts</span>
+            <span id="locked-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-600/20 text-rose-600 border border-rose-600/30">0</span>
+          </button>
         </div>
         <div class="relative w-full max-w-xs">
-          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
-          <input id="search-input" class="input pl-9" placeholder="Search by name or ID" value="${urlParams.get('q') || ''}" />
+          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3 text-xs"></i>
+          <input id="search-input" class="input pl-8 py-1.5 text-xs w-full" placeholder="Search by name, email, or ID..." value="${urlParams.get('q') || ''}" />
         </div>
       </div>
-      <div id="filters" class="flex flex-wrap items-center gap-3 border-t border-bord pt-4">
-        <select id="dept-select" class="input max-w-[180px]"><option value="">All departments</option></select>
+
+      <div id="filters" class="flex flex-wrap items-center gap-3 pt-2 text-xs">
+        <select id="dept-select" class="input max-w-[180px] py-1 text-xs"><option value="">All departments</option></select>
         <div id="batch-wrap">
-          <select id="batch-select" class="input max-w-[180px]"><option value="">All batches</option></select>
+          <select id="batch-select" class="input max-w-[180px] py-1 text-xs"><option value="">All batches</option></select>
         </div>
-        <button id="filter-clear" class="btn btn-ghost text-xs"><i class="ti ti-filter-off"></i> Clear filters</button>
+        <button id="filter-clear" class="btn btn-ghost text-xs text-tx3 hover:text-tx flex items-center gap-1 py-1">
+          <i class="ti ti-filter-off"></i> Clear filters
+        </button>
       </div>
     </div>
-    <div id="users-table" class="card overflow-x-auto"></div>`;
+
+    <!-- Users Table Card -->
+    <div id="users-table" class="card p-0 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
+              <th class="py-3 px-4">User</th>
+              <th class="py-3 px-4 w-28">Identifier</th>
+              <th class="py-3 px-4 w-44">Department / Info</th>
+              <th class="py-3 px-4 w-32">ID Verification</th>
+              <th class="py-3 px-4 w-32">Account Status</th>
+              <th class="py-3 px-4 w-28">Security</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody" class="divide-y divide-bord">
+            <tr>
+              <td colspan="7" class="py-8 text-center text-tx3">
+                <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+                <span>Loading users...</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
 
   const deptSelect = document.getElementById('dept-select');
   const batchSelect = document.getElementById('batch-select');
   const batchWrap = document.getElementById('batch-wrap');
+  const tbody = document.getElementById('users-tbody');
+  const addUserBtn = document.getElementById('add-user-btn');
+
+  let availableDepts = ['CSE', 'EEE', 'ECE', 'BBA', 'ENG', 'CIVIL', 'MATH', 'LAW'];
 
   async function loadFacets() {
     try {
       const { departments, batches } = await api.get('/admin/facets');
-      deptSelect.innerHTML = `<option value="">All departments</option>` + departments.map((d) => `<option>${d}</option>`).join('');
-      batchSelect.innerHTML = `<option value="">All batches</option>` + batches.map((b) => `<option>${b}</option>`).join('');
-    } catch (_) { /* non-fatal */ }
+      if (departments && departments.length) {
+        availableDepts = Array.from(new Set([...departments, ...availableDepts])).sort();
+      }
+      deptSelect.innerHTML = `<option value="">All departments</option>` + availableDepts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+      batchSelect.innerHTML = `<option value="">All batches</option>` + (batches || []).map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+    } catch (_) {}
   }
 
+  // Display one-time temporary password in a secure copyable modal
+  function showTempPasswordModal(email, name, tempPassword) {
+    const body = document.createElement('div');
+    body.className = 'space-y-4';
+    body.innerHTML = `
+      <div class="p-3 rounded-lg bg-ok/10 border border-ok/30 text-ok text-xs flex items-center gap-2">
+        <i class="ti ti-circle-check text-base shrink-0"></i>
+        <span>Credentials configured for <strong>${name}</strong> (${email}).</span>
+      </div>
+
+      <div>
+        <label class="label text-[11px] uppercase tracking-wider text-tx3">Generated Temporary Password</label>
+        <div class="flex items-center gap-2 mt-1">
+          <input id="one-time-pw" type="text" readonly value="${tempPassword}" class="input font-mono text-sm tracking-wider font-semibold text-accent2 bg-bg select-all" />
+          <button id="copy-pw-btn" class="btn btn-secondary text-xs px-3 py-2 flex items-center gap-1.5 shrink-0" title="Copy to clipboard">
+            <i class="ti ti-copy text-sm"></i>
+            <span>Copy</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-lg bg-warn/10 border border-warn/30 text-warn text-[11px] leading-relaxed flex items-start gap-2">
+        <i class="ti ti-alert-triangle text-base shrink-0 mt-0.5"></i>
+        <div>
+          <strong class="font-semibold block mb-0.5">One-Time Display Warning:</strong>
+          This password will <strong>never be shown again</strong>. Please securely copy and share it with the user. The user will be required to change it on their first login.
+        </div>
+      </div>
+    `;
+
+    const copyBtn = body.querySelector('#copy-pw-btn');
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(tempPassword);
+      copyBtn.innerHTML = '<i class="ti ti-check text-sm text-ok"></i> <span>Copied!</span>';
+      setTimeout(() => {
+        copyBtn.innerHTML = '<i class="ti ti-copy text-sm"></i> <span>Copy</span>';
+      }, 2000);
+      showToast('Temporary password copied to clipboard.', 'success');
+    });
+
+    openModal({
+      title: 'Temporary User Credentials',
+      bodyHtmlOrNode: body,
+      submitText: 'Done',
+      onSubmit: async ({ close }) => {
+        close();
+      },
+    });
+  }
+
+  // "+ Add User" Modal
+  addUserBtn.addEventListener('click', () => {
+    const body = document.createElement('div');
+    body.className = 'space-y-3 text-xs';
+
+    body.innerHTML = `
+      <div>
+        <label class="label text-[11px]">User Role <span class="text-danger">*</span></label>
+        <select id="nu-role" class="input text-xs">
+          <option value="student" ${role === 'student' ? 'selected' : ''}>Student</option>
+          <option value="teacher" ${role === 'teacher' ? 'selected' : ''}>Teacher</option>
+          <option value="admin" ${role === 'admin' ? 'selected' : ''}>Administrator</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="label text-[11px]">Full Name <span class="text-danger">*</span></label>
+        <input id="nu-name" class="input text-xs" placeholder="e.g. John Doe" required />
+      </div>
+
+      <div>
+        <label class="label text-[11px]">Email Address <span class="text-danger">*</span></label>
+        <input id="nu-email" type="email" class="input text-xs" placeholder="e.g. user@slothive.edu" required />
+      </div>
+
+      <div id="nu-dept-wrap">
+        <label class="label text-[11px]">Department <span class="text-danger">*</span></label>
+        <select id="nu-dept" class="input text-xs">
+          ${availableDepts.map((d) => `<option value="${d}">${d}</option>`).join('')}
+        </select>
+      </div>
+
+      <!-- Student Fields -->
+      <div id="nu-student-fields" class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="label text-[11px]">Student ID <span class="text-danger">*</span></label>
+          <input id="nu-code" class="input text-xs font-mono" placeholder="e.g. 2024-1-60-001" />
+        </div>
+        <div>
+          <label class="label text-[11px]">Batch</label>
+          <input id="nu-batch" class="input text-xs font-mono" placeholder="e.g. 28" value="28" />
+        </div>
+      </div>
+
+      <!-- Teacher Fields -->
+      <div id="nu-teacher-fields" class="grid grid-cols-2 gap-2 hidden">
+        <div>
+          <label class="label text-[11px]">Teacher Code</label>
+          <input id="nu-tcode" class="input text-xs font-mono" placeholder="e.g. TCH-042" />
+        </div>
+        <div>
+          <label class="label text-[11px]">Designation</label>
+          <input id="nu-desig" class="input text-xs" placeholder="e.g. Lecturer" />
+        </div>
+      </div>
+
+      <div>
+        <label class="label text-[11px]">Initial Account Status</label>
+        <select id="nu-status" class="input text-xs">
+          <option value="active">Active (Permit login immediately)</option>
+          <option value="deactivated">Deactivated (Blocked)</option>
+        </select>
+      </div>
+    `;
+
+    const roleSelect = body.querySelector('#nu-role');
+    const studentFields = body.querySelector('#nu-student-fields');
+    const teacherFields = body.querySelector('#nu-teacher-fields');
+    const deptWrap = body.querySelector('#nu-dept-wrap');
+
+    function syncRoleFields() {
+      const selected = roleSelect.value;
+      studentFields.classList.toggle('hidden', selected !== 'student');
+      teacherFields.classList.toggle('hidden', selected !== 'teacher');
+      deptWrap.classList.toggle('hidden', selected === 'admin');
+    }
+
+    roleSelect.addEventListener('change', syncRoleFields);
+    syncRoleFields();
+
+    openModal({
+      title: 'Provision New User Account',
+      bodyHtmlOrNode: body,
+      submitText: 'Create User',
+      onSubmit: async ({ setError, setLoading, close }) => {
+        const selectedRole = roleSelect.value;
+        const name = body.querySelector('#nu-name').value.trim();
+        const email = body.querySelector('#nu-email').value.trim();
+        const department = body.querySelector('#nu-dept').value.trim();
+        const studentCode = body.querySelector('#nu-code').value.trim();
+        const batch = body.querySelector('#nu-batch').value.trim();
+        const teacherCode = body.querySelector('#nu-tcode').value.trim();
+        const designation = body.querySelector('#nu-desig').value.trim();
+        const status = body.querySelector('#nu-status').value;
+
+        if (!name) {
+          setError('Full name is required.');
+          return false;
+        }
+        if (!email) {
+          setError('Email address is required.');
+          return false;
+        }
+        if (selectedRole === 'student' && !studentCode) {
+          setError('Student ID is required for student accounts.');
+          return false;
+        }
+
+        setLoading(true);
+        try {
+          const res = await api.post('/admin/users/create', {
+            role: selectedRole,
+            name,
+            email,
+            department: selectedRole !== 'admin' ? department : null,
+            studentCode: selectedRole === 'student' ? studentCode : null,
+            batch: selectedRole === 'student' ? batch : null,
+            teacherCode: selectedRole === 'teacher' ? teacherCode : null,
+            designation: selectedRole === 'teacher' ? designation : null,
+            status,
+          });
+
+          close();
+          showToast('User created successfully.', 'success');
+          load();
+
+          if (res.temporaryPassword) {
+            showTempPasswordModal(email, name, res.temporaryPassword);
+          }
+        } catch (err) {
+          setError(err.message || 'Failed to create user account.');
+          setLoading(false);
+        }
+      },
+    });
+  });
+
   async function load() {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" class="py-8 text-center text-tx3">
+          <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
+          <span>Loading users...</span>
+        </td>
+      </tr>
+    `;
+
     const search = document.getElementById('search-input').value.trim();
     const params = new URLSearchParams({ role });
+    if (isPendingFilter) params.set('filter', 'pending');
+    if (isLockedFilter) params.set('filter', 'locked');
     if (search) params.set('search', search);
-    if (deptSelect.value) params.set('department', deptSelect.value);
+    if (deptSelect.value && role !== 'admin') params.set('department', deptSelect.value);
     if (role === 'student' && batchSelect.value) params.set('batch', batchSelect.value);
-    const { users } = await api.get('/admin/users?' + params.toString());
-    const wrap = document.getElementById('users-table');
 
-    wrap.innerHTML = `
-      <table class="data">
-        <thead><tr>
-          <th>Name</th><th>ID</th><th>Email</th>
-          <th>${role === 'student' ? 'Batch / Dept' : 'Department'}</th>
-          <th>Status</th><th></th>
-        </tr></thead>
-        <tbody>
-          ${users.map((u) => `
-            <tr>
-              <td class="text-tx font-medium">${u.name}</td>
-              <td class="text-tx2 font-mono text-xs">${u.code}</td>
-              <td class="text-tx2">${u.email}</td>
-              <td class="text-tx2">${role === 'student' ? `${u.batch} / ${u.department}` : u.department}</td>
-              <td><span class="chip ${u.status === 'active' ? 'chip-ok' : 'chip-danger'} capitalize">${u.status}</span></td>
-              <td class="text-right whitespace-nowrap">
-                <button data-edit="${u.id}" data-name="${u.name}" data-email="${u.email}" data-code="${u.code}"
-                  ${u.batch ? `data-batch="${u.batch}"` : ''} data-dept="${u.department}"
-                  ${u.designation ? `data-designation="${u.designation}"` : ''} class="btn btn-secondary text-xs">Edit</button>
-                <button data-toggle="${u.id}" data-status="${u.status}" class="btn ${u.status === 'active' ? 'btn-danger' : 'btn-secondary'} text-xs">
-                  ${u.status === 'active' ? 'Deactivate' : 'Activate'}
-                </button>
-              </td>
-            </tr>`).join('') || `<tr><td colspan="6" class="py-8 text-center text-tx3">No users found.</td></tr>`}
-        </tbody>
-      </table>`;
+    try {
+      const { users, pendingCount, lockedCount } = await api.get('/admin/users?' + params.toString());
 
-    wrap.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => openEditModal(btn)));
-    wrap.querySelectorAll('[data-toggle]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const newStatus = btn.dataset.status === 'active' ? 'deactivated' : 'active';
-        if (!confirm(`${newStatus === 'active' ? 'Activate' : 'Deactivate'} this account?`)) return;
-        try {
-          await api.patch(`/admin/users/${btn.dataset.toggle}/status`, { status: newStatus });
-          showToast('User status updated.', 'ok');
-          load();
-        } catch (err) { showToast(err.message, 'danger'); }
+      const chipCount = document.getElementById('pending-count-chip');
+      if (chipCount) chipCount.textContent = pendingCount ?? 0;
+
+      const lockedChipCount = document.getElementById('locked-count-chip');
+      if (lockedChipCount) lockedChipCount.textContent = lockedCount ?? 0;
+
+      if (!users || users.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-tx3">No ${isLockedFilter ? 'locked' : (isPendingFilter ? 'pending verification' : role)} accounts found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = '';
+      users.forEach((u) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-card/40 transition-colors align-middle';
+
+        // Account status badge
+        let statusBadge = '';
+        if (u.isLocked || u.status === 'deactivated') {
+          statusBadge = `<span class="chip chip-danger capitalize">${u.status === 'deactivated' ? 'Deactivated' : 'Locked'}</span>`;
+        } else {
+          statusBadge = `<span class="chip chip-ok capitalize">Active</span>`;
+        }
+
+        // ID Verification badge
+        const userRole = u.role || role;
+        let verificationBadge = '';
+        if (userRole === 'student') {
+          if (u.isVerified || u.verificationStatus === 'approved') {
+            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-ok/15 text-ok border border-ok/30"><i class="ti ti-circle-check text-xs"></i> Verified</span>`;
+          } else if (!u.hasIdCard) {
+            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-tx3/15 text-tx3 border border-tx3/30"><i class="ti ti-id-off text-xs"></i> No ID</span>`;
+          } else if (u.verificationStatus === 'rejected') {
+            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-danger/15 text-danger border border-danger/30" title="${u.verificationNote ? `Reason: ${u.verificationNote}` : 'Verification rejected'}"><i class="ti ti-circle-x text-xs"></i> Rejected</span>`;
+          } else {
+            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-warn/15 text-warn border border-warn/30 animate-pulse"><i class="ti ti-clock text-xs"></i> Pending</span>`;
+          }
+        } else {
+          verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-ok/15 text-ok border border-ok/30"><i class="ti ti-check text-xs"></i> Verified</span>`;
+        }
+
+        // Security / Change password indicator
+        let securityIndicator = '<span class="text-tx3 text-[11px]">—</span>';
+        if (u.mustChangePassword) {
+          securityIndicator = `
+            <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-warn/15 text-warn font-mono" title="User must change password on next login">
+              <i class="ti ti-key text-xs"></i> Must Change
+            </span>
+          `;
+        } else if (u.failedAttempts > 0) {
+          securityIndicator = `<span class="text-[11px] font-mono text-warn">${u.failedAttempts} failed login</span>`;
+        }
+
+        // Info / Department column
+        let infoText = u.department || '—';
+        if (userRole === 'student') {
+          infoText = `${u.batch ? `Batch ${u.batch}` : ''} ${u.department ? `· ${u.department}` : ''}`;
+          if (u.noShowCount > 0) {
+            infoText += `<span class="block text-[11px] text-danger font-mono font-medium"><i class="ti ti-alert-triangle text-xs"></i> ${u.noShowCount} No-show${u.noShowCount > 1 ? 's' : ''}</span>`;
+          }
+        } else if (userRole === 'teacher' && u.designation) {
+          infoText = `${u.designation} · ${u.department || ''}`;
+        }
+
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-medium text-tx">${escapeHtml(u.name)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(u.email)}</div>
+          </td>
+          <td class="py-3 px-4 font-mono font-medium text-accent2 whitespace-nowrap">${escapeHtml(u.code || '—')}</td>
+          <td class="py-3 px-4 text-tx2 whitespace-nowrap">${escapeHtml(infoText)}</td>
+          <td class="py-3 px-4 whitespace-nowrap">${verificationBadge}</td>
+          <td class="py-3 px-4 whitespace-nowrap">${statusBadge}</td>
+          <td class="py-3 px-4 whitespace-nowrap">${securityIndicator}</td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+            ${(userRole === 'student' && u.hasIdCard) ? `
+              <button data-review-id="${u.id}" data-name="${escapeHtml(u.name)}" data-email="${escapeHtml(u.email)}" data-code="${escapeHtml(u.code || '')}"
+                data-dept="${escapeHtml(u.department || '')}" data-batch="${escapeHtml(u.batch || '')}" data-status="${escapeHtml(u.verificationStatus || 'pending')}"
+                data-note="${escapeHtml(u.verificationNote || '')}" class="btn btn-secondary text-xs px-2.5 py-1 text-accent2 border-accent2/30 hover:border-accent2 inline-flex items-center gap-1" title="Review Student ID Card">
+                <i class="ti ti-id text-xs"></i>
+                <span>Review ID</span>
+              </button>
+            ` : ''}
+
+            <button data-edit="${u.id}" data-name="${escapeHtml(u.name)}" data-email="${escapeHtml(u.email)}" data-code="${escapeHtml(u.code || '')}"
+              ${u.batch ? `data-batch="${escapeHtml(u.batch)}"` : ''} data-dept="${escapeHtml(u.department || '')}"
+              ${u.designation ? `data-designation="${escapeHtml(u.designation)}"` : ''} class="btn btn-secondary text-xs px-2.5 py-1" title="Edit Profile Details">
+              <i class="ti ti-edit text-xs"></i>
+              <span>Edit</span>
+            </button>
+
+            <!-- Unlock button (shown when locked or failed attempts > 0) -->
+            ${(u.isLocked || u.failedAttempts > 0) ? `
+              <button data-unlock="${u.id}" data-name="${escapeHtml(u.name)}" class="btn btn-secondary text-xs px-2.5 py-1 text-warn border-warn/40 hover:border-warn" title="Unlock account and clear failed login attempts">
+                <i class="ti ti-lock-open text-xs"></i>
+                <span>Unlock</span>
+              </button>
+            ` : ''}
+
+            <!-- Reset password button -->
+            <button data-reset-pw="${u.id}" data-name="${escapeHtml(u.name)}" data-email="${escapeHtml(u.email)}" class="btn btn-secondary text-xs px-2.5 py-1 text-accent2 border-accent2/30 hover:border-accent2" title="Generate new temporary password">
+              <i class="ti ti-refresh text-xs"></i>
+              <span>Reset PW</span>
+            </button>
+
+            <!-- Toggle Status button -->
+            <button data-toggle="${u.id}" data-status="${escapeHtml(u.status)}" data-name="${escapeHtml(u.name)}" class="btn ${u.status === 'active' ? 'btn-danger' : 'btn-secondary'} text-xs px-2.5 py-1">
+              ${u.status === 'active' ? 'Deactivate' : 'Activate'}
+            </button>
+          </td>
+        `;
+
+        tbody.appendChild(tr);
       });
+
+      attachRowActions();
+    } catch (err) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" class="py-8 text-center text-danger">
+            <i class="ti ti-alert-circle text-base inline-block mr-1"></i>
+            <span>${err.message || 'Failed to load users.'}</span>
+          </td>
+        </tr>
+      `;
+      showToast(err.message || 'Failed to load users.', 'error');
+    }
+  }
+
+  function attachRowActions() {
+    // 0. Review ID Card
+    tbody.querySelectorAll('[data-review-id]').forEach((btn) => {
+      btn.addEventListener('click', () => openReviewIdModal(btn));
+    });
+
+    // 1. Edit User
+    tbody.querySelectorAll('[data-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => openEditModal(btn));
+    });
+
+    // 2. Unlock Account
+    tbody.querySelectorAll('[data-unlock]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.dataset.unlock;
+        const targetName = btn.dataset.name;
+
+        const confirmed = await confirmDialog({
+          title: `Unlock Account (${targetName})`,
+          message: `Are you sure you want to unlock this account and reset failed login attempts?`,
+          confirmText: 'Unlock Account',
+          danger: false,
+        });
+
+        if (!confirmed) return;
+
+        try {
+          await api.post(`/admin/users/${targetId}/unlock`);
+          showToast(`Account for ${targetName} unlocked successfully.`, 'success');
+          load();
+        } catch (err) {
+          showToast(err.message || 'Failed to unlock account.', 'error');
+        }
+      });
+    });
+
+    // 3. Reset Password
+    tbody.querySelectorAll('[data-reset-pw]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.dataset.resetPw;
+        const targetName = btn.dataset.name;
+        const targetEmail = btn.dataset.email;
+
+        const confirmed = await confirmDialog({
+          title: `Reset Password (${targetName})`,
+          message: `Are you sure you want to generate a new temporary password for ${targetName}? Any active sessions will be revoked and they will be forced to set a new password on their next login.`,
+          confirmText: 'Generate New Password',
+          danger: true,
+        });
+
+        if (!confirmed) return;
+
+        try {
+          const res = await api.post(`/admin/users/${targetId}/reset-password`);
+          showToast('Password reset successfully.', 'success');
+          load();
+
+          if (res.temporaryPassword) {
+            showTempPasswordModal(targetEmail, targetName, res.temporaryPassword);
+          }
+        } catch (err) {
+          showToast(err.message || 'Failed to reset password.', 'error');
+        }
+      });
+    });
+
+    // 4. Activate / Deactivate
+    tbody.querySelectorAll('[data-toggle]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetId = btn.dataset.toggle;
+        const targetName = btn.dataset.name;
+        const newStatus = btn.dataset.status === 'active' ? 'deactivated' : 'active';
+        const isDeactivating = newStatus === 'deactivated';
+
+        const confirmed = await confirmDialog({
+          title: isDeactivating ? `Deactivate Account (${targetName})` : `Activate Account (${targetName})`,
+          message: isDeactivating
+            ? `Are you sure you want to deactivate ${targetName}? They will be logged out and cannot sign in until reactivated.`
+            : `Are you sure you want to activate ${targetName}?`,
+          confirmText: isDeactivating ? 'Deactivate' : 'Activate',
+          danger: isDeactivating,
+        });
+
+        if (!confirmed) return;
+
+        try {
+          await api.patch(`/admin/users/${targetId}/status`, { status: newStatus });
+          showToast(`User ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully.`, 'success');
+          load();
+        } catch (err) {
+          showToast(err.message || 'Failed to update user status.', 'error');
+        }
+      });
+    });
+  }
+
+  function openReviewIdModal(btn) {
+    const studentId = btn.dataset.reviewId;
+    const studentName = btn.dataset.name;
+    const studentEmail = btn.dataset.email;
+    const studentCode = btn.dataset.code;
+    const studentDept = btn.dataset.dept;
+    const studentBatch = btn.dataset.batch;
+    const currentStatus = btn.dataset.status;
+    const currentNote = btn.dataset.note;
+
+    const idCardUrl = `/api/admin/users/${studentId}/id-card`;
+
+    const body = document.createElement('div');
+    body.className = 'space-y-4 text-xs';
+    body.innerHTML = `
+      <!-- Student Info Summary -->
+      <div class="p-3 rounded-lg bg-card/80 border border-bord grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+        <div><span class="text-tx3 block">Student Name:</span> <strong class="text-tx">${escapeHtml(studentName)}</strong></div>
+        <div><span class="text-tx3 block">Student ID:</span> <span class="font-mono font-medium text-accent2">${escapeHtml(studentCode || '—')}</span></div>
+        <div><span class="text-tx3 block">Department:</span> <span class="text-tx">${escapeHtml(studentDept || '—')} ${studentBatch ? `(Batch ${escapeHtml(studentBatch)})` : ''}</span></div>
+        <div><span class="text-tx3 block">Current Status:</span> <span class="capitalize font-semibold text-tx">${escapeHtml(currentStatus)}</span></div>
+      </div>
+
+      ${currentNote ? `
+        <div class="p-2.5 rounded-lg bg-danger/10 border border-danger/30 text-danger text-[11px] flex items-start gap-1.5">
+          <i class="ti ti-alert-circle text-sm shrink-0 mt-0.5"></i>
+          <div><strong>Previous Rejection Reason:</strong> ${escapeHtml(currentNote)}</div>
+        </div>
+      ` : ''}
+
+      <!-- ID Card Preview Section -->
+      <div class="border border-bord rounded-xl p-3 bg-bg/50 flex flex-col items-center justify-center">
+        <div class="w-full flex justify-between items-center mb-2 text-[11px] text-tx3">
+          <span class="font-medium text-tx2">Uploaded ID Card Document</span>
+          <a href="${idCardUrl}" target="_blank" class="text-accent2 hover:underline inline-flex items-center gap-1 font-medium">
+            <i class="ti ti-external-link"></i> Open Full View
+          </a>
+        </div>
+        <div class="w-full max-h-72 overflow-auto flex items-center justify-center rounded-lg bg-card/60 border border-bord/60 p-2">
+          <img src="${idCardUrl}" alt="Student ID Card Preview" class="max-h-64 max-w-full rounded object-contain shadow-sm"
+               onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'p-4 text-center text-tx3\\'><i class=\\'ti ti-file-text text-3xl mb-1 block text-accent2\\'></i>Document uploaded as PDF or non-image format.<br><a href=\\'${idCardUrl}\\' target=\\'_blank\\' class=\\'btn btn-secondary text-xs mt-2 inline-flex items-center gap-1\\'><i class=\\'ti ti-file-download\\'></i> Open Document In New Tab</a></div>';" />
+        </div>
+      </div>
+
+      <!-- Rejection Reason Input -->
+      <div>
+        <label class="label text-[11px]">Rejection Reason <span class="text-tx3">(Required only if rejecting)</span></label>
+        <textarea id="review-reject-note" class="input text-xs w-full" rows="2" placeholder="State reason for rejection (e.g. ID card image is unclear, invalid ID, expired card)..."></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-bord">
+        <button id="modal-reject-btn" type="button" class="btn btn-danger text-xs px-3.5 py-1.5 flex items-center gap-1.5">
+          <i class="ti ti-x text-xs"></i>
+          <span>Reject ID</span>
+        </button>
+        <button id="modal-approve-btn" type="button" class="btn btn-primary text-xs px-4 py-1.5 flex items-center gap-1.5">
+          <i class="ti ti-check text-xs"></i>
+          <span>Approve & Verify</span>
+        </button>
+      </div>
+    `;
+
+    const modal = openModal({
+      title: `Verify Student ID: ${studentName}`,
+      bodyHtmlOrNode: body,
+      submitText: 'Cancel',
+      onSubmit: async ({ close }) => {
+        close();
+      },
+    });
+
+    const approveBtn = body.querySelector('#modal-approve-btn');
+    const rejectBtn = body.querySelector('#modal-reject-btn');
+    const rejectNoteInput = body.querySelector('#review-reject-note');
+
+    approveBtn.addEventListener('click', async () => {
+      modal.setLoading(true);
+      try {
+        await api.patch(`/admin/users/${studentId}/verify`, { action: 'approve' });
+        showToast(`Student ID card for ${studentName} approved and verified.`, 'success');
+        modal.close();
+        load();
+      } catch (err) {
+        modal.setError(err.message || 'Failed to approve ID card.');
+        modal.setLoading(false);
+      }
+    });
+
+    rejectBtn.addEventListener('click', async () => {
+      const note = rejectNoteInput.value.trim();
+      if (!note) {
+        modal.setError('Please provide a reason for rejecting the ID card.');
+        rejectNoteInput.focus();
+        return;
+      }
+      modal.setLoading(true);
+      try {
+        await api.patch(`/admin/users/${studentId}/verify`, { action: 'reject', note });
+        showToast(`Student ID card for ${studentName} rejected.`, 'info');
+        modal.close();
+        load();
+      } catch (err) {
+        modal.setError(err.message || 'Failed to reject ID card.');
+        modal.setLoading(false);
+      }
     });
   }
 
   function openEditModal(btn) {
     const isStudent = role === 'student';
-    const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 modal-backdrop z-40 grid place-items-center p-4';
-    overlay.innerHTML = `
-      <div class="card w-full max-w-md shadow-hive">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-base font-semibold text-tx">Edit user</h2>
-          <button data-close class="text-tx3 hover:text-tx"><i class="ti ti-x"></i></button>
-        </div>
-        <div class="space-y-3">
-          <div><label class="label">Full name</label><input id="e-name" class="input" value="${btn.dataset.name}" /></div>
-          <div><label class="label">Email</label><input id="e-email" class="input" value="${btn.dataset.email}" /></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="label">${isStudent ? 'Student ID' : 'Teacher ID'}</label><input id="e-code" class="input" value="${btn.dataset.code}" /></div>
-            <div><label class="label">Department</label><input id="e-dept" class="input" value="${btn.dataset.dept}" /></div>
-          </div>
-          ${isStudent ? `
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="label">Batch</label><input id="e-batch" class="input" value="${btn.dataset.batch}" /></div>
-          </div>` : `
-          <div><label class="label">Designation</label><input id="e-desig" class="input" value="${btn.dataset.designation || ''}" /></div>`}
-          <button id="e-save" class="btn btn-primary w-full mt-2">Save changes</button>
-        </div>
-      </div>`;
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
-    overlay.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => overlay.remove()));
-    document.body.appendChild(overlay);
+    const isTeacher = role === 'teacher';
 
-    overlay.querySelector('#e-save').addEventListener('click', async () => {
-      const fullName = overlay.querySelector('#e-name').value.trim();
-      const email = overlay.querySelector('#e-email').value.trim();
-      if (!fullName || !email) return showToast('Name and email are required.', 'warn');
-      const payload = { fullName, email };
-      if (isStudent) {
-        payload.studentCode = overlay.querySelector('#e-code').value.trim();
-        payload.batch = overlay.querySelector('#e-batch').value.trim();
-        payload.department = overlay.querySelector('#e-dept').value.trim();
-      } else {
-        payload.teacherCode = overlay.querySelector('#e-code').value.trim();
-        payload.department = overlay.querySelector('#e-dept').value.trim();
-        payload.designation = overlay.querySelector('#e-desig').value.trim();
-      }
-      try {
-        await api.patch(`/admin/users/${btn.dataset.edit}`, payload);
-        showToast('User updated.', 'ok');
-        overlay.remove();
-        load();
-      } catch (err) { showToast(err.message, 'danger'); }
+    const body = document.createElement('div');
+    body.className = 'space-y-3 text-xs';
+    body.innerHTML = `
+      <div>
+        <label class="label text-[11px]">Full Name <span class="text-danger">*</span></label>
+        <input id="e-name" class="input text-xs" value="${escapeHtml(btn.dataset.name)}" required />
+      </div>
+      <div>
+        <label class="label text-[11px]">Email Address <span class="text-danger">*</span></label>
+        <input id="e-email" type="email" class="input text-xs" value="${escapeHtml(btn.dataset.email)}" required />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="label text-[11px]">${isStudent ? 'Student ID' : (isTeacher ? 'Teacher Code' : 'Admin Code')}</label>
+          <input id="e-code" class="input text-xs font-mono" value="${escapeHtml(btn.dataset.code || '')}" />
+        </div>
+        <div>
+          <label class="label text-[11px]">Department</label>
+          <input id="e-dept" class="input text-xs" value="${escapeHtml(btn.dataset.dept || '')}" />
+        </div>
+      </div>
+      ${isStudent ? `
+      <div>
+        <label class="label text-[11px]">Batch</label>
+        <input id="e-batch" class="input text-xs font-mono" value="${escapeHtml(btn.dataset.batch || '')}" />
+      </div>` : ''}
+      ${isTeacher ? `
+      <div>
+        <label class="label text-[11px]">Designation</label>
+        <input id="e-desig" class="input text-xs" value="${escapeHtml(btn.dataset.designation || '')}" />
+      </div>` : ''}
+    `;
+
+    openModal({
+      title: `Edit User (${escapeHtml(btn.dataset.name)})`,
+      bodyHtmlOrNode: body,
+      submitText: 'Save Changes',
+      onSubmit: async ({ setError, setLoading, close }) => {
+        const fullName = body.querySelector('#e-name').value.trim();
+        const email = body.querySelector('#e-email').value.trim();
+
+        if (!fullName) {
+          setError('Full name is required.');
+          return false;
+        }
+        if (!email) {
+          setError('Email address is required.');
+          return false;
+        }
+
+        const payload = { fullName, email };
+        if (isStudent) {
+          payload.studentCode = body.querySelector('#e-code').value.trim();
+          payload.batch = body.querySelector('#e-batch').value.trim();
+          payload.department = body.querySelector('#e-dept').value.trim();
+        } else if (isTeacher) {
+          payload.teacherCode = body.querySelector('#e-code').value.trim();
+          payload.department = body.querySelector('#e-dept').value.trim();
+          payload.designation = body.querySelector('#e-desig').value.trim();
+        }
+
+        setLoading(true);
+        try {
+          await api.patch(`/admin/users/${btn.dataset.edit}`, payload);
+          showToast('User profile updated successfully.', 'success');
+          close();
+          load();
+        } catch (err) {
+          setError(err.message || 'Failed to update user.');
+          setLoading(false);
+        }
+      },
+    });
+  }
+
+  const pendingChip = document.getElementById('pending-filter-chip');
+  if (pendingChip) {
+    pendingChip.addEventListener('click', () => {
+      isPendingFilter = !isPendingFilter;
+      if (isPendingFilter) isLockedFilter = false;
+      role = 'student';
+      syncTabsState();
+      updateUrlParams();
+      batchWrap.classList.remove('hidden');
+      deptSelect.classList.remove('hidden');
+      load();
+    });
+  }
+
+  const lockedChip = document.getElementById('locked-filter-chip');
+  if (lockedChip) {
+    lockedChip.addEventListener('click', () => {
+      isLockedFilter = !isLockedFilter;
+      if (isLockedFilter) isPendingFilter = false;
+      syncTabsState();
+      updateUrlParams();
+      batchWrap.classList.toggle('hidden', isLockedFilter);
+      deptSelect.classList.toggle('hidden', isLockedFilter);
+      load();
     });
   }
 
   document.querySelectorAll('.role-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       role = btn.dataset.role;
-      document.querySelectorAll('.role-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      isPendingFilter = false;
+      isLockedFilter = false;
+      syncTabsState();
+      updateUrlParams();
       batchWrap.classList.toggle('hidden', role !== 'student');
+      deptSelect.classList.toggle('hidden', role === 'admin');
       batchSelect.value = '';
       load();
     });
   });
-  document.querySelector('[data-role="student"]').classList.add('active');
+
+  function syncTabsState() {
+    document.querySelectorAll('.role-tab').forEach((b) => {
+      b.classList.toggle('active', !isPendingFilter && !isLockedFilter && b.dataset.role === role);
+    });
+    if (pendingChip) {
+      if (isPendingFilter) {
+        pendingChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all active text-warn border-b-2 border-warn';
+      } else {
+        pendingChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all text-tx3 hover:text-tx';
+      }
+    }
+    if (lockedChip) {
+      if (isLockedFilter) {
+        lockedChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all active text-rose-600 border-b-2 border-rose-600';
+      } else {
+        lockedChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all text-tx3 hover:text-tx';
+      }
+    }
+  }
+
+  function updateUrlParams() {
+    const currentUrl = new URL(window.location.href);
+    if (isPendingFilter) {
+      currentUrl.searchParams.set('filter', 'pending');
+    } else if (isLockedFilter) {
+      currentUrl.searchParams.set('filter', 'locked');
+    } else {
+      currentUrl.searchParams.delete('filter');
+    }
+    window.history.replaceState({}, '', currentUrl.toString());
+  }
+
   document.getElementById('search-input').addEventListener('input', () => load());
   deptSelect.addEventListener('change', load);
   batchSelect.addEventListener('change', load);
   document.getElementById('filter-clear').addEventListener('click', () => {
-    deptSelect.value = ''; batchSelect.value = '';
+    deptSelect.value = '';
+    batchSelect.value = '';
     document.getElementById('search-input').value = '';
+    isPendingFilter = false;
+    isLockedFilter = false;
+    syncTabsState();
+    updateUrlParams();
     load();
   });
 
+  syncTabsState();
   loadFacets();
   load();
 }

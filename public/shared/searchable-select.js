@@ -7,6 +7,16 @@
 //   placeholder,
 // }) -> { getValue(), select, clear }
 
+function esc(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 export function mountSearchableSelect({ root, fetcher, onSelect, placeholder = 'Search…' }) {
   root.classList.add('relative');
   root.innerHTML = `
@@ -33,8 +43,8 @@ export function mountSearchableSelect({ root, fetcher, onSelect, placeholder = '
     } else {
       menu.innerHTML = items.map((it) => `
         <button type="button" data-id="${it.id}" class="w-full text-left px-3 py-2 text-sm hover:bg-s2 border-b border-bord last:border-0">
-          <div class="text-tx">${it.label}</div>
-          ${it.sublabel ? `<div class="text-xs text-tx3">${it.sublabel}</div>` : ''}
+          <div class="text-tx">${esc(it.label)}</div>
+          ${it.sublabel ? `<div class="text-xs text-tx3">${esc(it.sublabel)}</div>` : ''}
         </button>`).join('');
       menu.querySelectorAll('button[data-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
