@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
-<body class="flex">
+<body class="flex bg-s3 text-tx">
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
@@ -26,488 +26,289 @@ import { api } from '../shared/api.js';
 import { todayStr } from '../shared/dates.js';
 import { showToast } from '../shared/toast.js';
 
-
 const user = await guard('teacher');
 if (user) {
   mountSidebar('teacher');
   await mountTopbar(user, { title: 'Dashboard' });
   const content = document.getElementById('page-content');
 
-  const [{ rooms }, { bookings }, followUpsRes, counselingRes] = await Promise.all([
+  const [{ rooms }, { bookings }, { sessions }] = await Promise.all([
     api.get('/rooms').catch(() => ({ rooms: [] })),
     api.get('/teacher/bookings').catch(() => ({ bookings: [] })),
-    api.get('/counseling/follow-ups').catch(() => ({ followups: [] })),
-    api.get('/counseling/threads').catch(() => ({ threads: [] })),
+    api.get('/counseling/sessions').catch(() => ({ sessions: [] })),
   ]);
-
-  const followups = followUpsRes?.followups || followUpsRes?.followUps || [];
-  const dueTodayFollowups = followups.filter((f) => f.isDueToday);
-  const overdueFollowups = followups.filter((f) => f.isOverdue);
-  const openFollowups = followups.filter((f) => f.status === 'pending');
-  const urgentFollowups = followups.filter((f) => f.isDueToday || f.isOverdue);
 
   const today = todayStr();
   const allBookings = bookings || [];
   const todaysBookings = allBookings.filter((b) => b.date === today && b.status === 'confirmed');
-  const confirmedBookings = allBookings.filter((b) => b.status === 'confirmed');
   const activeRoomsList = (rooms || []).filter((r) => r.status === 'active');
-  const activeRooms = activeRoomsList.length;
-  const studentsCounseled = new Set(allBookings.map((b) => b.studentName).filter(Boolean)).size;
+  const allSessions = sessions || [];
+  const scheduledConsultations = allSessions.filter((s) => s.status === 'scheduled').length;
+  const pendingRequests = allSessions.filter((s) => s.status === 'requested').length;
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
   const teacherName = user.fullName || 'Faculty Member';
   const teacherCode = user.teacherCode || `TCH-${user.id}`;
   const department = user.department || 'Computer Science & Engineering';
+  const dateLabel = new Date(`${today}T00:00:00`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
   const esc = (s) => (s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
 
+  const slotInfo = (r) => {
+    const slots = r.slots || [];
+    const total = slots.length;
+    const booked = slots.filter((s) => s.status === 'booked').length;
+    const pct = total ? Math.round((booked / total) * 100) : 0;
+    return { total, booked, pct };
+  };
+
+  const TAB_ACTIVE = 'tab-btn active flex items-center gap-1.5 text-xs font-semibold';
+  const TAB_IDLE = 'tab-btn flex items-center gap-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]';
+
   content.innerHTML = `
-
-
-    <!-- 1. Hero Greeting Banner (Inspired by Image 1) -->
-    <div class="card p-6">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-        <!-- Faculty Identity -->
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-lg bg-accent grid place-items-center text-white text-xl font-semibold shrink-0">
-            ${user.avatarUrl ? `<img src="${user.avatarUrl}" class="w-full h-full object-cover rounded-2xl" alt="avatar" />` : teacherName.charAt(0)}
-          </div>
-          <div class="space-y-1">
-            <div class="text-xs font-semibold text-tx3 tracking-wide uppercase">${greeting},</div>
-            <h1 class="text-2xl font-bold text-tx leading-tight tracking-tight">${teacherName}</h1>
-            <div class="flex flex-wrap items-center gap-2 pt-0.5">
-              <span class="badge bg-accent/15 text-accent2 border border-accent/30 tabular-nums font-semibold text-[11px] px-2.5 py-0.5">
-                <i class="ti ti-id"></i> Faculty ID: ${teacherCode}
-              </span>
-              <span class="badge bg-s3 text-tx2 font-medium text-[11px] px-2.5 py-0.5 border border-bord/60">
-                ${department}
-              </span>
-              <span class="badge badge-ok font-semibold text-[11px] px-2.5 py-0.5">
-                <i class="ti ti-check"></i> Faculty Active
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Campus Architectural Art Graphic (Matching Dark Theme Aesthetics) -->
-        <div class="hidden md:flex items-center gap-6">
-          <div class="text-right space-y-1">
-            <span class="badge bg-accent/15 text-accent2 font-semibold text-[11px]">
-              <i class="ti ti-calendar"></i> Academic Term 2026
-            </span>
-            <p class="text-xs text-tx3 tabular-nums">${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</p>
-          </div>
-          <div class="opacity-35 hover:opacity-50 transition-opacity">
-            <svg class="w-44 h-24 text-accent2 shrink-0 select-none pointer-events-none" viewBox="0 0 200 110" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M100 12 C90 12 85 24 85 32 L115 32 C115 24 110 12 100 12 Z" fill="currentColor" fill-opacity="0.3"/>
-              <rect x="98" y="2" width="4" height="10" rx="1" fill="currentColor" fill-opacity="0.7"/>
-              <circle cx="100" cy="2" r="2.5" fill="currentColor"/>
-              <polygon points="65,48 100,28 135,48" fill="currentColor" fill-opacity="0.45"/>
-              <rect x="62" y="48" width="76" height="4" rx="1" fill="currentColor" fill-opacity="0.7"/>
-              <rect x="70" y="52" width="5" height="38" rx="1" fill="currentColor" fill-opacity="0.55"/>
-              <rect x="83" y="52" width="5" height="38" rx="1" fill="currentColor" fill-opacity="0.55"/>
-              <rect x="97" y="52" width="5" height="38" rx="1" fill="currentColor" fill-opacity="0.55"/>
-              <rect x="111" y="52" width="5" height="38" rx="1" fill="currentColor" fill-opacity="0.55"/>
-              <rect x="124" y="52" width="5" height="38" rx="1" fill="currentColor" fill-opacity="0.55"/>
-              <path d="M93 90 L93 68 C93 64 107 64 107 68 L107 90 Z" fill="currentColor" fill-opacity="0.3"/>
-              <rect x="25" y="44" width="40" height="46" rx="2" fill="currentColor" fill-opacity="0.22"/>
-              <rect x="135" y="44" width="40" height="46" rx="2" fill="currentColor" fill-opacity="0.22"/>
-              <rect x="32" y="50" width="8" height="12" rx="1" fill="currentColor" fill-opacity="0.4"/>
-              <rect x="47" y="50" width="8" height="12" rx="1" fill="currentColor" fill-opacity="0.4"/>
-              <rect x="32" y="70" width="8" height="14" rx="1" fill="currentColor" fill-opacity="0.35"/>
-              <rect x="47" y="70" width="8" height="14" rx="1" fill="currentColor" fill-opacity="0.35"/>
-              <rect x="145" y="50" width="8" height="12" rx="1" fill="currentColor" fill-opacity="0.4"/>
-              <rect x="160" y="50" width="8" height="12" rx="1" fill="currentColor" fill-opacity="0.4"/>
-              <rect x="145" y="70" width="8" height="14" rx="1" fill="currentColor" fill-opacity="0.35"/>
-              <rect x="160" y="70" width="8" height="14" rx="1" fill="currentColor" fill-opacity="0.35"/>
-              <rect x="15" y="90" width="170" height="5" rx="1.5" fill="currentColor" fill-opacity="0.6"/>
-              <rect x="8" y="95" width="184" height="4" rx="1" fill="currentColor" fill-opacity="0.4"/>
-              <path d="M12 90 C12 78 20 72 20 65 C20 72 28 78 28 90 Z" fill="currentColor" fill-opacity="0.35"/>
-              <path d="M172 90 C172 78 180 72 180 65 C180 72 188 78 188 90 Z" fill="currentColor" fill-opacity="0.35"/>
-            </svg>
-          </div>
-        </div>
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-semibold tracking-tight text-[#09090B]">Good morning, ${esc(teacherName)}</h1>
+        <p class="mt-1 text-xs text-[#52525B]">Faculty ID ${esc(teacherCode)} · ${esc(department)} · ${esc(dateLabel)}</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="create-room.html" class="btn btn-primary text-xs py-2 px-3">
+          <i class="ti ti-plus"></i> Create Room Slots
+        </a>
+        <a href="bookings.html" class="btn btn-secondary text-xs py-2 px-3">
+          <i class="ti ti-qr-code"></i> Attendance Check-in
+        </a>
       </div>
     </div>
 
-    <!-- 2. Core Actions & Management Launcher Grid (8 Cards with Top Color Bars, Inspired by Image 1) -->
-    <div>
-      <div class="flex items-center justify-between mb-3 px-1">
-        <h2 class="text-sm font-semibold text-tx uppercase tracking-wider flex items-center gap-2">
-          <i class="ti ti-apps text-accent2"></i> Faculty Workspace & Management
-        </h2>
-        <span class="text-xs text-tx3">Direct management of rooms, bookings, attendance & marks</span>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card flex flex-col gap-2 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-medium text-[#52525B]">Today's Sessions</p>
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#3F3F46]">
+            <i class="ti ti-calendar-event text-sm"></i>
+          </span>
+        </div>
+        <p id="kpi-today" class="text-2xl font-semibold tabular-nums text-[#09090B]">${todaysBookings.length}</p>
+        <p class="text-xs text-[#52525B]">confirmed today</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <!-- Card 1: Create Room (Green top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-ok hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-ok/15 text-ok grid place-items-center text-lg">
-                <i class="ti ti-square-plus"></i>
-              </div>
-              <span class="badge badge-ok text-[10px] font-bold">+ New</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Create Room</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Generate new presentation rooms, configure dates, and create slots.</p>
-            </div>
-          </div>
-          <a href="create-room.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-ok hover:bg-ok/10 border-ok/30">
-            <span>Create Session</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
+      <div class="card flex flex-col gap-2 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-medium text-[#52525B]">Active Rooms</p>
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#3F3F46]">
+            <i class="ti ti-door text-sm"></i>
+          </span>
         </div>
+        <p id="kpi-rooms" class="text-2xl font-semibold tabular-nums text-[#09090B]">${activeRoomsList.length}</p>
+        <p class="text-xs text-[#52525B]">open for booking</p>
+      </div>
 
-        <!-- Card 2: My Rooms (Pink top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#ec4899] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#ec4899]/15 text-[#ec4899] grid place-items-center text-lg">
-                <i class="ti ti-door"></i>
-              </div>
-              <span class="badge bg-[#ec4899]/20 text-[#ec4899] text-[10px] font-bold">${activeRooms} Active</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">My Rooms</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Manage your course rooms, set deadlines, and manage blackouts.</p>
-            </div>
-          </div>
-          <a href="rooms.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#ec4899] hover:bg-[#ec4899]/10 border-[#ec4899]/30">
-            <span>Manage Rooms</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
+      <div class="card flex flex-col gap-2 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-medium text-[#52525B]">Office Hours</p>
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#3F3F46]">
+            <i class="ti ti-clock text-sm"></i>
+          </span>
         </div>
+        <p id="kpi-office-hours" class="text-2xl font-semibold tabular-nums text-[#09090B]">${scheduledConsultations}</p>
+        <p class="text-xs text-[#52525B]">scheduled consultations</p>
+      </div>
 
-        <!-- Card 3: Bookings (Amber top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-warn hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-warn/15 text-warn grid place-items-center text-lg">
-                <i class="ti ti-calendar-event"></i>
-              </div>
-              ${todaysBookings.length > 0 ? `<span class="badge badge-warn text-[10px] font-bold">${todaysBookings.length} Today</span>` : `<span class="badge badge-neutral text-[10px]">${confirmedBookings.length} Total</span>`}
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Room Bookings</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">View student bookings, group members, topics, and slot statuses.</p>
-            </div>
-          </div>
-          <a href="bookings.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-warn hover:bg-warn/10 border-warn/30">
-            <span>View Bookings</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
+      <div class="card flex flex-col gap-2 p-5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-medium text-[#52525B]">Pending Requests</p>
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#3F3F46]">
+            <i class="ti ti-clipboard-check text-sm"></i>
+          </span>
         </div>
-
-        <!-- Card 4: Attendance (Lilac / Accent top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-accent2 hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-accent/15 text-accent2 grid place-items-center text-lg">
-                <i class="ti ti-user-check"></i>
-              </div>
-              <span class="badge badge-ok text-[10px]">ID Validated</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Session Attendance</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Manage bookings, student attendance, and slot status in one place.</p>
-            </div>
-          </div>
-          <a href="bookings.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-accent2 hover:bg-accent/10 border-accent/30">
-            <span>Manage Bookings</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 5: Submissions & Rubrics (Violet top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#a855f7] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#a855f7]/15 text-[#a855f7] grid place-items-center text-lg">
-                <i class="ti ti-file-certificate"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">Rubric Scoring</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Review & Rubrics</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Evaluate student versioned submissions, draft, and publish rubric marks.</p>
-            </div>
-          </div>
-          <a href="rooms.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#a855f7] hover:bg-[#a855f7]/10 border-[#a855f7]/30">
-            <span>Review Work</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 6: Counselling Management (Sky Blue top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#38bdf8] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#38bdf8]/15 text-[#38bdf8] grid place-items-center text-lg">
-                <i class="ti ti-message-2"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">${(counselingRes?.threads || []).length} Threads</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Counselling</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Manage 1-on-1 guidance appointments, private notes, and action items.</p>
-            </div>
-          </div>
-          <a href="counseling.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#38bdf8] hover:bg-[#38bdf8]/10 border-[#38bdf8]/30">
-            <span>Counselling Hub</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 7: Faculty Schedule (Teal top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#14b8a6] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#14b8a6]/15 text-[#14b8a6] grid place-items-center text-lg">
-                <i class="ti ti-calendar"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">Weekly Plan</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Timetable & Schedule</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">View calendar timetable, room session slots, and contact hours.</p>
-            </div>
-          </div>
-          <a href="calendar.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#14b8a6] hover:bg-[#14b8a6]/10 border-[#14b8a6]/30">
-            <span>Open Schedule</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 8: History & Archive (Indigo top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#6366f1] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#6366f1]/15 text-[#6366f1] grid place-items-center text-lg">
-                <i class="ti ti-history"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">Archives</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Archive & History</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Past presentation records, evaluation outcomes, and session logs.</p>
-            </div>
-          </div>
-          <a href="history.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#6366f1] hover:bg-[#6366f1]/10 border-[#6366f1]/30">
-            <span>View Archives</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
+        <p id="kpi-pending" class="text-2xl font-semibold tabular-nums text-[#09090B]">${pendingRequests}</p>
+        <p class="text-xs text-[#52525B]">awaiting approval</p>
       </div>
     </div>
 
-    <!-- 3. Two-Column Detailed Breakdown & Academic Summary (Inspired by Image 2) -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      
-      <!-- Left Column: Today's Schedule & Action Items -->
-      <div class="space-y-4">
-        <div class="card space-y-4">
-          <!-- Segmented Tab Header (Image 2 Style) -->
-          <div class="flex items-center justify-between border-b border-bord pb-3">
-            <div class="flex items-center gap-2">
-              <button id="tab-today" class="tab-btn active text-xs font-semibold px-2 py-1 border-b-2 border-accent text-tx">
-                <i class="ti ti-calendar-event mr-1"></i> Today's Schedule ${todaysBookings.length > 0 ? `<span class="badge badge-accent text-[9px] ml-1">${todaysBookings.length}</span>` : ''}
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="lg:col-span-7">
+        <div class="card overflow-hidden">
+          <div class="flex flex-col gap-3 border-b border-[#E4E4E7] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-1">
+              <button id="tab-today" class="${TAB_ACTIVE}">
+                <i class="ti ti-calendar-event"></i> Today's Schedule
+                ${todaysBookings.length ? `<span class="grid h-4 min-w-4 place-items-center rounded-full bg-[#18181B] px-1.5 text-[10px] font-semibold text-white">${todaysBookings.length}</span>` : ''}
               </button>
-              <button id="tab-urgent-fu" class="tab-btn text-xs font-medium px-2 py-1 border-b-2 border-transparent text-tx3 hover:text-tx">
-                <i class="ti ti-alert-triangle mr-1"></i> Urgent Follow-ups ${urgentFollowups.length > 0 ? `<span class="badge badge-danger text-[9px] ml-1">${urgentFollowups.length}</span>` : ''}
-              </button>
-              <button id="tab-utilization" class="tab-btn text-xs font-medium px-2 py-1 border-b-2 border-transparent text-tx3 hover:text-tx">
-                <i class="ti ti-percentage mr-1"></i> Room Utilization
+              <button id="tab-utilization" class="${TAB_IDLE}">
+                <i class="ti ti-percentage"></i> Room Utilization
+                ${activeRoomsList.length ? `<span class="text-[11px] tabular-nums text-[#52525B]">${activeRoomsList.length}</span>` : ''}
               </button>
             </div>
-            <span class="text-[11px] text-tx3 tabular-nums hidden sm:inline">${today}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="create-room.html" class="btn btn-primary text-xs py-1.5 px-3">
+                <i class="ti ti-plus"></i> Create Presentation Room
+              </a>
+              <a href="bookings.html" class="btn btn-secondary text-xs py-1.5 px-3">
+                <i class="ti ti-calendar-event"></i> View All Bookings
+              </a>
+            </div>
           </div>
 
-          <!-- Tab Content 1: Today's Schedule -->
-          <div id="panel-today" class="space-y-3">
-            ${todaysBookings.length === 0 ? `
-              <div class="text-center py-8 space-y-2">
-                <div class="w-11 h-11 rounded-2xl bg-s2 border border-bord grid place-items-center mx-auto text-tx3 text-xl">
-                  <i class="ti ti-calendar-check"></i>
+          <div class="p-5">
+            <div id="panel-today" class="space-y-3">
+              ${todaysBookings.length === 0 ? `
+                <div class="py-10 text-center">
+                  <div class="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#F4F4F5] text-[#52525B]">
+                    <i class="ti ti-calendar-event text-xl"></i>
+                  </div>
+                  <h3 class="mt-3 text-sm font-semibold text-[#09090B]">No presentations scheduled for today</h3>
+                  <p class="mx-auto mt-1 max-w-sm text-xs text-[#52525B]">When a student books a room, it will appear here with its course, room, and time.</p>
+                  <div class="mt-4 flex items-center justify-center gap-2">
+                    <a href="create-room.html" class="btn btn-primary text-xs">
+                      <i class="ti ti-plus"></i> Create Presentation Room
+                    </a>
+                    <a href="bookings.html" class="btn btn-secondary text-xs">
+                      <i class="ti ti-calendar-event"></i> View All Bookings
+                    </a>
+                  </div>
                 </div>
-                <h3 class="text-sm font-semibold text-tx">No Presentations Scheduled for Today</h3>
-                <p class="text-xs text-tx3">All upcoming presentation sessions are on upcoming dates.</p>
-                <div class="pt-2">
-                  <a href="bookings.html" class="btn btn-secondary text-xs inline-flex items-center gap-1.5">
-                    <i class="ti ti-calendar-event"></i> View All Bookings
+              ` : `
+                <div class="space-y-2.5">
+                  ${todaysBookings.map((b) => `
+                    <div class="flex flex-col gap-3 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3.5 transition-colors hover:border-[#D4D4D8] sm:flex-row sm:items-center sm:justify-between">
+                      <div class="min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="text-sm font-semibold text-[#09090B]">${esc(b.studentName)}</span>
+                          <span class="rounded-md border border-[#E4E4E7] bg-white px-2 py-0.5 text-[11px] font-medium text-[#3F3F46]">Room ${esc(b.roomNumber)}</span>
+                          <span class="badge badge-ok text-[10px] uppercase font-bold">Confirmed</span>
+                        </div>
+                        <p class="text-xs text-[#52525B]">${esc(b.courseName)} · <span class="tabular-nums font-medium text-[#3F3F46]">${esc(b.startTime)}-${esc(b.endTime)}</span> · Topic: <span class="font-medium text-[#09090B]">${esc(b.topic || 'General')}</span></p>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <a href="bookings.html" class="btn btn-secondary text-xs py-1 px-2.5">
+                          <i class="ti ti-calendar-event"></i> Manage
+                        </a>
+                        <button data-complete="${b.id}" class="btn btn-primary text-xs py-1 px-2.5">
+                          Complete
+                        </button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+
+            <div id="panel-utilization" class="space-y-3 hidden">
+              ${activeRoomsList.length === 0 ? `
+                <div class="py-10 text-center">
+                  <div class="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[#F4F4F5] text-[#52525B]">
+                    <i class="ti ti-percentage text-xl"></i>
+                  </div>
+                  <h3 class="mt-3 text-sm font-semibold text-[#09090B]">No active rooms yet</h3>
+                  <p class="mx-auto mt-1 max-w-sm text-xs text-[#52525B]">Create a presentation room to track its slot utilization here.</p>
+                  <a href="create-room.html" class="btn btn-primary mt-4 text-xs">
+                    <i class="ti ti-plus"></i> Create Presentation Room
                   </a>
                 </div>
-              </div>
-            ` : `
-              <div class="space-y-2.5">
-                ${todaysBookings.map((b) => `
-                  <div class="flex flex-wrap items-center justify-between gap-3 border border-bord/70 rounded-xl p-3.5 bg-s2/30 hover:border-bordlt transition">
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-2">
-                        <span class="text-sm font-bold text-tx">${esc(b.studentName)}</span>
-                        <span class="badge bg-accent/15 text-accent2 tabular-nums text-[10px]">Room ${esc(b.roomNumber)}</span>
-                        <span class="badge badge-ok text-[10px] uppercase font-bold">Confirmed</span>
+              ` : `
+                <div class="space-y-3">
+                  ${activeRoomsList.map((r) => {
+                    const { total, booked, pct } = slotInfo(r);
+                    return `
+                      <div class="space-y-2 rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span class="font-medium text-[#09090B]">Room ${esc(r.roomNumber)} · ${esc(r.course?.name || 'Untitled course')}</span>
+                          <span class="tabular-nums font-semibold text-[#3F3F46]">${booked}/${total} slots (${pct}%)</span>
+                        </div>
+                        <div class="h-2 overflow-hidden rounded-full bg-[#E4E4E7]">
+                          <div class="h-full rounded-full bg-[#18181B] transition-all duration-300" style="width:${pct}%"></div>
+                        </div>
+                        <p class="text-[11px] text-[#52525B]">${esc(r.date)} · ${esc(r.startTime)}-${esc(r.endTime)}</p>
                       </div>
-                      <p class="text-xs text-tx3">${esc(b.courseName)} · <span class="tabular-nums text-accent2 font-medium">${esc(b.startTime)}-${esc(b.endTime)}</span> · Topic: <span class="text-tx font-medium">${esc(b.topic || 'General')}</span></p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <a href="bookings.html" class="btn btn-secondary text-xs py-1 px-2.5 text-accent2 border-accent2/30" title="Manage Bookings">
-                        <i class="ti ti-calendar-event"></i> Manage
-                      </a>
-                      <button data-complete="${b.id}" class="btn btn-primary text-xs py-1 px-2.5" title="Mark Complete">
-                        Complete
-                      </button>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            `}
-          </div>
-
-          <!-- Tab Content 2: Urgent Follow-ups Widget -->
-          <div id="panel-urgent-fu" class="space-y-3 hidden">
-            ${urgentFollowups.length === 0 ? `
-              <div class="p-4 bg-s2/40 rounded-xl text-xs text-tx3 flex items-center gap-2.5 border border-bord/60">
-                <i class="ti ti-circle-check text-ok text-lg shrink-0"></i>
-                <span>No urgent counselling follow-ups due today or overdue. (${openFollowups.length} total pending follow-ups)</span>
-              </div>
-            ` : `
-              <div class="space-y-2.5">
-                ${urgentFollowups.map((f) => `
-                  <div class="flex flex-wrap items-center justify-between gap-3 border ${f.isOverdue ? 'border-danger/30 bg-danger/5' : 'border-warn/30 bg-warn/5'} rounded-xl p-3.5">
-                    <div class="space-y-1">
-                      <div class="flex items-center gap-2">
-                        <span class="font-medium text-sm text-tx">${esc(f.subject)}</span>
-                        ${f.isOverdue ? `<span class="badge badge-danger text-[10px] uppercase font-bold">OVERDUE (${f.daysOverdue}d)</span>` : `<span class="badge badge-warn text-[10px] uppercase font-bold">DUE TODAY</span>`}
-                        <span class="text-xs text-accent2 tabular-nums font-semibold">${esc(f.studentCode || f.studentName)}</span>
-                      </div>
-                      <p class="text-xs text-tx3">Target: ${f.dueDate || 'No date'} · Priority: <span class="capitalize font-semibold text-tx2">${f.priority}</span> ${f.description ? `· ${esc(f.description)}` : ''}</p>
-                    </div>
-                    <button data-resolve-fu="${f.followupId}" class="btn btn-secondary text-xs px-2.5 py-1 text-ok hover:bg-ok/10 border-ok/30">
-                      <i class="ti ti-check"></i> Mark Resolved
-                    </button>
-                  </div>
-                `).join('')}
-              </div>
-            `}
-            <div class="pt-2 text-right">
-              <a href="counseling.html" class="text-xs text-accent2 hover:underline">Manage All Counselling Follow-ups -></a>
+                    `;
+                  }).join('')}
+                </div>
+              `}
             </div>
-          </div>
-
-          <!-- Tab Content 3: Room Utilization -->
-          <div id="panel-utilization" class="space-y-3 hidden">
-            ${activeRoomsList.length === 0 ? `<p class="text-xs text-tx3 text-center py-6">No active presentation rooms created yet.</p>` : `
-              <div class="space-y-3">
-                ${activeRoomsList.map((r) => {
-                  const total = (r.slots || []).length || 1;
-                  const booked = (r.slots || []).filter((s) => s.status === 'booked').length;
-                  const pct = Math.round((booked / total) * 100);
-                  return `
-                    <div class="p-3 bg-s2/30 rounded-xl border border-bord/60 space-y-1.5">
-                      <div class="flex justify-between items-center text-xs">
-                        <span class="font-medium text-tx">Room ${r.roomNumber} · ${r.course.code || r.course.name}</span>
-                        <span class="tabular-nums text-accent2 font-bold">${booked}/${total} slots (${pct}%)</span>
-                      </div>
-                      <div class="h-2 bg-s3 rounded-full overflow-hidden">
-                        <div class="h-full bg-accent2 transition-all duration-300" style="width:${pct}%"></div>
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-            `}
-          </div>
-
-        </div>
-      </div>
-
-      <!-- Right Column: Faculty Workload & Session Summary (Image 2 Right Style) -->
-      <div class="space-y-4">
-        <div class="card space-y-4">
-          <div class="flex items-center justify-between border-b border-bord pb-3">
-            <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
-              <i class="ti ti-chart-pie text-accent2"></i> Faculty Workload & Session Summary
-            </h2>
-            <span class="badge bg-s2 text-tx3 text-[10px] tabular-nums">Current Standing</span>
-          </div>
-
-          <!-- Clean Two-Column Metric Breakdown Table (Image 2 Style) -->
-          <div class="divide-y divide-bord/50 text-xs">
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Active Presentation Rooms:</span>
-              <span class="text-tx tabular-nums font-bold text-sm">${activeRooms}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Today's Scheduled Sessions:</span>
-              <span class="text-accent2 tabular-nums font-bold text-sm">${todaysBookings.length}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Total Confirmed Bookings:</span>
-              <span class="text-tx tabular-nums font-bold text-sm">${confirmedBookings.length}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Distinct Students Counseled:</span>
-              <span class="text-ok tabular-nums font-bold text-sm">${studentsCounseled}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Active Counselling Threads:</span>
-              <span class="text-accent2 tabular-nums font-bold text-sm">${(counselingRes.threads || []).length}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Pending Follow-up Action Items:</span>
-              <span class="tabular-nums font-bold text-sm ${openFollowups.length > 0 ? 'text-warn' : 'text-tx3'}">${openFollowups.length}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Overdue Follow-ups:</span>
-              <span class="tabular-nums font-bold text-sm ${overdueFollowups.length > 0 ? 'text-danger' : 'text-tx3'}">${overdueFollowups.length}</span>
-            </div>
-          </div>
-
-          <!-- Bottom Action Buttons -->
-          <div class="pt-2 flex items-center gap-2">
-            <a href="rooms.html" class="btn btn-secondary text-xs flex-1 justify-between py-2 px-3 hover:border-bordlt">
-              <span>View All Rooms</span>
-              <i class="ti ti-arrow-right"></i>
-            </a>
-            <a href="create-room.html" class="btn btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shrink-0">
-              <i class="ti ti-plus"></i> Create Room
-            </a>
           </div>
         </div>
       </div>
 
+      <div class="lg:col-span-5">
+        <div class="card overflow-hidden">
+          <div class="flex items-center justify-between gap-3 border-b border-[#E4E4E7] px-5 py-4">
+            <div class="flex items-center gap-2.5">
+              <div class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F4F4F5] text-[#18181B]">
+                <i class="ti ti-building text-sm"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-sm font-semibold text-[#09090B]">Active Presentation Rooms</h2>
+                <p class="text-xs text-[#52525B]">Live room utilization</p>
+              </div>
+            </div>
+            <a href="rooms.html" class="shrink-0 text-xs font-medium text-[#52525B] transition-colors hover:text-[#09090B]">View all</a>
+          </div>
+
+          <div class="divide-y divide-[#E4E4E7]">
+            ${activeRoomsList.length === 0 ? `
+              <div class="px-5 py-12 text-center">
+                <div class="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[#F4F4F5] text-[#52525B]">
+                  <i class="ti ti-building text-lg"></i>
+                </div>
+                <h3 class="mt-3 text-sm font-semibold text-[#09090B]">No active presentation rooms</h3>
+                <p class="mx-auto mt-1 max-w-xs text-xs text-[#52525B]">Create a room to start booking and tracking presentation slots.</p>
+                <a href="create-room.html" class="btn btn-primary mt-4 text-xs">
+                  <i class="ti ti-plus"></i> Create Room Slots
+                </a>
+              </div>
+            ` : activeRoomsList.map((r) => {
+              const { total, booked, pct } = slotInfo(r);
+              return `
+                <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-sm font-semibold text-[#09090B]">${esc(r.course?.name || 'Untitled course')}</span>
+                      ${r.course?.code ? `<span class="text-xs text-[#52525B]">${esc(r.course.code)}</span>` : ''}
+                      <span class="rounded-md border border-[#E4E4E7] bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-medium text-[#3F3F46]">Room ${esc(r.roomNumber)}</span>
+                    </div>
+                    <p class="text-xs text-[#52525B]">${esc(r.date)} · ${esc(r.startTime)}–${esc(r.endTime)}</p>
+                  </div>
+                  <div class="flex w-full flex-col gap-2 sm:w-56">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span class="text-[#52525B]">${total ? `${booked} / ${total} slots booked` : 'No slots defined'}</span>
+                      <span class="font-medium tabular-nums text-[#09090B]">${pct}%</span>
+                    </div>
+                    <div class="h-2 overflow-hidden rounded-full bg-[#E4E4E7]">
+                      <div class="h-full rounded-full bg-[#18181B] transition-all duration-300" style="width:${pct}%"></div>
+                    </div>
+                    <a href="bookings.html?room=${encodeURIComponent(r.id)}" class="inline-flex items-center justify-between gap-2 rounded-md border border-[#E4E4E7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#F4F4F5]">
+                      Open <i class="ti ti-arrow-right"></i>
+                    </a>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
     </div>
   `;
 
-
-
-  // Wire up tabs for the schedule card
   const tabToday = content.querySelector('#tab-today');
-  const tabUrgentFu = content.querySelector('#tab-urgent-fu');
   const tabUtil = content.querySelector('#tab-utilization');
   const panelToday = content.querySelector('#panel-today');
-  const panelUrgentFu = content.querySelector('#panel-urgent-fu');
   const panelUtil = content.querySelector('#panel-utilization');
 
   function switchTab(activeBtn, activePanel) {
-    [tabToday, tabUrgentFu, tabUtil].forEach((btn) => {
-      btn.className = 'tab-btn text-xs font-medium px-2 py-1 border-b-2 border-transparent text-tx3 hover:text-tx';
-    });
-    [panelToday, panelUrgentFu, panelUtil].forEach((panel) => panel.classList.add('hidden'));
-
-    activeBtn.className = 'tab-btn active text-xs font-semibold px-2 py-1 border-b-2 border-accent text-tx';
+    [tabToday, tabUtil].forEach((btn) => { btn.className = TAB_IDLE; });
+    [panelToday, panelUtil].forEach((panel) => panel.classList.add('hidden'));
+    activeBtn.className = TAB_ACTIVE;
     activePanel.classList.remove('hidden');
   }
 
   tabToday.addEventListener('click', () => switchTab(tabToday, panelToday));
-  tabUrgentFu.addEventListener('click', () => switchTab(tabUrgentFu, panelUrgentFu));
   tabUtil.addEventListener('click', () => switchTab(tabUtil, panelUtil));
 
-  // Event handler for Complete button
   content.querySelectorAll('[data-complete]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       btn.disabled = true;
@@ -521,23 +322,7 @@ if (user) {
       }
     });
   });
-
-  // Event handler for Resolve follow-up button
-  content.querySelectorAll('[data-resolve-fu]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        await api.patch(`/counseling/follow-ups/${btn.dataset.resolveFu}/resolve`);
-        showToast('Follow-up marked resolved.', 'ok');
-        setTimeout(() => location.reload(), 600);
-      } catch (err) {
-        showToast(err.message || 'Failed to resolve follow-up.', 'err');
-        btn.disabled = false;
-      }
-    });
-  });
 }
 </script>
 </body>
 </html>
-
