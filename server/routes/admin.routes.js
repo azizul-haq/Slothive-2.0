@@ -3247,7 +3247,7 @@ router.patch('/api/admin/rooms-catalog/:id/maintenance', handle(async (req, res)
 }, 'Failed to toggle catalog room maintenance.'));
 
 // DELETE /api/admin/rooms-catalog/:id (Archive)
-router.delete('/api/admin/rooms-catalog/:id', handle(async (req, res) => {
+router.del('/api/admin/rooms-catalog/:id', handle(async (req, res) => {
   if (!requireRole(req, res, ['admin'])) return;
   const id = parseInt(req.params.id, 10);
   if (isNaN(id) || id <= 0) return sendError(res, 400, 'Invalid room ID.');

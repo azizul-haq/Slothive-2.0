@@ -283,7 +283,7 @@ router.post('/api/counseling/availability', handle(async (req, res) => {
   sendJson(res, 201, { availabilityId });
 }, 'Failed to set availability.'));
 
-router.delete('/api/counseling/availability/:id', handle(async (req, res) => {
+router.del('/api/counseling/availability/:id', handle(async (req, res) => {
   if (!requireRole(req, res, ['teacher'])) return;
   const aid = Number(req.params.id);
 
@@ -321,7 +321,7 @@ router.post('/api/counseling/unavailable-dates', handle(async (req, res) => {
   sendJson(res, 201, { unavailableId });
 }, 'Failed to add unavailable date.'));
 
-router.delete('/api/counseling/unavailable-dates/:id', handle(async (req, res) => {
+router.del('/api/counseling/unavailable-dates/:id', handle(async (req, res) => {
   if (!requireRole(req, res, ['teacher'])) return;
   const uid = Number(req.params.id);
 

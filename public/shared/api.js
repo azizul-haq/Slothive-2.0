@@ -55,6 +55,7 @@ export const api = {
   put: (path, body, opts) => apiFetch(path, { ...opts, method: 'PUT', body }),
   patch: (path, body, opts) => apiFetch(path, { ...opts, method: 'PATCH', body }),
   del: (path, opts) => apiFetch(path, { ...opts, method: 'DELETE' }),
+  delete: (path, opts) => apiFetch(path, { ...opts, method: 'DELETE' }),
 };
 
 export function escapeHtml(str) {

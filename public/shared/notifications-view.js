@@ -72,7 +72,7 @@ export async function mountNotificationCenter(container, role) {
 
   async function clearRead() {
     try {
-      await api.delete('/notifications');
+      await api.del('/notifications');
       toast.success('Read notifications cleared.');
       await loadData();
     } catch (err) {
@@ -94,7 +94,7 @@ export async function mountNotificationCenter(container, role) {
   async function deleteOne(id, e) {
     if (e) e.stopPropagation();
     try {
-      await api.delete(`/notifications/${id}`);
+      await api.del(`/notifications/${id}`);
       toast.success('Notification deleted.');
       await loadData();
     } catch (err) {

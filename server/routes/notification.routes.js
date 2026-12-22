@@ -86,7 +86,7 @@ router.patch('/api/notifications/read-all', handle(async (req, res) => {
 }, 'Failed to update notifications.'));
 
 // DELETE /api/notifications/:id: delete own notification
-router.delete('/api/notifications/:id', handle(async (req, res) => {
+router.del('/api/notifications/:id', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
   const notifId = Number(req.params.id);
   if (!notifId) return sendError(res, 400, 'Notification ID is required.');
@@ -108,7 +108,7 @@ router.delete('/api/notifications/:id', handle(async (req, res) => {
 }, 'Failed to delete notification.'));
 
 // DELETE /api/notifications: delete all read notifications for current user
-router.delete('/api/notifications', handle(async (req, res) => {
+router.del('/api/notifications', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
   await withConnection(async (conn) => {
     await conn.execute(
