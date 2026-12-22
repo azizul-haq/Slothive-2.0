@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -112,7 +112,7 @@ if (user) {
               <tr class="hover:bg-s2/30 transition">
                 <td class="py-3 pr-4">
                   <div class="font-medium text-tx">${r.course.name}</div>
-                  <div class="text-xs text-tx3 font-mono">${r.course.code} · ${r.course.department}</div>
+                  <div class="text-xs text-tx3 tabular-nums">${r.course.code} · ${r.course.department}</div>
                 </td>
                 <td class="py-3 pr-4 text-tx font-medium">Room ${r.roomNumber}</td>
                 <td class="py-3 pr-4 text-xs text-tx2">
@@ -128,7 +128,7 @@ if (user) {
                     <div class="flex-1 bg-s2 rounded-full h-2 overflow-hidden border border-bord/60">
                       <div class="bg-accent h-full rounded-full" style="width: ${st.progress}%"></div>
                     </div>
-                    <span class="text-xs font-mono text-tx2">${st.progress}%</span>
+                    <span class="text-xs tabular-nums text-tx2">${st.progress}%</span>
                   </div>
                 </td>
                 <td class="py-3 pr-4 text-right">

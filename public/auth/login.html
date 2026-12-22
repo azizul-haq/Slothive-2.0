@@ -3,40 +3,23 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Log in — SlotHive</title>
+<title>Log in - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
-<script>
-  tailwind.config = { theme: { extend: {
-    colors: { base:'#0a0a13', s1:'#12121e', s2:'#171726', s3:'#1d1d30', bord:'#26263c', bordlt:'#333350',
-      tx:'#f2f1f7', tx2:'#a19eb8', tx3:'#6e6b8a', accent:'#6d5ef0', accent2:'#8b7dfb', ok:'#34c77b', warn:'#e0a742', danger:'#e0546b' },
-    fontFamily: { sans:['Inter','sans-serif'], mono:['JetBrains Mono','monospace'] },
-    boxShadow: { hive:'0 0 0 1px rgba(109,94,240,.15), 0 8px 24px -8px rgba(109,94,240,.25)' } } } };
-</script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<script src="../shared/tailwind-config.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
-<style>body{background:#0a0a13;font-family:'Inter',sans-serif;color:#f2f1f7}
-.card{background:#12121e;border:1px solid #26263c;border-radius:0.75rem;padding:1.25rem}
-.input{width:100%;background:#171726;border:1px solid #26263c;border-radius:0.5rem;padding:0.5rem 0.75rem;color:#f2f1f7;transition:border-color .15s, box-shadow .15s, background-color .15s}
-.input:focus{outline:none;border-color:#6d5ef0;box-shadow:0 0 0 3px rgba(109,94,240,.15)}
-.input:-webkit-autofill,.input:-webkit-autofill:hover,.input:-webkit-autofill:focus{-webkit-text-fill-color:#f2f1f7;-webkit-box-shadow:0 0 0 1000px #171726 inset;box-shadow:0 0 0 1000px #171726 inset;caret-color:#f2f1f7;transition:background-color 9999s ease-in-out 0s}
-.label{display:block;font-size:0.75rem;font-weight:500;color:#a19eb8;margin-bottom:0.375rem}
-.btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;border-radius:0.5rem;padding:0.5rem 1rem;font-size:0.875rem;font-weight:500;background:#6d5ef0;color:#fff}
-.btn-primary:hover{background:#8b7dfb}</style>
 </head>
-<body class="min-h-screen grid place-items-center px-4 hex-bg">
+<body class="min-h-screen grid place-items-center px-4">
   <div class="w-full max-w-sm">
     <div class="flex flex-col items-center mb-6">
-      <div class="flex items-center gap-3">
-        <span class="text-[44px] leading-none">🐝</span>
-        <p class="font-bold text-[30px] leading-none text-tx">SlotHive</p>
-      </div>
-      <p class="text-sm text-tx3 mt-1.5"></p>
+      <p class="font-bold text-[30px] leading-none text-tx">SlotHive</p>
+      <p class="text-sm text-tx3 mt-2">University Room Booking System</p>
     </div>
-    <div class="card shadow-hive">
-      <h1 class="text-lg font-semibold mb-1">Welcome back</h1>
-      <p class="text-sm text-tx2 mb-5">Log in to your SlotHive account.</p>
+    <div class="card">
+      <h1 class="text-lg font-semibold mb-1">Log in</h1>
+      <p class="text-sm text-tx2 mb-5">Use your university account to continue.</p>
       <div class="flex mb-5 bg-s2 rounded-lg p-1" role="tablist">
         <button type="button" data-role="student" class="role-tab flex-1 py-1.5 rounded-md text-sm font-medium bg-accent text-white">Student</button>
         <button type="button" data-role="teacher" class="role-tab flex-1 py-1.5 rounded-md text-sm font-medium text-tx2">Teacher</button>
@@ -109,3 +92,5 @@ form.addEventListener('submit', async (e) => {
 <script type="module" src="../shared/password-toggle.js"></script>
 </body>
 </html>
+
+

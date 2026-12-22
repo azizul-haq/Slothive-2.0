@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Course Submissions — SlotHive</title>
+<title>Course Submissions - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -19,8 +19,8 @@
   </div>
 
   <!-- Read-Only Submission Details Modal -->
-  <div id="details-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  <div id="details-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
@@ -53,8 +53,8 @@
   </div>
 
   <!-- Edit Deadline Modal -->
-  <div id="deadline-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-xl w-full max-w-md p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+  <div id="deadline-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-xl w-full max-w-md p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between">
         <h3 class="font-semibold text-tx text-base flex items-center gap-2">
           <i class="ti ti-calendar-time text-accent2"></i> Update Course Deadline
@@ -74,8 +74,8 @@
   </div>
 
   <!-- Manage Rubric Modal -->
-  <div id="rubric-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  <div id="rubric-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
@@ -120,8 +120,8 @@
   </div>
 
   <!-- Grade with Rubric Modal -->
-  <div id="grade-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  <div id="grade-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-ok/20 text-ok grid place-items-center">
@@ -179,7 +179,7 @@ if (user) {
         <div>
           <div class="flex items-center gap-2">
             <h1 id="course-title" class="text-xl font-bold text-tx">Loading Course...</h1>
-            <span id="course-code-badge" class="badge badge-neutral font-mono text-xs"></span>
+            <span id="course-code-badge" class="badge badge-neutral tabular-nums text-xs"></span>
           </div>
           <p id="course-dept" class="text-xs text-tx3 mt-0.5"></p>
         </div>
@@ -191,7 +191,7 @@ if (user) {
         <button id="edit-deadline-btn" class="btn btn-secondary text-xs">
           <i class="ti ti-calendar-time"></i> Set Deadline
         </button>
-        <button id="download-excel-btn" class="btn btn-primary text-xs flex items-center gap-1.5 shadow-lg shadow-accent/20">
+        <button id="download-excel-btn" class="btn btn-primary text-xs flex items-center gap-1.5-accent/20">
           <i class="ti ti-file-spreadsheet text-base"></i> Download Excel (.xlsx)
         </button>
       </div>
@@ -343,7 +343,7 @@ if (user) {
                 <tr class="hover:bg-s2/30 transition">
                   <td class="py-3 pr-4">
                     <div class="font-medium text-tx">${escapeHtml(i.displayName)}</div>
-                    <div class="text-xs font-mono text-tx3">${escapeHtml(i.studentCode)}</div>
+                    <div class="text-xs tabular-nums text-tx3">${escapeHtml(i.studentCode)}</div>
                   </td>
                   <td class="py-3 pr-4">
                     <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${isGroup ? 'bg-accent/15 text-accent2' : 'bg-s2 text-tx2'}">
@@ -352,7 +352,7 @@ if (user) {
                   </td>
                   <td class="py-3 pr-4 max-w-[200px] truncate" title="${escapeHtml(i.topic)}">
                     <span class="font-medium text-tx">${escapeHtml(i.topic)}</span>
-                    <div class="text-xs font-mono text-accent2">#${escapeHtml(i.token)}</div>
+                    <div class="text-xs tabular-nums text-accent2">#${escapeHtml(i.token)}</div>
                   </td>
                   <td class="py-3 pr-4 text-xs text-tx2">
                     <div>Room ${escapeHtml(i.roomNumber)}</div>
@@ -365,7 +365,7 @@ if (user) {
                     ${i.submittedAt ? `
                       <span class="text-tx font-medium">${escapeHtml(i.submittedAt.substring(0, 10))}</span>
                       <div class="text-[11px]">${escapeHtml(i.submittedAt.substring(11, 16))}</div>
-                    ` : '<span class="text-tx3 italic">—</span>'}
+                    ` : '<span class="text-tx3 italic">-</span>'}
                   </td>
                   <td class="py-3 pr-4 text-xs">
                     <div class="flex items-center gap-2">
@@ -402,7 +402,7 @@ if (user) {
       // Render pagination
       const p = pagination;
       document.getElementById('pagination').innerHTML = `
-        <span>Showing ${(p.page - 1) * p.limit + 1}–${Math.min(p.page * p.limit, p.totalCount)} of ${p.totalCount} presentations</span>
+        <span>Showing ${(p.page - 1) * p.limit + 1}-${Math.min(p.page * p.limit, p.totalCount)} of ${p.totalCount} presentations</span>
         <div class="flex items-center gap-2">
           <button id="prev-page" class="btn btn-secondary text-xs py-1 px-2.5" ${p.page <= 1 ? 'disabled' : ''}>
             <i class="ti ti-chevron-left"></i> Previous
@@ -483,7 +483,7 @@ if (user) {
       document.getElementById('m-booking-info').innerHTML = `
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
           <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
-          <div><span class="text-tx3 block">Scheduled Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</span></div>
+          <div><span class="text-tx3 block">Scheduled Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
           <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
           <div><span class="text-tx3 block">Student / Leader:</span>${b.studentId || b.leaderId ? `<a href="student-profile.html?id=${encodeURIComponent(b.studentId || b.leaderId)}" class="text-primary hover:underline font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</a>` : `<span class="text-tx font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</span>`}</div>
           <div><span class="text-tx3 block">Booking Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
@@ -500,12 +500,12 @@ if (user) {
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
               <span class="text-tx font-medium">${escapeHtml(b.leaderName)}</span>
-              <span class="font-mono text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
+              <span class="tabular-nums text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
             </div>
             ${(b.groupMembers || []).map((m) => `
               <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
                 <span class="text-tx font-medium">${escapeHtml(m.name)}</span>
-                <span class="font-mono text-tx3">${escapeHtml(m.code)}</span>
+                <span class="tabular-nums text-tx3">${escapeHtml(m.code)}</span>
               </div>
             `).join('')}
           </div>
@@ -566,7 +566,7 @@ if (user) {
       }
 
       document.getElementById('m-timestamps').textContent = s
-        ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
+ ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
         : '';
 
       const versDiv = document.getElementById('m-versions');
@@ -706,7 +706,7 @@ if (user) {
       </div>
       <div class="col-span-8 sm:col-span-4">
         <div class="flex items-center gap-1.5">
-          <input type="number" data-field="maxScore" min="1" max="1000" placeholder="Max" value="${criterion.maxScore ?? 25}"
+          <input type="number" data-field="maxScore" min="1" max="1000" placeholder="Max" value="${criterion.maxScore || 25}"
                  class="w-full bg-s1 border border-bord rounded p-1.5 text-tx text-xs focus:outline-none focus:border-accent2">
           <span class="text-tx3 text-xs">pts</span>
         </div>
@@ -837,7 +837,7 @@ if (user) {
       const rub = evalData.rubric;
       const evalList = evalData.evaluation || [];
       const statusBadge = evalData.status === 'published'
-        ? '<span class="badge badge-ok">Marks Published</span>'
+ ? '<span class="badge badge-ok">Marks Published</span>'
         : '<span class="badge badge-warn">Draft Marks</span>';
 
       gradeModalBody.innerHTML = `
@@ -860,10 +860,10 @@ if (user) {
                 <div class="flex items-center gap-1.5 shrink-0">
                   <input type="number" min="0" max="${c.maxScore}" step="0.5"
                          data-cid="${c.criterionId}" data-max="${c.maxScore}"
-                         value="${c.awardedScore ?? ''}"
+                         value="${c.awardedScore || ''}"
                          placeholder="Score"
                          class="grade-crit-score w-20 bg-s1 border border-bord rounded-lg p-1.5 text-center text-tx font-bold text-xs focus:outline-none focus:border-accent2">
-                  <span class="text-tx3 text-xs font-mono">/ ${c.maxScore}</span>
+                  <span class="text-tx3 text-xs tabular-nums">/ ${c.maxScore}</span>
                 </div>
               </div>
               <input type="text" data-cid="${c.criterionId}"
@@ -943,3 +943,7 @@ if (user) {
 </script>
 </body>
 </html>
+
+
+
+

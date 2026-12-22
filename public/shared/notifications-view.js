@@ -136,7 +136,7 @@ export async function mountNotificationCenter(container, role) {
         </div>
 
         <!-- Notification List -->
-        <div class="card p-0 overflow-hidden shadow-sm">
+        <div class="card p-0 overflow-hidden">
           ${notifications.length === 0 ? `
             <div class="p-12 text-center">
               <div class="w-12 h-12 rounded-full bg-s2 grid place-items-center text-tx3 mx-auto mb-3">
@@ -215,3 +215,4 @@ export async function mountNotificationCenter(container, role) {
 
   await loadData();
 }
+

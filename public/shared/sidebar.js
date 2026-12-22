@@ -59,12 +59,12 @@ export function mountSidebar(role) {
 
   const el = document.createElement('aside');
   el.id = 'app-sidebar';
-  el.className = 'w-64 shrink-0 bg-s1 border-r border-bord h-screen sticky top-0 flex flex-col max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:shadow-2xl max-md:-translate-x-full transition-transform duration-200 ease-in-out md:translate-x-0';
+  el.className = 'w-64 shrink-0 bg-s1 border-r border-bord h-screen sticky top-0 flex flex-col max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:-translate-x-full transition-transform duration-200 ease-in-out md:translate-x-0';
   el.innerHTML = `
     <div class="flex items-center justify-between px-5 py-3 border-b border-bord shrink-0">
       <div class="flex items-center gap-3">
-        <span class="text-[32px] md:text-[40px] leading-none">🐝</span>
-        <div class="leading-tight">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-accent text-white text-sm font-bold shrink-0">SH</span>
+      <div class="leading-tight">
           <div class="font-bold text-[24px] md:text-[28px] text-tx leading-none">SlotHive</div>
           <div class="text-[11px] md:text-xs text-tx3 mt-1">Room Booking System</div>
         </div>
@@ -94,7 +94,7 @@ export function mountSidebar(role) {
 
   const backdrop = document.createElement('div');
   backdrop.id = 'sidebar-backdrop';
-  backdrop.className = 'fixed inset-0 bg-black/60 z-40 hidden md:hidden transition-opacity';
+  backdrop.className = 'fixed inset-0 bg-[#1E293B]/40 z-40 hidden md:hidden';
   document.body.appendChild(backdrop);
 
   function closeMobileSidebar() {
@@ -123,3 +123,6 @@ export function mountSidebar(role) {
 
   document.getElementById('sidebar-slot').appendChild(el);
 }
+
+
+

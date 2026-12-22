@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -73,7 +73,7 @@ if (user) {
                   ${r.isMaintenance ? `<span class="chip chip-danger flex items-center gap-1 text-[10px]"><i class="ti ti-tools text-xs"></i> Maintenance</span>` : ''}
                   ${r.isBlackout ? `<span class="chip chip-warn flex items-center gap-1 text-[10px]"><i class="ti ti-calendar-off text-xs"></i> Blackout</span>` : ''}
                 </div>
-                <p class="text-sm text-tx2">${escapeHtml(r.date)} · ${escapeHtml(r.startTime)}–${escapeHtml(r.endTime)} · ${r.slots.length} slots</p>
+                <p class="text-sm text-tx2">${escapeHtml(r.date)} · ${escapeHtml(r.startTime)}-${escapeHtml(r.endTime)} · ${r.slots.length} slots</p>
                 ${r.isMaintenance && r.maintenanceNote ? `<p class="text-xs text-danger mt-1 italic">${escapeHtml(r.maintenanceNote)}</p>` : ''}
               </div>
               <div class="flex gap-2">

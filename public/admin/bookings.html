@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -79,7 +79,7 @@ if (user) {
         <tbody>
           ${bookings.map((b) => `
             <tr class="border-b border-bord last:border-0">
-              <td class="py-3 pr-4 font-mono text-xs text-accent2">${esc(b.token)}</td>
+              <td class="py-3 pr-4 tabular-nums text-xs text-accent2">${esc(b.token)}</td>
               <td class="py-3 pr-4 text-tx">${esc(b.studentName)}</td>
               <td class="py-3 pr-4 text-tx2">${esc(b.teacherName)}</td>
               <td class="py-3 pr-4 text-tx2">${esc(b.courseName)}</td>

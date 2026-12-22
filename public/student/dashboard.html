@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Dashboard — SlotHive</title>
+<title>Dashboard - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -67,18 +67,18 @@ if (user) {
 
 
     <!-- 1. Hero Greeting Banner (Inspired by Image 1) -->
-    <div class="card relative overflow-hidden bg-gradient-to-r from-s1 via-s2/70 to-s1 border border-bord/80 p-6 shadow-sm">
+    <div class="card p-6">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
         <!-- Student Identity -->
         <div class="flex items-center gap-4">
-          <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent to-accent2 grid place-items-center text-white text-2xl font-bold shadow-hive shrink-0">
+          <div class="w-14 h-14 rounded-lg bg-accent grid place-items-center text-white text-xl font-semibold shrink-0">
             ${user.avatarUrl ? `<img src="${user.avatarUrl}" class="w-full h-full object-cover rounded-2xl" alt="avatar" />` : studentName.charAt(0)}
           </div>
           <div class="space-y-1">
             <div class="text-xs font-semibold text-tx3 tracking-wide uppercase">${greeting},</div>
             <h1 class="text-2xl font-bold text-tx leading-tight tracking-tight">${studentName}</h1>
             <div class="flex flex-wrap items-center gap-2 pt-0.5">
-              <span class="badge bg-accent/15 text-accent2 border border-accent/30 font-mono font-semibold text-[11px] px-2.5 py-0.5">
+              <span class="badge bg-accent/15 text-accent2 border border-accent/30 tabular-nums font-semibold text-[11px] px-2.5 py-0.5">
                 <i class="ti ti-id"></i> Student ID: ${studentCode}
               </span>
               <span class="badge bg-s3 text-tx2 font-medium text-[11px] px-2.5 py-0.5 border border-bord/60">
@@ -97,7 +97,7 @@ if (user) {
             <span class="badge badge-ok font-semibold text-[11px]">
               <i class="ti ti-shield-check"></i> Account Verified
             </span>
-            <p class="text-xs text-tx3 font-mono">${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</p>
+            <p class="text-xs text-tx3 tabular-nums">${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</p>
           </div>
           <div class="opacity-35 hover:opacity-50 transition-opacity">
             <svg class="w-44 h-24 text-accent2 shrink-0 select-none pointer-events-none" viewBox="0 0 200 110" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -325,7 +325,7 @@ if (user) {
                 <i class="ti ti-checklist mr-1"></i> Follow-ups ${overdueFollowups > 0 ? `<span class="badge badge-danger text-[9px] ml-1">${overdueFollowups}</span>` : ''}
               </button>
             </div>
-            <span class="text-[11px] text-tx3 font-mono hidden sm:inline">Spring 2026</span>
+            <span class="text-[11px] text-tx3 tabular-nums hidden sm:inline">Spring 2026</span>
           </div>
 
           <!-- Tab Content 1: Active Presentation Breakdown -->
@@ -335,7 +335,7 @@ if (user) {
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="text-base font-bold text-tx">${upcoming.courseName}</span>
-                    <span class="badge bg-accent/15 text-accent2 font-mono text-[10px]">${upcoming.courseCode || 'CSE'}</span>
+                    <span class="badge bg-accent/15 text-accent2 tabular-nums text-[10px]">${upcoming.courseCode || 'CSE'}</span>
                   </div>
                   <p class="text-xs text-tx3 mt-1">Instructor: <span class="text-tx font-medium">${upcoming.teacherName}</span> · Topic: <span class="text-tx font-medium">${upcoming.topic || 'General Presentation'}</span></p>
                 </div>
@@ -345,14 +345,14 @@ if (user) {
               </div>
 
               <!-- Two-Column Key-Value Rows (Like Payment Breakdown in Image 2) -->
-              <div class="divide-y divide-bord/50 text-xs font-mono">
+              <div class="divide-y divide-bord/50 text-xs tabular-nums">
                 <div class="flex items-center justify-between py-2 px-1">
                   <span class="text-tx2 font-sans font-medium">Session Date:</span>
                   <span class="text-tx font-semibold">${upcoming.date}</span>
                 </div>
                 <div class="flex items-center justify-between py-2 px-1">
                   <span class="text-tx2 font-sans font-medium">Presentation Slot Time:</span>
-                  <span class="text-accent2 font-bold">${upcoming.startTime} – ${upcoming.endTime}</span>
+                  <span class="text-accent2 font-bold">${upcoming.startTime} - ${upcoming.endTime}</span>
                 </div>
                 <div class="flex items-center justify-between py-2 px-1">
                   <span class="text-tx2 font-sans font-medium">Allocated Room:</span>
@@ -422,7 +422,7 @@ if (user) {
                 </div>`;
             }).join("") : `<p class="text-xs text-tx3 text-center py-6">No recent timeline events.</p>`}
             <div class="pt-2 text-right">
-              <a href="timeline.html" class="text-xs text-accent2 hover:underline">Open Full Timeline →</a>
+              <a href="timeline.html" class="text-xs text-accent2 hover:underline">Open Full Timeline -></a>
             </div>
           </div>
 
@@ -451,38 +451,38 @@ if (user) {
             <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
               <i class="ti ti-chart-pie text-accent2"></i> Overall Academic Summary
             </h2>
-            <span class="badge bg-s2 text-tx3 text-[10px] font-mono">Current Standing</span>
+            <span class="badge bg-s2 text-tx3 text-[10px] tabular-nums">Current Standing</span>
           </div>
 
           <!-- Clean Two-Column Metric Breakdown Table (Image 2 Style) -->
           <div class="divide-y divide-bord/50 text-xs">
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Total Presentations Booked:</span>
-              <span class="text-tx font-mono font-bold text-sm">${allBookings.length}</span>
+              <span class="text-tx tabular-nums font-bold text-sm">${allBookings.length}</span>
             </div>
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Completed / Attended:</span>
-              <span class="text-ok font-mono font-bold text-sm">${attendedCount}</span>
+              <span class="text-ok tabular-nums font-bold text-sm">${attendedCount}</span>
             </div>
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Pending Deliverables:</span>
-              <span class="font-mono font-bold text-sm ${pendingDeliverables > 0 ? 'text-warn' : 'text-tx3'}">${pendingDeliverables}</span>
+              <span class="tabular-nums font-bold text-sm ${pendingDeliverables > 0 ? 'text-warn' : 'text-tx3'}">${pendingDeliverables}</span>
             </div>
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Evaluated Presentations:</span>
-              <span class="text-tx font-mono font-bold text-sm">${evaluatedCount}</span>
+              <span class="text-tx tabular-nums font-bold text-sm">${evaluatedCount}</span>
             </div>
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Active Counselling Threads:</span>
-              <span class="text-accent2 font-mono font-bold text-sm">${counselingRes.threads.length}</span>
+              <span class="text-accent2 tabular-nums font-bold text-sm">${counselingRes.threads.length}</span>
             </div>
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Action Items / Follow-ups Due:</span>
-              <span class="font-mono font-bold text-sm ${overdueFollowups > 0 ? 'text-danger' : 'text-tx3'}">${overdueFollowups}</span>
+              <span class="tabular-nums font-bold text-sm ${overdueFollowups > 0 ? 'text-danger' : 'text-tx3'}">${overdueFollowups}</span>
             </div>
             <div class="flex items-center justify-between py-2.5 px-1">
               <span class="text-tx2">Unread Notifications:</span>
-              <span class="font-mono font-bold text-sm ${unreadNotifs > 0 ? 'text-danger' : 'text-tx3'}">${unreadNotifs}</span>
+              <span class="tabular-nums font-bold text-sm ${unreadNotifs > 0 ? 'text-danger' : 'text-tx3'}">${unreadNotifs}</span>
             </div>
           </div>
 
@@ -551,3 +551,4 @@ if (user) {
 </script>
 </body>
 </html>
+

@@ -5,11 +5,11 @@
 <meta http-equiv="refresh" content="0; url=bookings.html">
 <script>window.location.replace('bookings.html');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>My Presentations — SlotHive</title>
+<title>My Presentations - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -21,8 +21,8 @@
   </div>
 
   <!-- Submit / Edit Modal -->
-  <div id="submit-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  <div id="submit-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
@@ -91,8 +91,8 @@
   </div>
 
   <!-- Read-Only View Submission Modal -->
-  <div id="view-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  <div id="view-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
@@ -177,7 +177,7 @@ if (user) {
         <button data-tab="submitted" class="tab-btn btn btn-secondary text-xs">Submitted</button>
         <button data-tab="completed" class="tab-btn btn btn-secondary text-xs">Completed</button>
       </div>
-      <div class="text-xs text-tx3">Server Time: <span id="server-time" class="font-mono text-tx2"></span></div>
+      <div class="text-xs text-tx3">Server Time: <span id="server-time" class="tabular-nums text-tx2"></span></div>
     </div>
 
     <!-- Presentations Table Card -->
@@ -268,7 +268,7 @@ if (user) {
               <tr class="hover:bg-s2/30 transition">
                 <td class="py-3.5 pr-4">
                   <div class="font-medium text-tx">${escapeHtml(p.courseName)}</div>
-                  <div class="text-xs text-tx3 font-mono">${escapeHtml(p.courseCode)} · ${escapeHtml(p.teacherName)}</div>
+                  <div class="text-xs text-tx3 tabular-nums">${escapeHtml(p.courseCode)} · ${escapeHtml(p.teacherName)}</div>
                 </td>
                 <td class="py-3.5 pr-4 text-tx2 text-xs">
                   <div class="font-medium text-tx">Room ${escapeHtml(p.roomNumber)}</div>
@@ -276,7 +276,7 @@ if (user) {
                 </td>
                 <td class="py-3.5 pr-4 text-tx2 max-w-[200px] truncate" title="${escapeHtml(p.topic)}">
                   <span class="text-tx font-medium">${escapeHtml(p.topic)}</span>
-                  <div class="text-xs font-mono text-accent2">#${escapeHtml(p.token)}</div>
+                  <div class="text-xs tabular-nums text-accent2">#${escapeHtml(p.token)}</div>
                 </td>
                 <td class="py-3.5 pr-4">
                   <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${isGroup ? 'bg-accent/15 text-accent2' : 'bg-s2 text-tx2'}">
@@ -476,9 +476,9 @@ if (user) {
           <div><span class="text-tx3 block">Course:</span><span class="text-tx font-medium">${escapeHtml(b.courseName)} (${escapeHtml(b.courseCode)})</span></div>
           <div><span class="text-tx3 block">Teacher:</span><span class="text-tx font-medium">${escapeHtml(b.teacherName)}</span></div>
           <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
-          <div><span class="text-tx3 block">Scheduled Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</span></div>
+          <div><span class="text-tx3 block">Scheduled Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
           <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
-          <div><span class="text-tx3 block">Token:</span><span class="text-accent2 font-mono font-medium">#${escapeHtml(b.token)}</span></div>
+          <div><span class="text-tx3 block">Token:</span><span class="text-accent2 tabular-nums font-medium">#${escapeHtml(b.token)}</span></div>
         </div>
         ${isGroup ? `
           <div class="mt-2 pt-2 border-t border-bord/50 text-xs">
@@ -604,7 +604,7 @@ if (user) {
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
           <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
           <div><span class="text-tx3 block">Teacher:</span><span class="text-tx font-medium">${escapeHtml(b.teacherName)}</span></div>
-          <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</span></div>
+          <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
           <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
           <div><span class="text-tx3 block">Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
           <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${STATUS_BADGE[st.submissionStatus]}">${escapeHtml(st.submissionStatus)}</span></div>
@@ -620,12 +620,12 @@ if (user) {
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
               <span class="text-tx font-medium">${escapeHtml(b.leaderName)}</span>
-              <span class="font-mono text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
+              <span class="tabular-nums text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
             </div>
             ${b.groupMembers.map((m) => `
               <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
                 <span class="text-tx font-medium">${escapeHtml(m.name)}</span>
-                <span class="font-mono text-tx3">${escapeHtml(m.code)}</span>
+                <span class="tabular-nums text-tx3">${escapeHtml(m.code)}</span>
               </div>
             `).join('')}
           </div>
@@ -687,7 +687,7 @@ if (user) {
 
       // Timestamps
       document.getElementById('view-timestamps').textContent = s
-        ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
+ ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
         : '';
 
       // Edit button in view modal
@@ -714,3 +714,7 @@ if (user) {
 </script>
 </body>
 </html>
+
+
+
+

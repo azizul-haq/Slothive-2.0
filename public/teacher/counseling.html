@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Counselling Management — SlotHive Teacher</title>
+<title>Counselling Management - SlotHive Teacher</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -19,7 +19,7 @@
   </div>
 
   <!-- Complete Session Modal -->
-  <div id="complete-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="complete-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 flex items-center justify-center hidden p-4">
     <div class="card max-w-lg w-full space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-semibold text-tx">Complete Consultation Session</h3>
@@ -54,7 +54,7 @@
   </div>
 
   <!-- Decline Modal -->
-  <div id="decline-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="decline-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 flex items-center justify-center hidden p-4">
     <div class="card max-w-md w-full space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-semibold text-tx">Decline Consultation Request</h3>
@@ -73,7 +73,7 @@
   </div>
 
   <!-- Reschedule Modal -->
-  <div id="reschedule-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="reschedule-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 flex items-center justify-center hidden p-4">
     <div class="card max-w-md w-full space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-semibold text-tx">Reschedule Session</h3>
@@ -124,7 +124,7 @@ if (user) {
         <p class="text-xs text-tx3">Manage incoming consultation requests, set weekly availability hours, track structured notes, and resolve follow-ups.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button id="tab-requests" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-primary text-white border-primary shadow-sm flex items-center gap-1.5">
+        <button id="tab-requests" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-primary text-white border-primary flex items-center gap-1.5">
           <i class="ti ti-inbox text-sm"></i>
           <span>Requests & Appointments</span>
         </button>
@@ -277,7 +277,7 @@ if (user) {
           </div>
         </div>
 
-        <button id="btn-save-availability" class="btn btn-primary w-full text-xs py-2.5 flex items-center justify-center gap-1.5 shadow-sm">
+        <button id="btn-save-availability" class="btn btn-primary w-full text-xs py-2.5 flex items-center justify-center gap-1.5">
           <i class="ti ti-device-floppy"></i>
           <span>Save Day Schedule</span>
         </button>
@@ -403,7 +403,7 @@ if (user) {
     in_progress: 'bg-indigo-500/10 text-indigo-500 border border-indigo-500/20',
     completed: 'bg-purple-500/10 text-purple-500 border border-purple-500/20',
     declined: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
-    cancelled: 'bg-zinc-500/10 text-zinc-400 border border-zinc-500/20',
+    cancelled: 'bg-s2 text-tx2 border border-bord',
     no_show: 'bg-rose-600/10 text-rose-600 border border-rose-600/20',
   };
 
@@ -443,7 +443,7 @@ if (user) {
         <div>
           <div class="flex items-center gap-2">
             <span class="text-xs font-semibold text-tx">${esc(s.studentName)}</span>
-            <span class="text-[11px] font-mono text-tx3">(${esc(s.studentCode)})</span>
+            <span class="text-[11px] tabular-nums text-tx3">(${esc(s.studentCode)})</span>
             <span class="badge badge-neutral text-[10px]">${esc(s.topicCategory)}</span>
           </div>
           <p class="text-xs text-tx2 mt-0.5"><i class="ti ti-calendar text-primary"></i> ${s.date} at ${s.formattedTime || s.time} · <em>${esc(s.title || 'Consultation')}</em></p>
@@ -453,7 +453,7 @@ if (user) {
           <button data-decline-req="${s.id}" class="btn btn-secondary text-xs text-rose-500 px-3 py-1.5 hover:bg-rose-500/10">
             <i class="ti ti-x text-xs"></i> Decline
           </button>
-          <button data-confirm-req="${s.id}" class="btn btn-primary text-xs px-3.5 py-1.5 shadow-sm">
+          <button data-confirm-req="${s.id}" class="btn btn-primary text-xs px-3.5 py-1.5">
             <i class="ti ti-check text-xs"></i> Confirm
           </button>
         </div>
@@ -504,7 +504,7 @@ if (user) {
       <tr class="border-b border-bord hover:bg-s2/40 transition-colors">
         <td class="py-2.5 px-3">
           <div class="font-medium text-tx">${esc(s.studentName)}</div>
-          <div class="text-[11px] font-mono text-tx3">${esc(s.studentCode)}</div>
+          <div class="text-[11px] tabular-nums text-tx3">${esc(s.studentCode)}</div>
         </td>
         <td class="py-2.5 px-3">
           <div class="font-medium text-tx">${esc(s.title || s.topicCategory)}</div>
@@ -522,7 +522,7 @@ if (user) {
             <span class="badge ${FOLLOWUP_BADGE[s.followUpStatus] || 'badge-neutral'} text-[10px] uppercase">
               ${esc(s.followUpStatus.replace('_', ' '))} ${s.followUpDueDate ? `(${s.followUpDueDate})` : ''}
             </span>
-          ` : '<span class="text-tx3 opacity-40">—</span>'}
+          ` : '<span class="text-tx3 opacity-40">-</span>'}
         </td>
         <td class="py-2.5 px-3 text-right space-x-1">
           ${s.status === 'requested' ? `
@@ -671,12 +671,12 @@ if (user) {
           <div>
             <div class="flex items-center gap-2">
               <span class="text-xs font-semibold text-tx">${esc(f.studentName)}</span>
-              <span class="text-[11px] font-mono text-tx3">(${esc(f.studentCode)})</span>
+              <span class="text-[11px] tabular-nums text-tx3">(${esc(f.studentCode)})</span>
               <span class="badge ${FOLLOWUP_BADGE[f.followUpStatus]} text-[10px] uppercase font-semibold">${esc(f.followUpStatus.replace('_', ' '))}</span>
             </div>
             <p class="text-xs text-tx2 mt-0.5">Session: <strong>${esc(f.title || f.topicCategory)}</strong> on ${f.date} · Due: ${f.followUpDueDate || '7-day SLA'}</p>
           </div>
-          <button data-resolve-followup="${f.sessionId}" class="btn btn-secondary text-xs px-3 py-1.5 text-emerald-600 hover:bg-emerald-500/10 flex items-center gap-1.5 shadow-sm">
+          <button data-resolve-followup="${f.sessionId}" class="btn btn-secondary text-xs px-3 py-1.5 text-emerald-600 hover:bg-emerald-500/10 flex items-center gap-1.5">
             <i class="ti ti-check text-xs"></i>
             <span>Mark Resolved</span>
           </button>
@@ -718,9 +718,9 @@ if (user) {
           <div class="p-3 bg-s2 border border-bord rounded-lg flex items-center justify-between">
             <div>
               <span class="font-semibold text-tx">${r.dayOfWeek}:</span>
-              <span class="text-tx2 ml-1">${r.startTime} – ${r.endTime}</span>
+              <span class="text-tx2 ml-1">${r.startTime} - ${r.endTime}</span>
               <span class="text-tx3 text-[11px] ml-2">(${r.slotDurationMin}m slots, max ${r.maxDailySessions}/day)</span>
-              ${r.breakStart && r.breakEnd ? `<span class="text-amber-500 text-[11px] ml-2">· Break: ${r.breakStart}–${r.breakEnd}</span>` : ''}
+              ${r.breakStart && r.breakEnd ? `<span class="text-amber-500 text-[11px] ml-2">· Break: ${r.breakStart}-${r.breakEnd}</span>` : ''}
             </div>
             <button data-del-avail="${r.id}" class="text-rose-500 hover:text-rose-600 p-1"><i class="ti ti-trash"></i></button>
           </div>
@@ -743,7 +743,7 @@ if (user) {
       } else {
         unavailList.innerHTML = unavail.map((u) => `
           <div class="p-2 bg-s2 border border-bord rounded flex items-center justify-between">
-            <span class="text-tx font-mono">${u.date} <span class="text-tx3 font-sans ml-2">(${esc(u.reason || 'Leave')})</span></span>
+            <span class="text-tx tabular-nums">${u.date} <span class="text-tx3 font-sans ml-2">(${esc(u.reason || 'Leave')})</span></span>
             <button data-del-unavail="${u.id}" class="text-rose-500 hover:text-rose-600 p-1"><i class="ti ti-x text-xs"></i></button>
           </div>
         `).join('');
@@ -807,7 +807,7 @@ if (user) {
   // Direct Log Setup
   mountSearchableSelect({
     root: document.getElementById('student-picker'),
-    placeholder: 'Search by student name or ID…',
+    placeholder: 'Search by student name or ID...',
     fetcher: async (q) => {
       const { students } = await api.get(`/students${q ? `?q=${encodeURIComponent(q)}` : ''}`);
       return students.map((s) => ({ id: s.id, label: s.name, sublabel: `${s.studentCode} · ${s.department}` }));
@@ -873,7 +873,7 @@ if (user) {
         t.btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5';
         t.view.classList.add('hidden');
       });
-      btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-primary text-white border-primary shadow-sm flex items-center gap-1.5';
+      btn.className = 'tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-primary text-white border-primary flex items-center gap-1.5';
       view.classList.remove('hidden');
 
       if (key === 'requests') loadSessions();
@@ -896,7 +896,7 @@ if (user) {
             <i class="ti ti-shield-lock text-3xl text-primary inline-block"></i>
             <h3 class="text-sm font-semibold text-tx">Privacy Protection Threshold Active</h3>
             <p class="text-xs text-tx3 max-w-md mx-auto">${esc(res.message || 'Minimum 3 student responses required to view aggregate ratings and student comments.')}</p>
-            <span class="inline-block mt-2 px-2.5 py-1 rounded-full text-xs font-mono bg-primary/10 text-primary border border-primary/20">
+            <span class="inline-block mt-2 px-2.5 py-1 rounded-full text-xs tabular-nums bg-primary/10 text-primary border border-primary/20">
               Total Responses: ${res.totalResponses || 0} / 3 Required
             </span>
           </div>
@@ -912,29 +912,29 @@ if (user) {
           <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
             <div class="text-[10px] text-tx3 uppercase font-medium">Overall Rating</div>
             <div class="text-xl font-bold text-amber-500 mt-1 flex items-center justify-center gap-1">
-              <i class="ti ti-star"></i> ${agg.avgRating || '—'}
+              <i class="ti ti-star"></i> ${agg.avgRating || '-'}
             </div>
             <div class="text-[10px] text-tx3 mt-0.5">${res.totalResponses} ratings</div>
           </div>
           <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
             <div class="text-[10px] text-tx3 uppercase font-medium">Helpfulness</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgHelpfulness || '—'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgHelpfulness || '-'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
           </div>
           <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
             <div class="text-[10px] text-tx3 uppercase font-medium">Clarity</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgClarity || '—'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgClarity || '-'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
           </div>
           <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
             <div class="text-[10px] text-tx3 uppercase font-medium">Punctuality</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgPunctuality || '—'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgPunctuality || '-'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
           </div>
           <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
             <div class="text-[10px] text-tx3 uppercase font-medium">Satisfaction</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgOverall || '—'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1–5</div>
+            <div class="text-xl font-bold text-tx mt-1">${agg.avgOverall || '-'}</div>
+            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
           </div>
         </div>
 
@@ -946,7 +946,7 @@ if (user) {
                 <div class="p-3 bg-s2 rounded-lg border border-bord text-xs space-y-1">
                   <div class="flex items-center justify-between text-tx3 text-[11px]">
                     <span class="flex items-center gap-1 text-amber-500 font-semibold"><i class="ti ti-star"></i> ${c.rating || 5} Stars</span>
-                    <span class="font-mono">${c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}</span>
+                    <span class="tabular-nums">${c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}</span>
                   </div>
                   <p class="text-tx2 whitespace-pre-wrap">${esc(c.comment)}</p>
                 </div>
@@ -1030,3 +1030,8 @@ if (user) {
 </script>
 </body>
 </html>
+
+
+
+
+

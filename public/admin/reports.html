@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Reports — SlotHive Admin</title>
+<title>Reports - SlotHive Admin</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -19,7 +19,7 @@
       <div id="loading-spinner" class="flex items-center justify-center min-h-[350px]">
         <div class="flex flex-col items-center gap-3 text-tx3">
           <i class="ti ti-loader-2 animate-spin text-3xl text-accent"></i>
-          <span class="text-xs font-medium">Loading reports dashboard…</span>
+          <span class="text-xs font-medium">Loading reports dashboard...</span>
         </div>
       </div>
     </main>
@@ -86,11 +86,11 @@ try {
           <p class="text-xs text-tx3">Generate and export system reports.</p>
         </div>
         <div class="flex items-center gap-2">
-          <button id="btn-export-csv" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-sm">
+          <button id="btn-export-csv" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5">
             <i class="ti ti-file-text text-sm"></i>
             <span>Export CSV</span>
           </button>
-          <button id="btn-export-xlsx" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 shadow-sm text-emerald-500">
+          <button id="btn-export-xlsx" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 text-emerald-500">
             <i class="ti ti-file-spreadsheet text-sm"></i>
             <span>Export Excel</span>
           </button>
@@ -100,7 +100,7 @@ try {
       <!-- Report Tab Bar (Compact Horizontal Segmented Tab Bar) -->
       <div class="flex flex-wrap items-center gap-1.5 p-1 bg-s1 border border-bord rounded-xl w-fit">
         ${REPORT_TABS.map((r) => `
-          <button class="report-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none ${r.id === activeType ? 'bg-primary text-white shadow-sm font-semibold' : 'text-tx2 hover:text-tx hover:bg-s2'}" data-type="${r.id}">
+          <button class="report-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none ${r.id === activeType ? 'bg-primary text-white font-semibold' : 'text-tx2 hover:text-tx hover:bg-s2'}" data-type="${r.id}">
             ${r.name}
           </button>
         `).join('')}
@@ -127,7 +127,7 @@ try {
               <option value="ENG">ENG</option>
             </select>
           </div>
-          <button id="btn-preview" class="btn btn-primary text-xs px-3.5 py-1.5 flex items-center gap-1.5 shadow-sm">
+          <button id="btn-preview" class="btn btn-primary text-xs px-3.5 py-1.5 flex items-center gap-1.5">
             <i class="ti ti-filter text-xs"></i>
             <span>Apply</span>
           </button>
@@ -187,11 +187,11 @@ try {
     document.querySelectorAll('.report-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.report-tab').forEach((t) => {
-          t.classList.remove('bg-primary', 'text-white', 'shadow-sm', 'font-semibold');
+          t.classList.remove('bg-primary', 'text-white', 'font-semibold');
           t.classList.add('text-tx2', 'hover:text-tx', 'hover:bg-s2');
         });
         tab.classList.remove('text-tx2', 'hover:text-tx', 'hover:bg-s2');
-        tab.classList.add('bg-primary', 'text-white', 'shadow-sm', 'font-semibold');
+        tab.classList.add('bg-primary', 'text-white', 'font-semibold');
 
         activeType = tab.getAttribute('data-type');
         currentPage = 1;
@@ -253,7 +253,7 @@ try {
       const rangeDescEl = document.getElementById('preview-range-desc');
       if (rangeDescEl) {
         rangeDescEl.textContent = activeStartDate && activeEndDate
-          ? `Date window: ${activeStartDate} to ${activeEndDate}`
+ ? `Date window: ${activeStartDate} to ${activeEndDate}`
           : 'All historical records';
       }
 
@@ -306,15 +306,15 @@ try {
       if (tableSearchQuery) {
         const q = tableSearchQuery.toLowerCase();
         allRows = allRows.filter((row) => {
-          return columns.some((col) => String(row[col] ?? '').toLowerCase().includes(q));
+          return columns.some((col) => String(row[col] || '').toLowerCase().includes(q));
         });
       }
 
       // Sort if column is selected
       if (sortCol && columns.includes(sortCol)) {
         allRows.sort((a, b) => {
-          const valA = a[sortCol] ?? '';
-          const valB = b[sortCol] ?? '';
+          const valA = a[sortCol] || '';
+          const valB = b[sortCol] || '';
           const numA = Number(valA);
           const numB = Number(valB);
 
@@ -389,7 +389,7 @@ try {
             return `
               <tr class="hover:bg-s2/60 transition-colors">
                 ${columns.map((col) => {
-                  const val = row[col] ?? '—';
+                  const val = row[col] || '-';
                   const safeVal = escapeHtml(String(val));
                   let cellContent = safeVal;
 
@@ -402,9 +402,9 @@ try {
                     else if (s === 'pending' || s === 'waitlist') badgeCls = 'badge badge-warn';
                     cellContent = `<span class="${badgeCls}">${safeVal}</span>`;
                   } else if (col === 'TOKEN') {
-                    cellContent = `<span class="font-mono font-medium text-primary">${safeVal}</span>`;
+                    cellContent = `<span class="tabular-nums font-medium text-primary">${safeVal}</span>`;
                   } else if (col === 'BOOKINGS' || col === 'ROOMS' || col === 'SESSIONS_CREATED' || col === 'SESSIONS_COMPLETED' || col === 'SUBMISSIONS_REVIEWED' || col === 'FEEDBACK_GIVEN' || col === 'EVALUATIONS_PENDING' || col === 'COUNSELING_SESSIONS' || col === 'CONTACT_HOURS' || col === 'PENDING_APPOINTMENTS' || col === 'FOLLOWUPS_DUE') {
-                    cellContent = `<span class="font-mono font-semibold text-tx">${safeVal}</span>`;
+                    cellContent = `<span class="tabular-nums font-semibold text-tx">${safeVal}</span>`;
                   }
 
                   return `<td class="py-2.5 px-4 whitespace-nowrap">${cellContent}</td>`;
@@ -484,3 +484,5 @@ try {
 </script>
 </body>
 </html>
+
+

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -290,7 +290,7 @@ if (user) {
         const utilHtml = `
           <div>
             <div class="flex items-center justify-between text-[11px] mb-1">
-              <span class="font-mono text-tx font-medium">${r.bookedSlots} / ${r.totalSlots} booked</span>
+              <span class="tabular-nums text-tx font-medium">${r.bookedSlots} / ${r.totalSlots} booked</span>
               <span class="font-semibold text-tx">${r.utilization}%</span>
             </div>
             <div class="w-full bg-s2 rounded-full h-1.5 overflow-hidden">
@@ -314,7 +314,7 @@ if (user) {
         tr.innerHTML = `
           <td class="py-3 px-4">
             <div class="font-semibold text-tx">Room ${escapeHtml(r.roomNumber)}</div>
-            <div class="text-[11px] text-tx3">${escapeHtml(r.course.name)} <span class="font-mono font-medium">(${escapeHtml(r.course.code)})</span></div>
+            <div class="text-[11px] text-tx3">${escapeHtml(r.course.name)} <span class="tabular-nums font-medium">(${escapeHtml(r.course.code)})</span></div>
           </td>
           <td class="py-3 px-4 whitespace-nowrap">
             <div class="text-tx font-medium">${escapeHtml(r.teacher.name)}</div>
@@ -322,7 +322,7 @@ if (user) {
           </td>
           <td class="py-3 px-4 whitespace-nowrap">
             <div class="font-medium text-tx">${escapeHtml(r.date)}</div>
-            <div class="text-[11px] text-tx3">${escapeHtml(r.startTime)} – ${escapeHtml(r.endTime)}</div>
+            <div class="text-[11px] text-tx3">${escapeHtml(r.startTime)}-${escapeHtml(r.endTime)}</div>
           </td>
           <td class="py-3 px-4">${utilHtml}</td>
           <td class="py-3 px-4 whitespace-nowrap space-y-1">${statusBadges.join(' ')}</td>
@@ -457,7 +457,7 @@ if (user) {
             <div class="p-3 rounded-lg bg-card border border-bord space-y-2">
               <div class="flex items-center justify-between text-[11px]">
                 <span class="text-tx2">Active confirmed bookings in this room:</span>
-                <span class="font-bold text-tx font-mono">${activeBookings}</span>
+                <span class="font-bold text-tx tabular-nums">${activeBookings}</span>
               </div>
 
               ${activeBookings > 0 ? `
@@ -541,8 +541,8 @@ if (user) {
         tr.className = 'hover:bg-card/40 transition-colors align-middle';
 
         tr.innerHTML = `
-          <td class="py-3 px-4 font-mono font-medium text-tx whitespace-nowrap">${escapeHtml(b.startDate)}</td>
-          <td class="py-3 px-4 font-mono font-medium text-tx whitespace-nowrap">${escapeHtml(b.endDate)}</td>
+          <td class="py-3 px-4 tabular-nums font-medium text-tx whitespace-nowrap">${escapeHtml(b.startDate)}</td>
+          <td class="py-3 px-4 tabular-nums font-medium text-tx whitespace-nowrap">${escapeHtml(b.endDate)}</td>
           <td class="py-3 px-4">
             <div class="font-medium text-tx">${escapeHtml(b.reason)}</div>
           </td>
@@ -772,18 +772,18 @@ if (user) {
         tr.className = 'hover:bg-card/40 transition-colors';
 
         const statusBadge = !r.isActive
-          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-tx3/15 text-tx3 border border-tx3/30"><i class="ti ti-archive text-xs"></i> Archived</span>`
+ ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-tx3/15 text-tx3 border border-tx3/30"><i class="ti ti-archive text-xs"></i> Archived</span>`
           : r.isMaintenance
-          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-danger/15 text-danger border border-danger/30"><i class="ti ti-tools text-xs"></i> Maintenance</span>`
+ ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-danger/15 text-danger border border-danger/30"><i class="ti ti-tools text-xs"></i> Maintenance</span>`
           : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-ok/15 text-ok border border-ok/30"><i class="ti ti-circle-check text-xs"></i> Active</span>`;
 
         tr.innerHTML = `
-          <td class="py-3 px-4 font-mono font-semibold text-tx whitespace-nowrap">Room ${escapeHtml(r.roomNumber)}</td>
+          <td class="py-3 px-4 tabular-nums font-semibold text-tx whitespace-nowrap">Room ${escapeHtml(r.roomNumber)}</td>
           <td class="py-3 px-4">
             <div class="font-medium text-tx">${escapeHtml(r.building)}</div>
             <div class="text-[11px] text-tx3">${escapeHtml(r.floor)}</div>
           </td>
-          <td class="py-3 px-4 font-mono">${escapeHtml(r.capacity)} seats</td>
+          <td class="py-3 px-4 tabular-nums">${escapeHtml(r.capacity)} seats</td>
           <td class="py-3 px-4">
             <div class="font-medium text-tx">${escapeHtml(r.roomType || 'Presentation Room')}</div>
             <div class="text-[11px] text-tx3 truncate max-w-xs">${escapeHtml(r.equipment || 'Standard equipment')}</div>

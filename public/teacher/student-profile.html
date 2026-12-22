@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Student Profile — SlotHive</title>
+<title>Student Profile - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -108,21 +108,21 @@ function renderProfile(data) {
   const container = document.getElementById('profile-container');
 
   const initials = student.name
-    ? student.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+ ? student.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
     : 'ST';
 
   container.innerHTML = `
     <!-- Student Header Card -->
-    <div class="card p-6 bg-gradient-to-r from-s1 via-s1 to-s2/40 border border-bord shadow-sm">
+    <div class="card p-6">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div class="flex items-center gap-4">
-          <div class="w-16 h-16 rounded-2xl bg-primary text-white font-bold text-2xl grid place-items-center shadow-md shrink-0">
+          <div class="w-16 h-16 rounded-2xl bg-primary text-white font-bold text-2xl grid place-items-center-md shrink-0">
             ${initials}
           </div>
           <div class="space-y-1">
             <div class="flex items-center gap-2">
               <h1 class="text-xl font-bold text-tx">${escapeHtml(student.name)}</h1>
-              <span class="font-mono text-xs bg-s2 px-2 py-0.5 rounded border border-bord text-tx2 font-semibold">
+              <span class="tabular-nums text-xs bg-s2 px-2 py-0.5 rounded border border-bord text-tx2 font-semibold">
                 ${student.studentCode || 'No Code'}
               </span>
             </div>
@@ -153,7 +153,7 @@ function renderProfile(data) {
         <div class="p-3 bg-s2/50 rounded-xl border border-bord/60">
           <div class="text-[11px] font-semibold text-tx3 uppercase tracking-wider">Avg Marks (You)</div>
           <div class="text-lg font-bold ${stats.averageMarks !== null ? 'text-emerald-500' : 'text-tx3'} mt-0.5">
-            ${stats.averageMarks !== null ? stats.averageMarks + '/100' : '—'}
+            ${stats.averageMarks !== null ? stats.averageMarks + '/100' : '-'}
           </div>
           <div class="text-[11px] text-tx3">Marks given by you</div>
         </div>
@@ -229,7 +229,7 @@ function renderProfile(data) {
                       ${isMyCourse ? (
                         p.marks !== null ? `<span class="text-emerald-500 font-bold">${p.marks}/100</span>` : `<span class="text-tx3 text-xs italic">Ungraded</span>`
                       ) : (
-                        `<span class="text-tx3 text-xs italic" title="Marks given by another instructor are private">—</span>`
+                        `<span class="text-tx3 text-xs italic" title="Marks given by another instructor are private">-</span>`
                       )}
                     </td>
                   </tr>`;
@@ -294,7 +294,7 @@ function renderProfile(data) {
                       <span class="text-xs text-tx3">None</span>`}
                   </td>
                   <td class="py-3 text-right text-xs text-tx3">
-                    <span class="inline-flex items-center gap-1 font-mono text-[10px] text-tx3 bg-s2 px-2 py-0.5 rounded border border-bord/60">
+                    <span class="inline-flex items-center gap-1 tabular-nums text-[10px] text-tx3 bg-s2 px-2 py-0.5 rounded border border-bord/60">
                       <i class="ti ti-lock"></i> Metadata Only
                     </span>
                   </td>
@@ -306,7 +306,7 @@ function renderProfile(data) {
 }
 
 function renderStatusBadge(status) {
-  if (!status) return '—';
+  if (!status) return '-';
   const s = String(status).toLowerCase();
   let cls = 'bg-s2 text-tx3 border-bord';
   if (['completed', 'confirmed', 'attended'].includes(s)) cls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
@@ -329,3 +329,5 @@ init();
 </script>
 </body>
 </html>
+
+

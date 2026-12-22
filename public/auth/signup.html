@@ -3,27 +3,26 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Sign up — SlotHive</title>
+<title>Sign up - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
-<body class="min-h-screen grid place-items-center px-4 py-10 hex-bg">
+<body class="min-h-screen grid place-items-center px-4 py-10">
   <div class="w-full max-w-md">
     <div class="flex flex-col items-center mb-6">
-      <div class="flex items-center gap-3">
-        <span class="text-[44px] leading-none">🐝</span>
-        <p class="font-bold text-[30px] leading-none text-tx">SlotHive</p>
-      </div>
+      <p class="font-bold text-[30px] leading-none text-tx">SlotHive</p>
+      <p class="text-sm text-tx3 mt-2">University Room Booking System</p>
+    </div>
       <p class="text-sm text-tx3 mt-1.5"></p>
     </div>
 
-    <div id="signup-card" class="card shadow-hive">
-      <h1 class="text-lg font-semibold mb-1">Create your account</h1>
-      <p class="text-sm text-tx2 mb-5">Join as a student or teacher.</p>
+    <div id="signup-card" class="card">
+      <h1 class="text-lg font-semibold mb-1">Create account</h1>
+      <p class="text-sm text-tx2 mb-5">Register as a student or teacher.</p>
       <div class="flex mb-5 bg-s2 rounded-lg p-1">
         <button type="button" data-role="student" class="role-tab flex-1 py-1.5 rounded-md text-sm font-medium bg-accent text-white">Student</button>
         <button type="button" data-role="teacher" class="role-tab flex-1 py-1.5 rounded-md text-sm font-medium text-tx2">Teacher</button>
@@ -52,41 +51,8 @@
         <div class="pt-2 border-t border-bord">
           <label class="label">Security question</label>
           <select id="question-select" class="input mb-2">
-            <option value="">Loading questions…</option>
-          </select>
-          <input id="custom-question" class="input hidden mb-2" placeholder="Write your own question" />
-          <input id="security-answer" class="input" placeholder="Your answer" required />
-        </div>
-
-        <p id="error-msg" class="text-sm text-danger hidden"></p>
-        <p id="success-msg" class="text-sm text-ok hidden"></p>
-        <button type="submit" class="btn btn-primary w-full">Create account</button>
-      </form>
-      <p class="text-sm text-tx2 text-center mt-4">Already have an account? <a href="/auth/login.html" class="text-accent2 hover:underline">Log in</a></p>
-    </div>
-  </div>
-
-<script type="module">
-import { api, escapeHtml } from '../shared/api.js';
-
-let role = 'student';
-
-document.querySelectorAll('.role-tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    role = btn.dataset.role;
-    document.querySelectorAll('.role-tab').forEach((b) => { b.classList.remove('bg-accent','text-white'); b.classList.add('text-tx2'); });
-    btn.classList.add('bg-accent','text-white'); btn.classList.remove('text-tx2');
-    document.getElementById('student-fields').classList.toggle('hidden', role !== 'student');
-    document.getElementById('teacher-fields').classList.toggle('hidden', role !== 'teacher');
-  });
-});
-
-const questionSelect = document.getElementById('question-select');
-const customQuestionInput = document.getElementById('custom-question');
-
-api.get('/security-questions').then(({ questions }) => {
-  questionSelect.innerHTML = (questions || []).map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('')
-    + `<option value="custom">Write my own question…</option>`;
+            <option value="">Loading questions...</option>`).join('')
+    + `<option value="custom">Write my own question...
 });
 questionSelect.addEventListener('change', () => {
   customQuestionInput.classList.toggle('hidden', questionSelect.value !== 'custom');
@@ -134,3 +100,4 @@ form.addEventListener('submit', async (e) => {
 <script type="module" src="../shared/password-toggle.js"></script>
 </body>
 </html>
+

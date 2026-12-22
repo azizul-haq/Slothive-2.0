@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Academic Timeline — SlotHive</title>
+<title>Academic Timeline - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -39,7 +39,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <!-- Upcoming / Past Toggle -->
           <div class="inline-flex p-1 bg-s2 rounded-xl border border-bord shrink-0">
-            <button id="toggle-upcoming" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-primary text-white shadow-sm">
+            <button id="toggle-upcoming" class="px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-primary text-white">
               <i class="ti ti-clock-play mr-1"></i> Upcoming
             </button>
             <button id="toggle-past" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-tx3 hover:text-tx transition">
@@ -132,14 +132,14 @@ function bindEvents() {
 
   btnUpcoming.addEventListener('click', () => {
     currentFilterScope = 'upcoming';
-    btnUpcoming.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-primary text-white shadow-sm';
+    btnUpcoming.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-primary text-white';
     btnPast.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-tx3 hover:text-tx transition';
     render();
   });
 
   btnPast.addEventListener('click', () => {
     currentFilterScope = 'past';
-    btnPast.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-primary text-white shadow-sm';
+    btnPast.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold transition bg-primary text-white';
     btnUpcoming.className = 'px-4 py-1.5 rounded-lg text-xs font-semibold text-tx3 hover:text-tx transition';
     render();
   });
@@ -205,7 +205,7 @@ function renderNextUp() {
 
   if (upcomingEvents.length === 0) {
     container.innerHTML = `
-      <div class="card p-5 border-l-4 border-l-primary/40 bg-gradient-to-r from-s1 to-s2/40 flex items-center justify-between">
+      <div class="card p-5 flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-primary/10 text-primary grid place-items-center text-xl shrink-0">
             <i class="ti ti-calendar-check"></i>
@@ -240,10 +240,10 @@ function renderNextUp() {
   const typeConfig = getTypeConfig(next.type);
 
   container.innerHTML = `
-    <div class="card p-5 border-l-4 border-l-primary bg-gradient-to-r from-primary/10 via-s1 to-s2/60 relative overflow-hidden shadow-sm">
+    <div class="card p-5 relative overflow-hidden">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-start gap-4">
-          <div class="w-12 h-12 rounded-2xl bg-primary text-white grid place-items-center text-2xl shadow-md shrink-0">
+          <div class="w-12 h-12 rounded-2xl bg-primary text-white grid place-items-center text-2xl-md shrink-0">
             <i class="ti ${typeConfig.icon}"></i>
           </div>
           <div class="space-y-1">
@@ -257,13 +257,13 @@ function renderNextUp() {
               ${next.course ? `<span><i class="ti ti-book mr-1"></i>${escapeHtml(next.course)}</span>` : ''}
               ${next.details?.teacher ? `<span><i class="ti ti-user mr-1"></i>${escapeHtml(next.details.teacher)}</span>` : ''}
               ${next.details?.room ? `<span><i class="ti ti-door mr-1"></i>Room ${escapeHtml(next.details.room)}</span>` : ''}
-              ${next.details?.token ? `<span class="font-mono bg-s2 px-1.5 py-0.5 rounded border border-bord/60 text-tx">${escapeHtml(next.details.token)}</span>` : ''}
+              ${next.details.token ? `<span class="tabular-nums bg-s2 px-1.5 py-0.5 rounded border border-bord/60 text-tx">${escapeHtml(next.details.token)}</span>` : ''}
             </div>
           </div>
         </div>
         <div class="shrink-0 flex items-center gap-2">
           ${next.link_url ? `
-            <a href="${next.link_url}" class="btn btn-primary btn-sm flex items-center gap-1.5 shadow-sm">
+            <a href="${next.link_url}" class="btn btn-primary btn-sm flex items-center gap-1.5">
               <span>View Details</span> <i class="ti ti-arrow-right"></i>
             </a>` : ''}
         </div>
@@ -322,7 +322,7 @@ function renderStream() {
     html += `
       <div class="space-y-3">
         <!-- Day Section Header -->
-        <div class="sticky top-16 z-10 py-1 bg-s0/90 backdrop-blur-sm flex items-center gap-2">
+        <div class="sticky top-16 z-10 py-1 bg-s0/90 flex items-center gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-tx2 bg-s2 px-2.5 py-1 rounded-md border border-bord/80">
             ${formatDayHeader(dayKey)}
           </span>
@@ -367,7 +367,7 @@ function renderEventItem(e) {
               ${e.course ? `<span class="inline-flex items-center gap-1"><i class="ti ti-book"></i>${escapeHtml(e.course)}</span>` : ''}
               ${e.details?.teacher ? `<span class="inline-flex items-center gap-1"><i class="ti ti-user"></i>${escapeHtml(e.details.teacher)}</span>` : ''}
               ${e.details?.room ? `<span class="inline-flex items-center gap-1"><i class="ti ti-door"></i>Room ${escapeHtml(e.details.room)}</span>` : ''}
-              ${e.details?.token ? `<span class="font-mono bg-s2 px-1.5 py-0.2 rounded border border-bord/60 text-tx">${escapeHtml(e.details.token)}</span>` : ''}
+              ${e.details.token ? `<span class="tabular-nums bg-s2 px-1.5 py-0.2 rounded border border-bord/60 text-tx">${escapeHtml(e.details.token)}</span>` : ''}
               ${e.details?.marks !== undefined && e.details?.marks !== null ? `<span class="text-emerald-500 font-semibold"><i class="ti ti-award mr-0.5"></i>${escapeHtml(e.details.marks)}/100</span>` : ''}
             </div>
           </div>
@@ -450,3 +450,6 @@ init();
 </script>
 </body>
 </html>
+
+
+

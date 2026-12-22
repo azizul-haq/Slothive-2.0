@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Booking Confirmation — SlotHive</title>
+<title>Booking Confirmation - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -108,7 +108,7 @@ if (user) {
   function renderConfirmation(b, prof) {
     const STATUS_BADGE = { confirmed: 'badge-ok', attended: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn', no_show: 'badge-danger' };
     const statusClass = STATUS_BADGE[b.status] || 'badge-neutral';
-    const studentCode = prof.studentCode || b.studentCode || user.studentCode || '—';
+    const studentCode = prof.studentCode || b.studentCode || user.studentCode || '-';
     const studentName = prof.fullName || b.studentName || user.fullName || 'Student';
 
     container.innerHTML = `
@@ -124,7 +124,7 @@ if (user) {
           </div>
         </div>
         <div class="shrink-0 flex items-center gap-2">
-          <button id="btn-page-download" class="btn btn-primary text-xs py-2 px-3 flex items-center gap-1.5 shadow-sm">
+          <button id="btn-page-download" class="btn btn-primary text-xs py-2 px-3 flex items-center gap-1.5">
             <i class="ti ti-download"></i> Download Pass (PNG)
           </button>
           <button id="btn-page-print" class="btn btn-secondary text-xs py-2 px-3 flex items-center gap-1.5" title="Print Pass">
@@ -134,13 +134,13 @@ if (user) {
       </div>
 
       <!-- Printable Pass Card -->
-      <div class="card p-6 border border-bord/80 shadow-hive space-y-6 bg-s1">
+      <div class="card p-6 space-y-6">
         <div class="flex items-center justify-between border-b border-bord/60 pb-4">
           <div class="flex items-center gap-3">
-            <span class="text-3xl leading-none">🐝</span>
+            <span class="text-3xl leading-none">ðŸ</span>
             <div>
               <h1 class="text-lg font-bold text-tx leading-tight">SlotHive 2.0</h1>
-              <p class="text-[11px] font-mono uppercase tracking-wider text-tx3">Official Presentation Booking Pass</p>
+              <p class="text-[11px] tabular-nums uppercase tracking-wider text-tx3">Official Presentation Booking Pass</p>
             </div>
           </div>
           <span class="badge ${statusClass} capitalize text-xs px-3 py-1">${b.status === 'no_show' ? 'No-Show' : escapeHtml(b.status || 'Confirmed')}</span>
@@ -151,12 +151,12 @@ if (user) {
           <div class="md:col-span-8 space-y-4">
             <div class="p-3.5 rounded-xl bg-s2/60 border border-bord/60 flex items-center justify-between">
               <div>
-                <span class="text-[10px] font-mono uppercase text-tx3 block">Booking Reference / Token</span>
-                <span class="font-mono text-xl font-bold text-accent2">#${escapeHtml(b.token || '—')}</span>
+                <span class="text-[10px] tabular-nums uppercase text-tx3 block">Booking Reference / Token</span>
+                <span class="tabular-nums text-xl font-bold text-accent2">#${escapeHtml(b.token || '-')}</span>
               </div>
               <div class="text-right">
-                <span class="text-[10px] font-mono uppercase text-tx3 block">Student ID Validation</span>
-                <span class="font-mono text-base font-semibold text-tx">${escapeHtml(studentCode)}</span>
+                <span class="text-[10px] tabular-nums uppercase text-tx3 block">Student ID Validation</span>
+                <span class="tabular-nums text-base font-semibold text-tx">${escapeHtml(studentCode)}</span>
               </div>
             </div>
 
@@ -167,19 +167,19 @@ if (user) {
               </div>
               <div class="space-y-0.5">
                 <dt class="text-tx3">Course</dt>
-                <dd class="text-tx font-medium">${escapeHtml(b.courseName || '—')}${b.courseCode ? ` (${escapeHtml(b.courseCode)})` : ''}</dd>
+                <dd class="text-tx font-medium">${escapeHtml(b.courseName || '-')}${b.courseCode ? ` (${escapeHtml(b.courseCode)})` : ''}</dd>
               </div>
               <div class="space-y-0.5">
                 <dt class="text-tx3">Presentation Room</dt>
-                <dd class="text-tx font-semibold">Room ${escapeHtml(b.roomNumber || '—')}</dd>
+                <dd class="text-tx font-semibold">Room ${escapeHtml(b.roomNumber || '-')}</dd>
               </div>
               <div class="space-y-0.5">
                 <dt class="text-tx3">Slot Time</dt>
-                <dd class="text-tx font-mono font-medium">${b.startTime && b.endTime ? `${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}` : '—'}</dd>
+                <dd class="text-tx tabular-nums font-medium">${b.startTime && b.endTime ? `${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}` : '-'}</dd>
               </div>
               <div class="space-y-0.5">
                 <dt class="text-tx3">Date</dt>
-                <dd class="text-tx font-medium">${escapeHtml(b.date || '—')}</dd>
+                <dd class="text-tx font-medium">${escapeHtml(b.date || '-')}</dd>
               </div>
               <div class="space-y-0.5">
                 <dt class="text-tx3">Booking Type</dt>
@@ -196,7 +196,7 @@ if (user) {
 
           <!-- Right QR Code (4 cols) -->
           <div class="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl bg-s2/40 border border-bord/60 text-center space-y-2">
-            <canvas id="page-qr-canvas" width="150" height="150" class="rounded-xl bg-white p-2 border border-bord shadow-sm"></canvas>
+            <canvas id="page-qr-canvas" width="150" height="150" class="rounded-xl bg-white p-2 border border-bord"></canvas>
             <div class="text-[11px] font-semibold text-accent2 uppercase tracking-wider">Digital Check-In</div>
             <p class="text-[10px] text-tx3 max-w-[180px]">Scan or present your Student ID to your instructor at the start of your session.</p>
           </div>
@@ -258,3 +258,6 @@ if (user) {
 </script>
 </body>
 </html>
+
+
+

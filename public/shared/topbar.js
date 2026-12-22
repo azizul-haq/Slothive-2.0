@@ -11,9 +11,9 @@ function esc(str) {
 }
 
 const SEARCH = {
-  student: { placeholder: 'Search rooms or courses…', url: (q) => `/student/browse.html?room=${encodeURIComponent(q)}` },
-  teacher: { placeholder: 'Search rooms…', url: (q) => `/teacher/rooms.html?room=${encodeURIComponent(q)}` },
-  admin: { placeholder: 'Search users…', url: (q) => `/admin/users.html?q=${encodeURIComponent(q)}` },
+  student: { placeholder: 'Search rooms or courses...', url: (q) => `/student/browse.html?room=${encodeURIComponent(q)}` },
+  teacher: { placeholder: 'Search rooms...', url: (q) => `/teacher/rooms.html?room=${encodeURIComponent(q)}` },
+  admin: { placeholder: 'Search users...', url: (q) => `/admin/users.html?q=${encodeURIComponent(q)}` },
 };
 
 function initials(name) {
@@ -25,7 +25,7 @@ export async function mountTopbar(user, { title = '' } = {}) {
   const search = SEARCH[role] || SEARCH.student;
 
   const el = document.createElement('header');
-  el.className = 'h-16 border-b border-bord bg-s1/60 backdrop-blur flex items-center gap-3 sm:gap-6 px-4 sm:px-6 sticky top-0 z-10';
+  el.className = 'h-16 border-b border-bord bg-s1 flex items-center gap-3 sm:gap-6 px-4 sm:px-6 sticky top-0 z-10';
   el.innerHTML = `
     <button id="mobile-sidebar-toggle" class="md:hidden p-1.5 text-tx2 hover:text-tx hover:bg-s2 rounded-lg -ml-1 shrink-0" aria-label="Toggle navigation">
       <i class="ti ti-menu-2 text-xl"></i>
@@ -43,7 +43,7 @@ export async function mountTopbar(user, { title = '' } = {}) {
         <i class="ti ti-bell text-lg"></i>
         <span id="notif-dot" class="hidden absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-danger text-[9px] font-bold text-white grid place-items-center"></span>
       </button>
-      <div id="notif-dropdown" class="hidden absolute right-0 top-14 w-80 card p-0 overflow-hidden shadow-hive"></div>
+      <div id="notif-dropdown" class="hidden absolute right-0 top-14 w-80 card p-0 overflow-hidden"></div>
       <span class="chip chip-accent">${role.toUpperCase()}</span>
       <div id="topbar-avatar" class="w-9 h-9 rounded-full bg-accent grid place-items-center text-white text-xs font-semibold overflow-hidden">
         ${user.avatarUrl

@@ -113,7 +113,7 @@ export function showToast(message, type = 'info', duration = 4000) {
   const container = ensureToastContainer();
 
   const toast = document.createElement('div');
-  toast.className = `card pointer-events-auto border ${variant.border} bg-s1 text-tx shadow-hive text-sm py-2.5 px-3.5 flex items-center gap-3 transition-all duration-200 transform translate-y-0 opacity-100`;
+  toast.className = `card pointer-events-auto border ${variant.border} bg-s1 text-tx text-sm py-2.5 px-3.5 flex items-center gap-3 transition-all duration-200 transform translate-y-0 opacity-100`;
   toast.setAttribute('role', variant.role);
 
   // Icon
@@ -201,7 +201,7 @@ export function confirmDialog({
     // Dialog card
     const card = document.createElement('div');
     card.className =
-      'card w-full max-w-md shadow-hive bg-s1 border border-bord text-tx relative focus:outline-none p-5 sm:p-6';
+      'card w-full max-w-md bg-s1 border border-bord text-tx relative focus:outline-none p-5 sm:p-6';
     card.tabIndex = -1;
 
     // Header
@@ -354,7 +354,7 @@ export function openModal({
 
   // Card box
   const card = document.createElement('div');
-  card.className = `card w-full ${sizeClasses[size] || sizeClasses.md} shadow-hive bg-s1 border border-bord text-tx relative focus:outline-none p-5 sm:p-6 my-auto max-h-[90vh] flex flex-col`;
+  card.className = `card w-full ${sizeClasses[size] || sizeClasses.md} bg-s1 border border-bord text-tx relative focus:outline-none p-5 sm:p-6 my-auto max-h-[90vh] flex flex-col`;
   card.tabIndex = -1;
 
   // Header
@@ -627,8 +627,8 @@ export const formField = {
     options.forEach((opt) => {
       const optEl = document.createElement('option');
       if (typeof opt === 'object' && opt !== null) {
-        optEl.value = opt.value ?? '';
-        optEl.textContent = opt.label ?? opt.value ?? '';
+        optEl.value = opt.value || '';
+        optEl.textContent = opt.label || opt.value || '';
         if (opt.disabled) optEl.disabled = true;
       } else {
         optEl.value = String(opt);
@@ -793,10 +793,10 @@ export function renderPagination(container, { page = 1, limit = 10, total = 0, o
   wrap.className =
     'flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-bord text-xs text-tx2 w-full select-none';
 
-  // Summary Text: "Showing 1–10 of 45 results"
+  // Summary Text: "Showing 1-10 of 45 results"
   const summary = document.createElement('div');
   summary.className = 'text-tx3';
-  summary.innerHTML = `Showing <span class="font-medium text-tx">${startItem}–${endItem}</span> of <span class="font-medium text-tx">${total}</span> items`;
+  summary.innerHTML = `Showing <span class="font-medium text-tx">${startItem}-${endItem}</span> of <span class="font-medium text-tx">${total}</span> items`;
   wrap.appendChild(summary);
 
   // Pagination navigation container
@@ -813,10 +813,10 @@ export function renderPagination(container, { page = 1, limit = 10, total = 0, o
 
     if (active) {
       btn.className =
-        'btn btn-primary text-xs px-2.5 py-1 min-w-[32px] h-8 font-mono font-medium rounded-lg shadow-sm';
+        'btn btn-primary text-xs px-2.5 py-1 min-w-[32px] h-8 tabular-nums font-medium rounded-lg';
     } else {
       btn.className =
-        'btn btn-secondary text-xs px-2.5 py-1 min-w-[32px] h-8 font-mono text-tx2 hover:text-tx rounded-lg transition-colors';
+        'btn btn-secondary text-xs px-2.5 py-1 min-w-[32px] h-8 tabular-nums text-tx2 hover:text-tx rounded-lg transition-colors';
     }
 
     if (icon) {
@@ -867,8 +867,8 @@ export function renderPagination(container, { page = 1, limit = 10, total = 0, o
   pages.forEach((p) => {
     if (p === '...') {
       const dots = document.createElement('span');
-      dots.className = 'px-1.5 text-tx3 font-mono text-xs select-none';
-      dots.textContent = '…';
+      dots.className = 'px-1.5 text-tx3 tabular-nums text-xs select-none';
+      dots.textContent = '...';
       nav.appendChild(dots);
     } else {
       const pageBtn = createButton({
@@ -893,3 +893,5 @@ export function renderPagination(container, { page = 1, limit = 10, total = 0, o
   wrap.appendChild(nav);
   target.appendChild(wrap);
 }
+
+

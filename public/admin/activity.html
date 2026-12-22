@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -101,13 +101,13 @@ if (user) {
         <!-- Date Range: From -->
         <div class="min-w-0">
           <label class="label text-[11px] uppercase tracking-wider" for="filter-from">From Date</label>
-          <input id="filter-from" type="date" class="input text-xs font-mono w-full min-w-0 box-border" />
+          <input id="filter-from" type="date" class="input text-xs tabular-nums w-full min-w-0 box-border" />
         </div>
 
         <!-- Date Range: To -->
         <div class="min-w-0">
           <label class="label text-[11px] uppercase tracking-wider" for="filter-to">To Date</label>
-          <input id="filter-to" type="date" class="input text-xs font-mono w-full min-w-0 box-border" />
+          <input id="filter-to" type="date" class="input text-xs tabular-nums w-full min-w-0 box-border" />
         </div>
       </div>
 
@@ -155,7 +155,7 @@ if (user) {
               <th class="py-3 px-4 w-36">Activity Type</th>
               <th class="py-3 px-4">Action Description</th>
               <th class="py-3 px-4 w-32">Target</th>
-              <th class="py-3 px-4 w-32 font-mono">Row Hash</th>
+              <th class="py-3 px-4 w-32 tabular-nums">Row Hash</th>
             </tr>
           </thead>
           <tbody id="activity-tbody" class="divide-y divide-bord">
@@ -303,7 +303,7 @@ if (user) {
 
         // Safe cell builders using textContent
         const seqTd = document.createElement('td');
-        seqTd.className = 'py-3 px-4 font-mono font-medium text-accent2 whitespace-nowrap';
+        seqTd.className = 'py-3 px-4 tabular-nums font-medium text-accent2 whitespace-nowrap';
         seqTd.textContent = item.chainSeq != null ? `#${item.chainSeq}` : '—';
         tr.appendChild(seqTd);
 
@@ -311,7 +311,7 @@ if (user) {
         timeTd.className = 'py-3 px-4 whitespace-nowrap';
         timeTd.innerHTML = `
           <div class="font-medium text-tx">${escapeHtml(dateStr)}</div>
-          <div class="text-[11px] text-tx3 font-mono">${escapeHtml(timeStr)}</div>
+          <div class="text-[11px] text-tx3 tabular-nums">${escapeHtml(timeStr)}</div>
         `;
         tr.appendChild(timeTd);
 
@@ -340,7 +340,7 @@ if (user) {
         const targetTd = document.createElement('td');
         targetTd.className = 'py-3 px-4 whitespace-nowrap';
         if (item.target) {
-          targetTd.innerHTML = `<span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-bord/40 text-tx2">${escapeHtml(item.target)}</span>`;
+          targetTd.innerHTML = `<span class="tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-bord/40 text-tx2">${escapeHtml(item.target)}</span>`;
         } else {
           targetTd.textContent = '—';
           targetTd.className += ' text-tx3';
@@ -348,7 +348,7 @@ if (user) {
         tr.appendChild(targetTd);
 
         const hashTd = document.createElement('td');
-        hashTd.className = 'py-3 px-4 font-mono text-[11px] whitespace-nowrap';
+        hashTd.className = 'py-3 px-4 tabular-nums text-[11px] whitespace-nowrap';
         if (item.rowHash) {
           const shortHash = item.rowHash.slice(0, 8) + '...' + item.rowHash.slice(-6);
           hashTd.innerHTML = `

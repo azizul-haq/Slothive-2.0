@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -134,7 +134,7 @@ if (authUser) {
   const sqSelect = document.getElementById('sq-select');
   const sqCustom = document.getElementById('sq-custom');
   api.get('/security-questions').then(({ questions }) => {
-    sqSelect.innerHTML = questions.map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
+    sqSelect.innerHTML = questions.map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question...</option>`;
   });
   sqSelect.addEventListener('change', () => sqCustom.classList.toggle('hidden', sqSelect.value !== 'custom'));
 

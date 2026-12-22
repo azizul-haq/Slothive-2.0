@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Users — SlotHive</title>
+<title>Users - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -147,7 +147,7 @@ if (user) {
       <div>
         <label class="label text-[11px] uppercase tracking-wider text-tx3">Generated Temporary Password</label>
         <div class="flex items-center gap-2 mt-1">
-          <input id="one-time-pw" type="text" readonly value="${tempPassword}" class="input font-mono text-sm tracking-wider font-semibold text-accent2 bg-bg select-all" />
+          <input id="one-time-pw" type="text" readonly value="${tempPassword}" class="input tabular-nums text-sm tracking-wider font-semibold text-accent2 bg-bg select-all" />
           <button id="copy-pw-btn" class="btn btn-secondary text-xs px-3 py-2 flex items-center gap-1.5 shrink-0" title="Copy to clipboard">
             <i class="ti ti-copy text-sm"></i>
             <span>Copy</span>
@@ -220,11 +220,11 @@ if (user) {
       <div id="nu-student-fields" class="grid grid-cols-2 gap-2">
         <div>
           <label class="label text-[11px]">Student ID <span class="text-danger">*</span></label>
-          <input id="nu-code" class="input text-xs font-mono" placeholder="e.g. 2024-1-60-001" />
+          <input id="nu-code" class="input text-xs tabular-nums" placeholder="e.g. 2024-1-60-001" />
         </div>
         <div>
           <label class="label text-[11px]">Batch</label>
-          <input id="nu-batch" class="input text-xs font-mono" placeholder="e.g. 28" value="28" />
+          <input id="nu-batch" class="input text-xs tabular-nums" placeholder="e.g. 28" value="28" />
         </div>
       </div>
 
@@ -232,7 +232,7 @@ if (user) {
       <div id="nu-teacher-fields" class="grid grid-cols-2 gap-2 hidden">
         <div>
           <label class="label text-[11px]">Teacher Code</label>
-          <input id="nu-tcode" class="input text-xs font-mono" placeholder="e.g. TCH-042" />
+          <input id="nu-tcode" class="input text-xs tabular-nums" placeholder="e.g. TCH-042" />
         </div>
         <div>
           <label class="label text-[11px]">Designation</label>
@@ -343,10 +343,10 @@ if (user) {
       const { users, pendingCount, lockedCount } = await api.get('/admin/users?' + params.toString());
 
       const chipCount = document.getElementById('pending-count-chip');
-      if (chipCount) chipCount.textContent = pendingCount ?? 0;
+      if (chipCount) chipCount.textContent = pendingCount || 0;
 
       const lockedChipCount = document.getElementById('locked-count-chip');
-      if (lockedChipCount) lockedChipCount.textContent = lockedCount ?? 0;
+      if (lockedChipCount) lockedChipCount.textContent = lockedCount || 0;
 
       if (!users || users.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-tx3">No ${isLockedFilter ? 'locked' : (isPendingFilter ? 'pending verification' : role)} accounts found.</td></tr>`;
@@ -384,23 +384,23 @@ if (user) {
         }
 
         // Security / Change password indicator
-        let securityIndicator = '<span class="text-tx3 text-[11px]">—</span>';
+        let securityIndicator = '<span class="text-tx3 text-[11px]">-</span>';
         if (u.mustChangePassword) {
           securityIndicator = `
-            <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-warn/15 text-warn font-mono" title="User must change password on next login">
+            <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-warn/15 text-warn tabular-nums" title="User must change password on next login">
               <i class="ti ti-key text-xs"></i> Must Change
             </span>
           `;
         } else if (u.failedAttempts > 0) {
-          securityIndicator = `<span class="text-[11px] font-mono text-warn">${u.failedAttempts} failed login</span>`;
+          securityIndicator = `<span class="text-[11px] tabular-nums text-warn">${u.failedAttempts} failed login</span>`;
         }
 
         // Info / Department column
-        let infoText = u.department || '—';
+        let infoText = u.department || '-';
         if (userRole === 'student') {
           infoText = `${u.batch ? `Batch ${u.batch}` : ''} ${u.department ? `· ${u.department}` : ''}`;
           if (u.noShowCount > 0) {
-            infoText += `<span class="block text-[11px] text-danger font-mono font-medium"><i class="ti ti-alert-triangle text-xs"></i> ${u.noShowCount} No-show${u.noShowCount > 1 ? 's' : ''}</span>`;
+            infoText += `<span class="block text-[11px] text-danger tabular-nums font-medium"><i class="ti ti-alert-triangle text-xs"></i> ${u.noShowCount} No-show${u.noShowCount > 1 ? 's' : ''}</span>`;
           }
         } else if (userRole === 'teacher' && u.designation) {
           infoText = `${u.designation} · ${u.department || ''}`;
@@ -411,7 +411,7 @@ if (user) {
             <div class="font-medium text-tx">${escapeHtml(u.name)}</div>
             <div class="text-[11px] text-tx3">${escapeHtml(u.email)}</div>
           </td>
-          <td class="py-3 px-4 font-mono font-medium text-accent2 whitespace-nowrap">${escapeHtml(u.code || '—')}</td>
+          <td class="py-3 px-4 tabular-nums font-medium text-accent2 whitespace-nowrap">${escapeHtml(u.code || '-')}</td>
           <td class="py-3 px-4 text-tx2 whitespace-nowrap">${escapeHtml(infoText)}</td>
           <td class="py-3 px-4 whitespace-nowrap">${verificationBadge}</td>
           <td class="py-3 px-4 whitespace-nowrap">${statusBadge}</td>
@@ -433,11 +433,11 @@ if (user) {
               <span>Edit</span>
             </button>
 
-            <!-- Unlock button (shown when locked or failed attempts > 0) -->
+            
             ${(u.isLocked || u.failedAttempts > 0) ? `
-              <button data-unlock="${u.id}" data-name="${escapeHtml(u.name)}" class="btn btn-secondary text-xs px-2.5 py-1 text-warn border-warn/40 hover:border-warn" title="Unlock account and clear failed login attempts">
+              <button data-unlock="${u.id}" data-name="${escapeHtml(u.name)}" class="btn btn-secondary text-xs px-2.5 py-1 text-warn border-warn/40 hover:border-warn" title="Clear failed login attempts">
                 <i class="ti ti-lock-open text-xs"></i>
-                <span>Unlock</span>
+                <span>Clear lock</span>
               </button>
             ` : ''}
 
@@ -482,16 +482,16 @@ if (user) {
       btn.addEventListener('click', () => openEditModal(btn));
     });
 
-    // 2. Unlock Account
+    // 2. Clear account lock
     tbody.querySelectorAll('[data-unlock]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const targetId = btn.dataset.unlock;
         const targetName = btn.dataset.name;
 
         const confirmed = await confirmDialog({
-          title: `Unlock Account (${targetName})`,
-          message: `Are you sure you want to unlock this account and reset failed login attempts?`,
-          confirmText: 'Unlock Account',
+          title: `Clear account lock (${targetName})`,
+          message: `Reset failed login attempts for this account.`,
+          confirmText: 'Clear lock',
           danger: false,
         });
 
@@ -499,10 +499,10 @@ if (user) {
 
         try {
           await api.post(`/admin/users/${targetId}/unlock`);
-          showToast(`Account for ${targetName} unlocked successfully.`, 'success');
+          showToast(`Account lock cleared for ${targetName}.`, 'success');
           load();
         } catch (err) {
-          showToast(err.message || 'Failed to unlock account.', 'error');
+          showToast(err.message || 'Failed to clear account lock.', 'error');
         }
       });
     });
@@ -585,8 +585,8 @@ if (user) {
       <!-- Student Info Summary -->
       <div class="p-3 rounded-lg bg-card/80 border border-bord grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
         <div><span class="text-tx3 block">Student Name:</span> <strong class="text-tx">${escapeHtml(studentName)}</strong></div>
-        <div><span class="text-tx3 block">Student ID:</span> <span class="font-mono font-medium text-accent2">${escapeHtml(studentCode || '—')}</span></div>
-        <div><span class="text-tx3 block">Department:</span> <span class="text-tx">${escapeHtml(studentDept || '—')} ${studentBatch ? `(Batch ${escapeHtml(studentBatch)})` : ''}</span></div>
+        <div><span class="text-tx3 block">Student ID:</span> <span class="tabular-nums font-medium text-accent2">${escapeHtml(studentCode || '-')}</span></div>
+        <div><span class="text-tx3 block">Department:</span> <span class="text-tx">${escapeHtml(studentDept || '-')} ${studentBatch ? `(Batch ${escapeHtml(studentBatch)})` : ''}</span></div>
         <div><span class="text-tx3 block">Current Status:</span> <span class="capitalize font-semibold text-tx">${escapeHtml(currentStatus)}</span></div>
       </div>
 
@@ -606,7 +606,7 @@ if (user) {
           </a>
         </div>
         <div class="w-full max-h-72 overflow-auto flex items-center justify-center rounded-lg bg-card/60 border border-bord/60 p-2">
-          <img src="${idCardUrl}" alt="Student ID Card Preview" class="max-h-64 max-w-full rounded object-contain shadow-sm"
+          <img src="${idCardUrl}" alt="Student ID Card Preview" class="max-h-64 max-w-full rounded object-contain"
                onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'p-4 text-center text-tx3\\'><i class=\\'ti ti-file-text text-3xl mb-1 block text-accent2\\'></i>Document uploaded as PDF or non-image format.<br><a href=\\'${idCardUrl}\\' target=\\'_blank\\' class=\\'btn btn-secondary text-xs mt-2 inline-flex items-center gap-1\\'><i class=\\'ti ti-file-download\\'></i> Open Document In New Tab</a></div>';" />
         </div>
       </div>
@@ -693,7 +693,7 @@ if (user) {
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="label text-[11px]">${isStudent ? 'Student ID' : (isTeacher ? 'Teacher Code' : 'Admin Code')}</label>
-          <input id="e-code" class="input text-xs font-mono" value="${escapeHtml(btn.dataset.code || '')}" />
+          <input id="e-code" class="input text-xs tabular-nums" value="${escapeHtml(btn.dataset.code || '')}" />
         </div>
         <div>
           <label class="label text-[11px]">Department</label>
@@ -703,7 +703,7 @@ if (user) {
       ${isStudent ? `
       <div>
         <label class="label text-[11px]">Batch</label>
-        <input id="e-batch" class="input text-xs font-mono" value="${escapeHtml(btn.dataset.batch || '')}" />
+        <input id="e-batch" class="input text-xs tabular-nums" value="${escapeHtml(btn.dataset.batch || '')}" />
       </div>` : ''}
       ${isTeacher ? `
       <div>
@@ -848,3 +848,8 @@ if (user) {
 </script>
 </body>
 </html>
+
+
+
+
+

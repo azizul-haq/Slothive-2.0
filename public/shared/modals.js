@@ -5,8 +5,8 @@ import { showToast } from './toast.js';
 
 function overlay(contentHtml) {
   const el = document.createElement('div');
-  el.className = 'fixed inset-0 bg-black/60 z-40 grid place-items-center p-4 print:p-0 print:bg-white';
-  el.innerHTML = `<div class="card w-full max-w-lg shadow-hive print:shadow-none print:border-none">${contentHtml}</div>`;
+  el.className = 'fixed inset-0 bg-[#1E293B]/40 z-40 grid place-items-center p-4 print:p-0 print:bg-white';
+  el.innerHTML = `<div class="card w-full max-w-lg print:shadow-none print:border-none">${contentHtml}</div>`;
   el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
   document.body.appendChild(el);
   return el;
@@ -17,7 +17,7 @@ export function openBookingModal(slot, room, onBooked) {
     <div class="flex items-start justify-between gap-4 mb-5">
       <div>
         <p class="text-xs font-semibold uppercase tracking-wider text-tx3 mb-1">Book a slot</p>
-        <h2 class="text-lg font-semibold text-tx leading-tight">${escapeHtml(slot.start)}–${escapeHtml(slot.end)}</h2>
+        <h2 class="text-lg font-semibold text-tx leading-tight">${escapeHtml(slot.start)}-${escapeHtml(slot.end)}</h2>
       </div>
       <button data-close class="shrink-0 w-9 h-9 grid place-items-center rounded-lg text-tx3 hover:text-tx hover:bg-s2 transition-colors" aria-label="Close"><i class="ti ti-x"></i></button>
     </div>
@@ -34,7 +34,7 @@ export function openBookingModal(slot, room, onBooked) {
       </div>
       <div class="flex items-center gap-2.5 text-sm text-tx2">
         <i class="ti ti-calendar text-tx3 shrink-0"></i>
-        <span>${escapeHtml(room.date)} · ${escapeHtml(slot.start)}–${escapeHtml(slot.end)}</span>
+        <span>${escapeHtml(room.date)} · ${escapeHtml(slot.start)}-${escapeHtml(slot.end)}</span>
       </div>
     </div>
 
@@ -67,7 +67,7 @@ export function openBookingModal(slot, room, onBooked) {
   let type = 'individual';
   const typeHint = el.querySelector('#type-hint');
   const TYPE_HINTS = {
-    individual: 'You will present this slot on your own.',
+    individual : 'N/A',
     group: 'Add the members who will present together.',
   };
 
@@ -165,7 +165,7 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
   grad.addColorStop(0, '#0f172a');
   grad.addColorStop(0.5, '#1e293b');
   grad.addColorStop(1, '#0f172a');
-  ctx.fillStyle = grad;
+  ctx.fillStyle = '#F8FAFC';
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(0, 0, 800, 460, 20); else ctx.rect(0, 0, 800, 460);
   ctx.fill();
@@ -188,7 +188,7 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
   // Header Brand
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('🐝  SlotHive', 36, 48);
+  ctx.fillText('ðŸ  SlotHive', 36, 48);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '600 11px system-ui, -apple-system, monospace';
@@ -227,7 +227,7 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
   const studentCode = student.studentCode || booking.studentCode || 'N/A';
   const courseStr = `${booking.courseName || 'N/A'}${booking.courseCode ? ' (' + booking.courseCode + ')' : ''}`;
   const roomStr = booking.roomNumber ? `Room ${booking.roomNumber}` : 'N/A';
-  const slotTime = booking.startTime && booking.endTime ? `${booking.startTime} – ${booking.endTime}` : 'N/A';
+  const slotTime = booking.startTime && booking.endTime ? `${booking.startTime} - ${booking.endTime}` : 'N/A';
   const dateStr = booking.date || 'N/A';
   const typeStr = (booking.type || 'Individual').toUpperCase();
   const teacherStr = booking.teacherName || 'N/A';
@@ -327,7 +327,7 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
 
   ctx.fillStyle = '#64748b';
   ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText('SlotHive 2.0  •  Automated Presentation Scheduling & Validation System  •  Keep this pass for your records', 36, 438);
+  ctx.fillText('SlotHive 2.0 - Automated Presentation Scheduling & Validation System - Keep this pass for your records', 36, 438);
 
   // Trigger Download
   const dataUrl = canvas.toDataURL('image/png');
@@ -343,8 +343,8 @@ export function openTokenModal(booking, student = {}) {
   const STATUS_BADGE = { confirmed: 'badge-ok', attended: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn', no_show: 'badge-danger' };
   const ATT_BADGE = { present: 'badge-ok', late: 'badge-warn', absent: 'badge-danger', excused: 'badge-neutral' };
   const statusClass = STATUS_BADGE[booking.status] || 'badge-neutral';
-  const studentId = student.studentCode || booking.studentCode || '—';
-  const studentName = student.fullName || booking.studentName || '—';
+  const studentId = student.studentCode || booking.studentCode || '-';
+  const studentName = student.fullName || booking.studentName || '-';
 
   const el = overlay(`
     <div class="flex items-center justify-between mb-3 border-b border-bord pb-2.5 print:hidden">
@@ -354,26 +354,26 @@ export function openTokenModal(booking, student = {}) {
       <button data-close class="text-tx3 hover:text-tx"><i class="ti ti-x"></i></button>
     </div>
     
-    <div class="rounded-xl bg-gradient-to-br from-s2/80 to-s3/40 border border-bord/80 p-4 mb-4 text-center">
+    <div class="rounded-xl bg-s2 border border-bord/80 p-4 mb-4 text-center">
       <div class="flex justify-center mb-3">
-        <canvas id="modal-qr-canvas" width="140" height="140" class="rounded-xl bg-white p-2 border border-bord shadow-sm"></canvas>
+        <canvas id="modal-qr-canvas" width="140" height="140" class="rounded-xl bg-white p-2 border border-bord"></canvas>
       </div>
       <div class="text-[11px] uppercase tracking-wider text-tx3 font-semibold mb-1">Student ID Validation</div>
-      <div class="font-mono text-2xl font-bold text-accent2 tracking-wider">${escapeHtml(studentId)}</div>
-      <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent2/10 text-accent2 text-xs font-mono">
-        Ref: #${escapeHtml(booking.token || '—')}
+      <div class="tabular-nums text-2xl font-bold text-accent2 tracking-wider">${escapeHtml(studentId)}</div>
+      <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent2/10 text-accent2 text-xs tabular-nums">
+        Ref: #${escapeHtml(booking.token || '-')}
       </div>
     </div>
 
     <dl class="space-y-2 text-sm mb-4">
       <div class="flex justify-between"><dt class="text-tx2">Student</dt><dd class="text-tx font-medium">${escapeHtml(studentName)}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Teacher</dt><dd class="text-tx">${escapeHtml(booking.teacherName || '—')}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Course</dt><dd class="text-tx">${escapeHtml(booking.courseName || '—')}${booking.courseCode ? ` (${escapeHtml(booking.courseCode)})` : ''}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Room</dt><dd class="text-tx font-semibold">Room ${escapeHtml(booking.roomNumber || '—')}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Slot time</dt><dd class="text-tx font-mono">${booking.startTime && booking.endTime ? `${escapeHtml(booking.startTime)}–${escapeHtml(booking.endTime)}` : '—'}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Booking date</dt><dd class="text-tx">${escapeHtml(booking.date || '—')}</dd></div>
+      <div class="flex justify-between"><dt class="text-tx2">Teacher</dt><dd class="text-tx">${escapeHtml(booking.teacherName || '-')}</dd></div>
+      <div class="flex justify-between"><dt class="text-tx2">Course</dt><dd class="text-tx">${escapeHtml(booking.courseName || '-')}${booking.courseCode ? ` (${escapeHtml(booking.courseCode)})` : ''}</dd></div>
+      <div class="flex justify-between"><dt class="text-tx2">Room</dt><dd class="text-tx font-semibold">Room ${escapeHtml(booking.roomNumber || '-')}</dd></div>
+      <div class="flex justify-between"><dt class="text-tx2">Slot time</dt><dd class="text-tx tabular-nums">${booking.startTime && booking.endTime ? `${escapeHtml(booking.startTime)}-${escapeHtml(booking.endTime)}` : '-'}</dd></div>
+      <div class="flex justify-between"><dt class="text-tx2">Booking date</dt><dd class="text-tx">${escapeHtml(booking.date || '-')}</dd></div>
       <div class="flex justify-between"><dt class="text-tx2">Booking type</dt><dd class="text-tx capitalize">${escapeHtml(booking.type || 'individual')}</dd></div>
-      <div class="flex justify-between items-center"><dt class="text-tx2">Status</dt><dd><span class="badge ${statusClass} capitalize">${booking.status === 'no_show' ? 'No-Show' : escapeHtml(booking.status || '—')}</span></dd></div>
+      <div class="flex justify-between items-center"><dt class="text-tx2">Status</dt><dd><span class="badge ${statusClass} capitalize">${booking.status === 'no_show' ? 'No-Show' : escapeHtml(booking.status || '-')}</span></dd></div>
       ${booking.attendanceStatus ? `
         <div class="flex justify-between items-center"><dt class="text-tx2">Attendance</dt><dd><span class="badge ${ATT_BADGE[booking.attendanceStatus] || 'badge-neutral'} uppercase font-bold text-[10px]">${escapeHtml(booking.attendanceStatus)}</span></dd></div>
       ` : ''}
@@ -427,3 +427,9 @@ export function openTokenModal(booking, student = {}) {
 
   el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.remove()));
 }
+
+
+
+
+
+

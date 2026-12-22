@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -156,7 +156,7 @@ try {
               <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
             </div>
             <div class="flex items-baseline justify-between my-1">
-              <span id="${cfg.key}" class="text-2xl font-semibold font-mono ${countColor}">${count}</span>
+              <span id="${cfg.key}" class="text-2xl font-semibold tabular-nums ${countColor}">${count}</span>
               ${hasItems ? `<span class="text-xs font-medium ${countColor}">${cfg.actionText}</span>` : ''}
             </div>
             <div class="text-xs text-tx3 group-hover:text-primary transition-colors flex items-center gap-1 mt-2">
@@ -195,17 +195,17 @@ try {
         const bookings = bookingsRes?.bookings || [];
         const t = statsData?.totals || {};
         const elStudents = document.getElementById('kpi-students');
-        if (elStudents) elStudents.textContent = t.STUDENTS ?? t.students ?? 0;
+        if (elStudents) elStudents.textContent = t.STUDENTS || t.students || 0;
         const elTeachers = document.getElementById('kpi-teachers');
-        if (elTeachers) elTeachers.textContent = t.TEACHERS ?? t.teachers ?? 0;
+        if (elTeachers) elTeachers.textContent = t.TEACHERS || t.teachers || 0;
         const elRooms = document.getElementById('kpi-rooms');
-        if (elRooms) elRooms.textContent = t.ACTIVEROOMS ?? t.activeRooms ?? 0;
+        if (elRooms) elRooms.textContent = t.ACTIVEROOMS || t.activeRooms || 0;
         const elCourses = document.getElementById('kpi-courses');
-        if (elCourses) elCourses.textContent = t.COURSES ?? t.courses ?? 0;
+        if (elCourses) elCourses.textContent = t.COURSES || t.courses || 0;
         const elBookings = document.getElementById('kpi-bookings');
-        if (elBookings) elBookings.textContent = t.BOOKINGS ?? t.bookings ?? 0;
+        if (elBookings) elBookings.textContent = t.BOOKINGS || t.bookings || 0;
         const elConfirmed = document.getElementById('kpi-confirmed');
-        if (elConfirmed) elConfirmed.textContent = t.CONFIRMEDBOOKINGS ?? t.confirmedBookings ?? 0;
+        if (elConfirmed) elConfirmed.textContent = t.CONFIRMEDBOOKINGS || t.confirmedBookings || 0;
 
         const tbody = document.getElementById('recent-bookings-tbody');
         if (tbody) {
@@ -217,7 +217,7 @@ try {
                 <td class="py-3 pr-4 text-tx font-medium">${escapeHtml(b.studentName)}</td>
                 <td class="py-3 pr-4 text-tx2">${escapeHtml(b.teacherName)}</td>
                 <td class="py-3 pr-4 text-tx2">${escapeHtml(b.courseName)}</td>
-                <td class="py-3 pr-4 text-tx2 font-mono text-xs">${escapeHtml(b.date)}</td>
+                <td class="py-3 pr-4 text-tx2 tabular-nums text-xs">${escapeHtml(b.date)}</td>
                 <td class="py-3 pr-4"><span class="badge badge-neutral text-xs">${escapeHtml(b.status)}</span></td>
               </tr>
             `).join('');

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -110,7 +110,7 @@ if (user) {
         <h3 class="text-sm font-semibold text-tx mb-3">Today — ${escapeHtml(today)}</h3>
         ${sessions.length === 0 ? '<p class="text-sm text-tx3">No sessions today.</p>' : sessions.map((s) => `
           <div class="flex justify-between border-b border-bord py-2 last:border-0 text-sm">
-            <span class="text-tx">${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)}</span><span class="text-tx2">Room ${escapeHtml(s.roomNumber)} · ${escapeHtml(s.course?.name || '')}</span>
+            <span class="text-tx">${escapeHtml(s.startTime)}-${escapeHtml(s.endTime)}</span><span class="text-tx2">Room ${escapeHtml(s.roomNumber)} · ${escapeHtml(s.course.name || '')}</span>
           </div>`).join('')}
       </div>`;
   }

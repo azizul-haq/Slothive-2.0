@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Bookings — SlotHive</title>
+<title>Bookings - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -19,8 +19,8 @@
   </div>
 
   <!-- Read-Only Submission Details Modal for Teacher -->
-  <div id="teacher-sub-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+  <div id="teacher-sub-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
           <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
@@ -159,7 +159,7 @@ if (user) {
               <tr class="hover:bg-s2/30 transition">
                 <td class="py-3 pr-4">
                   <div class="font-medium text-tx">${escapeHtml(c.courseName)}</div>
-                  <div class="text-xs text-tx3 font-mono">${escapeHtml(c.courseCode)} · ${escapeHtml(c.department)}</div>
+                  <div class="text-xs text-tx3 tabular-nums">${escapeHtml(c.courseCode)} · ${escapeHtml(c.department)}</div>
                 </td>
                 <td class="py-3 pr-4 text-center font-medium text-tx">${c.totalBookings}</td>
                 <td class="py-3 pr-4 text-center text-ok font-medium">${c.submitted}</td>
@@ -170,7 +170,7 @@ if (user) {
                     <div class="flex-1 bg-s2 rounded-full h-2 overflow-hidden border border-bord/60">
                       <div class="bg-accent h-full rounded-full transition-all duration-300" style="width: ${c.progress}%"></div>
                     </div>
-                    <span class="text-xs font-mono text-tx2 w-9 text-right">${c.progress}%</span>
+                    <span class="text-xs tabular-nums text-tx2 w-9 text-right">${c.progress}%</span>
                   </div>
                 </td>
                 <td class="py-3 pr-4 text-right">
@@ -245,7 +245,7 @@ if (user) {
               </td>
               <td class="py-3 pr-4 text-tx2 max-w-[180px] truncate" title="${escapeHtml(b.topic)}">
                 <span class="text-tx font-medium">${escapeHtml(b.topic)}</span>
-                <div class="text-xs font-mono text-accent2">#${escapeHtml(b.token)}</div>
+                <div class="text-xs tabular-nums text-accent2">#${escapeHtml(b.token)}</div>
               </td>
               <td class="py-3 pr-4 text-tx2 text-xs">${escapeHtml(b.date)} · ${escapeHtml(b.startTime)}</td>
               <td class="py-3 pr-4">
@@ -270,7 +270,7 @@ if (user) {
                     <i class="ti ti-file-text"></i> View
                   </button>
                   ${b.status !== 'cancelled' ? `
-                    <div class="inline-flex rounded-lg border border-bord/80 overflow-hidden bg-s2/60 p-0.5 text-xs shadow-xs" title="1-Click Attendance">
+                    <div class="inline-flex rounded-lg border border-bord/80 overflow-hidden bg-s2/60 p-0.5 text-xs-xs" title="1-Click Attendance">
                       <button data-mark-att="${b.id}" data-status="present" class="px-2 py-0.5 rounded transition ${b.attendanceStatus === 'present' ? 'bg-ok text-white font-bold' : 'text-tx2 hover:text-ok hover:bg-ok/10'}" title="Mark Present">
                         <i class="ti ti-check"></i> Present
                       </button>
@@ -353,7 +353,7 @@ if (user) {
       document.getElementById('t-booking-info').innerHTML = `
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
           <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
-          <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}</span></div>
+          <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
           <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
           <div><span class="text-tx3 block">Student / Leader:</span>${b.studentId || b.leaderId ? `<a href="student-profile.html?id=${b.studentId || b.leaderId}" class="text-primary hover:underline font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</a>` : `<span class="text-tx font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</span>`}</div>
           <div><span class="text-tx3 block">Booking Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
@@ -370,12 +370,12 @@ if (user) {
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
               <span class="text-tx font-medium">${escapeHtml(b.leaderName)}</span>
-              <span class="font-mono text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
+              <span class="tabular-nums text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
             </div>
             ${b.groupMembers.map((m) => `
               <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
                 <span class="text-tx font-medium">${escapeHtml(m.name)}</span>
-                <span class="font-mono text-tx3">${escapeHtml(m.code)}</span>
+                <span class="tabular-nums text-tx3">${escapeHtml(m.code)}</span>
               </div>
             `).join('')}
           </div>
@@ -436,7 +436,7 @@ if (user) {
       }
 
       document.getElementById('t-timestamps').textContent = s
-        ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
+ ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
         : '';
 
       subModal.classList.remove('hidden');
@@ -467,3 +467,6 @@ if (user) {
 </script>
 </body>
 </html>
+
+
+

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -209,7 +209,7 @@ if (user) {
     }
     const { slots, remainder, lastSlotEnd, endFormatted } = generateSlotsPreview(start, end, selectedDuration);
     preview.innerHTML = slots.length
-      ? `<strong class="text-tx">${slots.length} slots</strong> will be created: ${slots.join(', ')}`
+ ? `<strong class="text-tx">${slots.length} slots</strong> will be created: ${slots.join(', ')}`
       : 'Fill in start time, end time and duration to preview slots.';
 
     if (remainder > 0 && slots.length >= 1) {

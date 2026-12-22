@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -67,7 +67,7 @@ if (user) {
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
           <label class="label" for="new-code">Course Code <span class="text-danger">*</span></label>
-          <input id="new-code" class="input font-mono uppercase" placeholder="e.g. CSE327" maxlength="20" />
+          <input id="new-code" class="input tabular-nums uppercase" placeholder="e.g. CSE327" maxlength="20" />
         </div>
         <div>
           <label class="label" for="new-name">Course Name <span class="text-danger">*</span></label>
@@ -235,18 +235,18 @@ if (user) {
         deadlineHtml = `
           <div class="flex items-center gap-1.5 whitespace-nowrap">
             <i class="ti ti-calendar-time text-xs ${isPast ? 'text-warn' : 'text-accent2'}"></i>
-            <span class="font-mono text-[11px] ${isPast ? 'text-warn' : 'text-tx font-medium'}">${formatted}</span>
+            <span class="tabular-nums text-[11px] ${isPast ? 'text-warn' : 'text-tx font-medium'}">${formatted}</span>
           </div>
         `;
       }
 
-      const teacherCount = c.assignedTeachersCount ?? 0;
+      const teacherCount = c.assignedTeachersCount || 0;
 
       tr.innerHTML = `
-        <td class="py-3 px-4 font-mono font-semibold text-accent2 whitespace-nowrap">${escapeHtml(c.code)}</td>
+        <td class="py-3 px-4 tabular-nums font-semibold text-accent2 whitespace-nowrap">${escapeHtml(c.code)}</td>
         <td class="py-3 px-4 font-medium text-tx">${escapeHtml(c.name)}</td>
         <td class="py-3 px-4 whitespace-nowrap">
-          <span class="badge badge-neutral text-[10px] uppercase font-mono">${escapeHtml(c.department)}</span>
+          <span class="badge badge-neutral text-[10px] uppercase tabular-nums">${escapeHtml(c.department)}</span>
         </td>
         <td class="py-3 px-4 whitespace-nowrap">
           <button class="btn btn-secondary text-[11px] py-1 px-2 flex items-center gap-1 text-tx2 hover:text-tx border border-bord/80" data-expand="${c.id}" title="Toggle assigned faculty list">
@@ -255,8 +255,8 @@ if (user) {
             <i class="ti ti-chevron-down text-xs transition-transform" id="chevron-${c.id}"></i>
           </button>
         </td>
-        <td class="py-3 px-4 text-center font-mono text-tx2">${c.activeRooms ?? 0}</td>
-        <td class="py-3 px-4 text-center font-mono text-tx2">${c.totalBookings ?? 0}</td>
+        <td class="py-3 px-4 text-center tabular-nums text-tx2">${c.activeRooms || 0}</td>
+        <td class="py-3 px-4 text-center tabular-nums text-tx2">${c.totalBookings || 0}</td>
         <td class="py-3 px-4">${deadlineHtml}</td>
         <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
           <button class="btn btn-secondary text-xs px-2.5 py-1" data-edit="${c.id}" title="Edit Course Details">
@@ -337,7 +337,7 @@ if (user) {
                         </div>
                         <div class="min-w-0">
                           <div class="font-medium text-tx truncate">${escapeHtml(t.name)}</div>
-                          <div class="text-[11px] text-tx3 font-mono">${escapeHtml(t.teacherCode || '')} &middot; ${escapeHtml(t.department || '')}</div>
+                          <div class="text-[11px] text-tx3 tabular-nums">${escapeHtml(t.teacherCode || '')} &middot; ${escapeHtml(t.department || '')}</div>
                           <div class="text-[10px] text-tx3 truncate">${escapeHtml(t.email || '')}</div>
                         </div>
                       </div>
@@ -374,7 +374,7 @@ if (user) {
         body.innerHTML = `
           <div>
             <label class="label">Course Code</label>
-            <input type="text" value="${escapeHtml(course.code)}" disabled class="input font-mono bg-bg/60 cursor-not-allowed text-tx3" />
+            <input type="text" value="${escapeHtml(course.code)}" disabled class="input tabular-nums bg-bg/60 cursor-not-allowed text-tx3" />
             <p class="text-[11px] text-tx3 mt-1">Course code is a permanent identifier and cannot be modified.</p>
           </div>
           <div>
@@ -459,7 +459,7 @@ if (user) {
           </p>
           <div>
             <label class="label" for="course-deadline-input">Submission Deadline <span class="text-danger">*</span></label>
-            <input id="course-deadline-input" type="datetime-local" value="${escapeHtml(defaultDt)}" class="input font-mono" required />
+            <input id="course-deadline-input" type="datetime-local" value="${escapeHtml(defaultDt)}" class="input tabular-nums" required />
             <p class="text-[11px] text-tx3 mt-1">Select date and time in local time.</p>
           </div>
         `;
@@ -589,7 +589,7 @@ if (user) {
             <label class="flex items-center gap-2 border border-bord rounded-lg px-3 py-2 hover:bg-card/40 cursor-pointer transition-colors">
               <input type="checkbox" data-course="${c.id}" ${c.assigned ? 'checked' : ''} class="rounded border-bord" />
               <span class="text-tx font-medium">${escapeHtml(c.name)}</span>
-              <span class="text-tx3 text-xs font-mono">${escapeHtml(c.code)} · ${escapeHtml(c.department)}</span>
+              <span class="text-tx3 text-xs tabular-nums">${escapeHtml(c.code)} · ${escapeHtml(c.department)}</span>
             </label>
           `).join('')}
         </div>

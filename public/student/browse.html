@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Browse & Book — SlotHive</title>
+<title>Browse & Book - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -97,7 +97,7 @@ if (user) {
       };
 
       bannerSlot.innerHTML = `
-        <div class="p-4 rounded-xl bg-accent2/10 border-2 border-accent2 shadow-lg mb-4 flex flex-wrap items-center justify-between gap-4 animate-in fade-in">
+        <div class="p-4 rounded-xl bg-accent2/10 border-2 border-accent2 mb-4 flex flex-wrap items-center justify-between gap-4 animate-in fade-in">
           <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-full bg-accent2/20 text-accent2 grid place-items-center text-xl shrink-0 animate-pulse">
               <i class="ti ti-bell-ringing"></i>
@@ -105,9 +105,9 @@ if (user) {
             <div>
               <p class="font-bold text-base text-accent2">Slot Offered from Waitlist!</p>
               <p class="text-xs text-tx">
-                Room <strong>${activeOffer.roomNumber}</strong> · <strong>${activeOffer.courseName}</strong> (${activeOffer.startTime}–${activeOffer.endTime} on ${activeOffer.date})
+                Room <strong>${activeOffer.roomNumber}</strong> · <strong>${activeOffer.courseName}</strong> (${activeOffer.startTime}-${activeOffer.endTime} on ${activeOffer.date})
               </p>
-              <p class="text-xs font-mono text-warn mt-1">
+              <p class="text-xs tabular-nums text-warn mt-1">
                 <i class="ti ti-clock"></i> Offer expires in: <span id="offer-timer-text" class="font-bold">${formatCountdown(remainingSec)}</span>
               </p>
             </div>
@@ -187,7 +187,7 @@ if (user) {
       const slotButtons = r.slots.map((s) => {
         const unavailable = isRoomBlocked || expired || alreadyBooked || s.status !== 'open';
         const cls = unavailable ? 'slot-pill slot-booked' : 'slot-pill slot-open';
-        return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${unavailable ? 'disabled' : ''}>${escapeHtml(s.start)}–${escapeHtml(s.end)}</button>`;
+        return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${unavailable ? 'disabled' : ''}>${escapeHtml(s.start)}-${escapeHtml(s.end)}</button>`;
       }).join('');
 
       let waitlistSection = '';
@@ -273,3 +273,4 @@ if (user) {
 </script>
 </body>
 </html>
+

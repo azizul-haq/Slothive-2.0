@@ -3,57 +3,49 @@
 @tailwind utilities;
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
-  .btn-primary { @apply btn bg-accent text-white hover:bg-accent2 shadow-hive; }
-  .btn-secondary { @apply btn bg-s2 text-tx border border-bord hover:border-bordlt; }
-  .btn-danger { @apply btn bg-danger/10 text-danger border border-danger/30 hover:bg-danger/20; }
-  .btn-ghost { @apply btn text-tx2 hover:text-tx hover:bg-s2; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-primary { @apply btn bg-accent text-white hover:bg-accent2; }
+  .btn-secondary { @apply btn bg-s1 text-tx border border-bord hover:bg-s3; }
+  .btn-danger { @apply btn bg-s1 text-danger border border-red-200 hover:bg-red-50; }
+  .btn-ghost { @apply btn text-tx3 hover:text-tx hover:bg-s3; }
 
-  .type-btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium bg-s2 text-tx border border-bord hover:border-bordlt hover:bg-s3 cursor-pointer transition-colors; }
-  .type-btn.active { @apply bg-accent text-white border-accent shadow-hive; }
+  .type-btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium bg-s1 text-tx border border-bord hover:bg-s3 cursor-pointer transition-colors; }
+  .type-btn.active { @apply bg-accent text-white border-accent; }
 
-  .card { @apply bg-s1 border border-bord rounded-[14px] p-5; }
-  .input { @apply w-full bg-s2 border border-bord rounded-lg px-3 py-2 text-tx placeholder-tx3 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors; }
+  .card { @apply bg-s1 border border-bord rounded-lg p-5 shadow-[0_1px_2px_0_rgba(0,0,0,0.05)]; }
+  .input { @apply w-full h-9 bg-s1 border border-bord rounded-md px-3 py-1 text-sm text-tx placeholder:text-tx3 focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors; }
   input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #f2f1f7;
-    -webkit-box-shadow: 0 0 0 1000px #171726 inset;
-    box-shadow: 0 0 0 1000px #171726 inset;
-    caret-color: #f2f1f7;
+    -webkit-text-fill-color: #09090B;
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+    box-shadow: 0 0 0 1000px #FFFFFF inset;
+    caret-color: #09090B;
     transition: background-color 9999s ease-in-out 0s;
   }
-  .label { @apply block text-xs font-medium text-tx2 mb-2; }
+  .label { @apply block text-sm font-medium text-tx mb-1.5; }
 
-  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide; }
-  .badge-ok { @apply badge bg-ok/15 text-ok; }
-  .badge-warn { @apply badge bg-warn/15 text-warn; }
-  .badge-danger { @apply badge bg-danger/15 text-danger; }
-  .badge-neutral { @apply badge bg-s3 text-tx2; }
+  .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium border; }
+  .badge-ok { @apply badge bg-green-50 text-green-700 border-green-200; }
+  .badge-warn { @apply badge bg-amber-50 text-amber-800 border-amber-200; }
+  .badge-danger { @apply badge bg-red-50 text-red-700 border-red-200; }
+  .badge-neutral { @apply badge bg-s3 text-tx2 border-bord; }
 
-  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide; }
-  .chip-ok { @apply chip bg-ok/15 text-ok; }
-  .chip-warn { @apply chip bg-warn/15 text-warn; }
-  .chip-danger { @apply chip bg-danger/15 text-danger; }
-  .chip-accent { @apply chip bg-accent/15 text-accent2; }
-  .chip-neutral { @apply chip bg-s3 text-tx3; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium border; }
+  .chip-ok { @apply chip bg-green-50 text-green-700 border-green-200; }
+  .chip-warn { @apply chip bg-amber-50 text-amber-800 border-amber-200; }
+  .chip-danger { @apply chip bg-red-50 text-red-700 border-red-200; }
+  .chip-accent { @apply chip bg-s3 text-tx border-bord; }
+  .chip-neutral { @apply chip bg-s3 text-tx3 border-bord; }
 
-  .honeycomb { @apply grid place-items-center; clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%); }
+  .navlink { @apply flex items-center gap-3 px-4 py-2 text-sm text-tx3 border-l-2 border-transparent hover:bg-s3 hover:text-tx transition-colors; }
+  .navlink.active { @apply bg-s3 text-tx border-accent font-medium; }
 
-  .navlink { @apply flex items-center gap-3 px-5 py-2.5 text-sm text-tx2 border-l-2 border-transparent hover:bg-s2 hover:text-tx transition-colors; }
-  .navlink.active { background: linear-gradient(90deg, rgba(109,94,240,.18), transparent); color: #f2f1f7; border-left-color: #6d5ef0; }
-
-  .tab-btn { @apply text-[13px] font-medium text-tx3 pb-2 border-b-2 border-transparent hover:text-tx2 transition-colors; }
+  .tab-btn { @apply text-sm font-medium text-tx3 pb-2 border-b-2 border-transparent hover:text-tx transition-colors; }
   .tab-btn.active { @apply text-tx border-accent; }
 
-  .slot-pill { @apply font-mono text-xs px-3 py-1.5 rounded-lg border border-bord text-tx cursor-pointer transition-colors; }
-  .slot-pill:hover { @apply border-accent; }
+  .slot-pill { @apply text-xs px-3 py-1.5 rounded-md border border-bord text-tx cursor-pointer transition-colors; font-variant-numeric: tabular-nums; }
+  .slot-pill:hover { @apply bg-s3; }
   .slot-pill.sel, .slot-pill.slot-sel { @apply bg-accent border-accent text-white; }
-  .slot-pill.booked, .slot-pill.slot-booked { @apply text-tx3 border-s3 cursor-not-allowed line-through; }
-  .slot-open { @apply bg-ok/10 text-ok border-ok/25; }
-  .slot-open:hover { @apply border-ok; }
+  .slot-pill.booked, .slot-pill.slot-booked { @apply text-tx3 border-bord cursor-not-allowed line-through bg-base; }
+  .slot-open { @apply bg-green-50 text-green-700 border-green-200; }
+  .slot-open:hover { @apply bg-green-100; }
 }
-
-/* Build to public/css/output.css with:
-     npx tailwindcss -i ./public/css/input.css -o ./public/css/output.css --minify
-   Until you run that build, pages fall back to the Tailwind CDN + inline
-   config below (see public/shared/tailwind-cdn.js) so the app is runnable
-   without a build step. Swap to output.css for production. */

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
@@ -96,8 +96,8 @@ if (authUser) {
       <h2 class="text-sm font-semibold text-tx mb-4">Student ID card</h2>
       <div id="id-card-preview" class="mb-3">
         ${p.idCardUrl
-          ? ((p.idCardUrl.endsWith('.pdf') || p.idCardExt === '.pdf')
-              ? `<a href="${escapeHtml(p.idCardUrl)}" target="_blank" class="badge badge-ok"><i class="ti ti-file-text text-xs"></i> View uploaded ID card (PDF)</a>`
+ ? ((p.idCardUrl.endsWith('.pdf') || p.idCardExt === '.pdf')
+ ? `<a href="${escapeHtml(p.idCardUrl)}" target="_blank" class="badge badge-ok"><i class="ti ti-file-text text-xs"></i> View uploaded ID card (PDF)</a>`
               : `<img src="${escapeHtml(p.idCardUrl)}" alt="ID card" class="max-w-xs rounded-lg border border-bord" />`)
           : `<p class="text-sm text-tx3">No ID card uploaded yet.</p>`}
       </div>
@@ -167,7 +167,7 @@ if (authUser) {
       const { idCardUrl } = await api.post('/profile/id-card', { dataUrl });
       const preview = document.getElementById('id-card-preview');
       preview.innerHTML = idCardUrl.endsWith('.pdf')
-        ? `<a href="${escapeHtml(idCardUrl)}" target="_blank" class="badge badge-ok"><i class="ti ti-file-text text-xs"></i> View uploaded ID card (PDF)</a>`
+ ? `<a href="${escapeHtml(idCardUrl)}" target="_blank" class="badge badge-ok"><i class="ti ti-file-text text-xs"></i> View uploaded ID card (PDF)</a>`
         : `<img src="${escapeHtml(idCardUrl)}" alt="ID card" class="max-w-xs rounded-lg border border-bord" />`;
       document.getElementById('upload-idcard-btn').innerHTML = `<i class="ti ti-upload"></i> Replace ID card`;
       showToast('ID card uploaded.', 'ok');
@@ -201,7 +201,7 @@ if (authUser) {
   const sqSelect = document.getElementById('sq-select');
   const sqCustom = document.getElementById('sq-custom');
   api.get('/security-questions').then(({ questions }) => {
-    sqSelect.innerHTML = questions.map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question…</option>`;
+    sqSelect.innerHTML = questions.map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question...</option>`;
   });
   sqSelect.addEventListener('change', () => sqCustom.classList.toggle('hidden', sqSelect.value !== 'custom'));
 
