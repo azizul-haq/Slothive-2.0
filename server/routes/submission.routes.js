@@ -18,6 +18,7 @@ const {
   getFilePath,
   deleteStoredFile,
 } = require('../lib/submissionStorage');
+const { bookingToken } = require('../lib/token');
 const {
   getNow,
   isDeadlinePassed,
@@ -36,6 +37,55 @@ function fmtTimestamp(ts) {
   const d = ts instanceof Date ? ts : new Date(ts);
   if (isNaN(d.getTime())) return String(ts);
   return d.toISOString().replace('T', ' ').substring(0, 19);
+}
+
+// Detect video platform from a URL host
+function detectVideoPlatform(urlStr) {
+  if (!urlStr) return 'OTHER';
+  let hostname;
+  try {
+    hostname = new URL(urlStr).hostname.toLowerCase();
+  } catch {
+    return 'OTHER';
+  }
+  if (hostname === 'youtu.be' || hostname.endsWith('youtube.com')) return 'YOUTUBE';
+  if (hostname === 'drive.google.com' || hostname.endsWith('.drive.google.com')) return 'GDRIVE';
+  if (
+    hostname === 'facebook.com' ||
+    hostname === 'www.facebook.com' ||
+    hostname === 'm.facebook.com' ||
+    hostname === 'fb.watch' ||
+    hostname.endsWith('.facebook.com')
+  ) {
+    return 'FACEBOOK';
+  }
+  if (
+    hostname === 'onedrive.live.com' ||
+    hostname.endsWith('.onedrive.live.com') ||
+    hostname === '1drv.ms' ||
+    hostname.endsWith('.1drv.ms')
+  ) {
+    return 'ONEDRIVE';
+  }
+  return 'OTHER';
+}
+
+// Validate video URL (http or https) and detect platform
+function validateVideoLink(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string')
+    return { valid: false, message: 'Video URL is required.', url: '', platform: 'OTHER' };
+  const trimmed = urlStr.trim();
+  if (!trimmed) return { valid: false, message: 'Video URL cannot be empty.', url: '', platform: 'OTHER' };
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { valid: false, message: 'Invalid URL format.', url: '', platform: 'OTHER' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { valid: false, message: 'Video link must use HTTP or HTTPS protocol.', url: '', platform: 'OTHER' };
+  }
+  return { valid: true, url: trimmed, platform: detectVideoPlatform(trimmed) };
 }
 
 // -------------------------------------------------------------
@@ -63,7 +113,7 @@ router.get('/api/student/presentations', handle(async (req, res) => {
              c.course_id, c.course_name, c.course_code,
              tu.full_name AS teacher_name,
              lu.full_name AS leader_name,
-             ps.submission_id, ps.is_draft, ps.video_link, ps.submitted_at, ps.updated_at,
+              ps.submission_id, ps.is_draft, COALESCE(ps.video_url, ps.video_link) AS video_link, ps.video_platform, ps.submitted_at, ps.updated_at,
              ps.status AS sub_status, ps.revision_instructions, ps.marks, ps.marks_status,
              att.status AS attendance_status, att.marked_at AS attendance_marked_at
         FROM bookings b
@@ -179,6 +229,7 @@ router.get('/api/student/presentations', handle(async (req, res) => {
         submissionId: r.SUBMISSION_ID || null,
         isDraft: r.IS_DRAFT === 1,
         videoLink: r.VIDEO_LINK || '',
+        videoPlatform: r.VIDEO_PLATFORM || '',
         submittedAt: fmtTimestamp(r.SUBMITTED_AT),
         updatedAt: fmtTimestamp(r.UPDATED_AT),
       });
@@ -258,7 +309,7 @@ router.get('/api/submissions/booking/:bookingId', handle(async (req, res) => {
 
     // 2. Fetch submission if exists
     const subResult = await conn.execute(
-      `SELECT ps.submission_id, ps.booking_id, ps.submitted_by, ps.video_link, ps.notes, ps.is_draft,
+      `SELECT ps.submission_id, ps.booking_id, ps.submitted_by, COALESCE(ps.video_url, ps.video_link) AS video_link, ps.video_platform, ps.notes, ps.is_draft,
               ps.status, ps.revision_instructions, ps.feedback_strengths, ps.feedback_weaknesses,
               ps.feedback_improvements, ps.feedback_corrections, ps.feedback_comments,
               ps.submitted_at, ps.updated_at
@@ -297,6 +348,7 @@ router.get('/api/submissions/booking/:bookingId', handle(async (req, res) => {
       submission = {
         submissionId: sub.SUBMISSION_ID,
         videoLink: sub.VIDEO_LINK || '',
+        videoPlatform: sub.VIDEO_PLATFORM || null,
         notes: sub.NOTES || '',
         isDraft: sub.IS_DRAFT === 1,
         status: sub.STATUS || (sub.IS_DRAFT === 1 ? 'not_submitted' : 'submitted'),
@@ -376,17 +428,20 @@ router.get('/api/submissions/booking/:bookingId', handle(async (req, res) => {
 router.post('/api/submissions', handle(async (req, res) => {
   if (!requireRole(req, res, ['student'])) return;
 
-  const { bookingId, isDraft, videoLink, notes, files } = await readJsonBody(req);
-  if (!bookingId) return sendError(res, 400, 'bookingId is required.');
+  const { bookingId, roomId, isDraft, videoLink, videoUrl, video_url, notes, files } = await readJsonBody(req);
+  if (!bookingId && !roomId) return sendError(res, 400, 'bookingId or roomId is required.');
 
   const fileList = Array.isArray(files) ? files : [];
-  const cleanLink = typeof videoLink === 'string' ? videoLink.trim() : '';
+  const rawVideo = videoUrl || video_url || videoLink;
+  const cleanLink = typeof rawVideo === 'string' ? rawVideo.trim() : '';
   const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
+  let videoPlatform = 'OTHER';
 
-  // Validate video URL if provided
+  // Validate video URL if provided (http or https) and detect platform
   if (cleanLink) {
-    const vCheck = validateVideoUrl(cleanLink);
+    const vCheck = validateVideoLink(cleanLink);
     if (!vCheck.valid) return sendError(res, 400, vCheck.message);
+    videoPlatform = vCheck.platform;
   }
 
   // If submitting (not draft), require at least one file or one video link
@@ -399,7 +454,79 @@ router.post('/api/submissions', handle(async (req, res) => {
   }
 
   const result = await withConnection(async (conn) => {
-    // 1. Fetch booking info
+    // 1. Resolve booking id: direct VIDEO_ONLY room submission or existing bookingId
+    let isVideoOnlyRoom = false;
+    if (roomId && !bookingId) {
+      const roomRes = await conn.execute(
+        `SELECT r.room_id, r.room_number, r.session_date, r.start_time, r.end_time, r.submission_deadline,
+                r.teacher_id, r.course_id, r.presentation_mode, c.course_name
+           FROM rooms r
+           JOIN courses c ON c.course_id = r.course_id
+          WHERE r.room_id = :rid FOR UPDATE`,
+        { rid: roomId }
+      );
+      if (roomRes.rows.length === 0) throw httpError(404, 'Room not found.');
+      const room = roomRes.rows[0];
+      if (room.PRESENTATION_MODE !== 'VIDEO_ONLY') {
+        throw httpError(400, 'Direct room submission is only allowed for VIDEO_ONLY rooms.');
+      }
+      isVideoOnlyRoom = true;
+
+      // Reuse an existing booking for this student in this room, else create one cleanly (no duplicates).
+      const existingBooking = await conn.execute(
+        `SELECT b.booking_id
+           FROM bookings b
+           JOIN slots s ON s.slot_id = b.slot_id
+          WHERE s.room_id = :rid AND b.student_id = :sid`,
+        { rid: roomId, sid: req.user.id }
+      );
+      if (existingBooking.rows.length > 0) {
+        bookingId = existingBooking.rows[0].BOOKING_ID;
+      } else {
+        // Create a slot and a confirmed booking for this student (no pre-booked physical slot).
+        const slotIns = await conn.execute(
+          `INSERT INTO slots (slot_id, room_id, start_time, end_time, status)
+           VALUES (seq_slots.NEXTVAL, :rid, :st, :en, 'booked')
+           RETURNING slot_id INTO :outId`,
+          {
+            rid: roomId,
+            st: room.START_TIME || '00:00',
+            en: room.END_TIME || '23:59',
+            outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+          }
+        );
+        const slotId = slotIns.outBinds.outId[0];
+        let token;
+        let bookingInserted = false;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          token = `SH-${Array.from({ length: 4 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(Math.random() * 36)]).join('')}`;
+          try {
+            const bookIns = await conn.execute(
+              `INSERT INTO bookings (booking_id, slot_id, student_id, booking_type, topic, token, status)
+               VALUES (seq_bookings.NEXTVAL, :slotId, :sid, 'individual', :topic, :token, 'confirmed')
+               RETURNING booking_id INTO :outId`,
+              {
+                slotId,
+                sid: req.user.id,
+                topic: room.COURSE_NAME || 'Video Submission',
+                token,
+                outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+              }
+            );
+            bookingId = bookIns.outBinds.outId[0];
+            bookingInserted = true;
+            break;
+          } catch (err) {
+            if (err.errorNum === 1 && attempt < 4) continue;
+            throw err;
+          }
+        }
+        if (!bookingInserted) throw httpError(500, 'Could not create booking for video-only room.');
+      }
+    }
+
+    // 2. Fetch booking info
+    const forUpdate = isVideoOnlyRoom ? '' : 'FOR UPDATE';
     const bRes = await conn.execute(
       `SELECT b.booking_id, b.student_id AS leader_user_id, b.booking_type, b.token, b.status AS booking_status,
               r.room_number, r.session_date, r.submission_deadline, r.teacher_id,
@@ -408,7 +535,7 @@ router.post('/api/submissions', handle(async (req, res) => {
          JOIN slots s ON s.slot_id = b.slot_id
          JOIN rooms r ON r.room_id = s.room_id
          JOIN courses c ON c.course_id = r.course_id
-        WHERE b.booking_id = :id FOR UPDATE`,
+        WHERE b.booking_id = :id ${forUpdate}`,
       { id: bookingId }
     );
     if (bRes.rows.length === 0) throw httpError(404, 'Booking not found.');
@@ -434,16 +561,18 @@ router.post('/api/submissions', handle(async (req, res) => {
       throw httpError(409, 'Cannot submit for a cancelled booking.');
     }
 
-    // Presentation must have happened (slot ended)
-    if (!isSlotEnded(b.SESSION_DATE, b.END_TIME)) {
+    // Presentation must have happened (slot ended) — skipped for VIDEO_ONLY rooms (no physical slot)
+    if (!isVideoOnlyRoom && !isSlotEnded(b.SESSION_DATE, b.END_TIME)) {
       throw httpError(400, 'Submissions can only be made after the presentation slot has ended.');
     }
 
-    // Deadline check
-    const isPassed = isDeadlinePassed(b.SUBMISSION_DEADLINE);
-    const allowLate = getSetting('ALLOW_LATE_SUBMISSIONS', 0) === 1;
-    if (isPassed && !allowLate) {
-      throw httpError(403, 'The submission deadline has passed. Submissions are now locked.');
+    // Deadline check — VIDEO_ONLY direct submissions are always accepted and marked PRESENT/LATE on submit
+    if (!isVideoOnlyRoom) {
+      const isPassed = isDeadlinePassed(b.SUBMISSION_DEADLINE);
+      const allowLate = getSetting('ALLOW_LATE_SUBMISSIONS', 0) === 1;
+      if (isPassed && !allowLate) {
+        throw httpError(403, 'The submission deadline has passed. Submissions are now locked.');
+      }
     }
 
     // Check if submission already exists
@@ -465,11 +594,13 @@ router.post('/api/submissions', handle(async (req, res) => {
 
       await conn.execute(
         `UPDATE presentation_submissions
-            SET video_link = :vLink, notes = :notes, is_draft = :draft,
+            SET video_link = :vLink, video_url = :vUrl, video_platform = :vPlatform, notes = :notes, is_draft = :draft,
                 status = :st, submitted_at = :subAt, updated_at = :upAt
           WHERE submission_id = :subId`,
         {
           vLink: cleanLink || null,
+          vUrl: cleanLink || null,
+          vPlatform: cleanLink ? videoPlatform : null,
           notes: cleanNotes || null,
           draft: isDraftFlag,
           st: headerStatus,
@@ -482,13 +613,15 @@ router.post('/api/submissions', handle(async (req, res) => {
       // Create new
       const targetSubmittedAt = !isDraftFlag ? now : null;
       const insert = await conn.execute(
-        `INSERT INTO presentation_submissions (booking_id, submitted_by, video_link, notes, is_draft, status, submitted_at, updated_at)
-         VALUES (:bid, :userId, :vLink, :notes, :draft, :st, :subAt, :upAt)
+        `INSERT INTO presentation_submissions (booking_id, submitted_by, video_link, video_url, video_platform, notes, is_draft, status, submitted_at, updated_at)
+         VALUES (:bid, :userId, :vLink, :vUrl, :vPlatform, :notes, :draft, :st, :subAt, :upAt)
          RETURNING submission_id INTO :outId`,
         {
           bid: bookingId,
           userId: req.user.id,
           vLink: cleanLink || null,
+          vUrl: cleanLink || null,
+          vPlatform: cleanLink ? videoPlatform : null,
           notes: cleanNotes || null,
           draft: isDraftFlag,
           st: headerStatus,
@@ -498,6 +631,32 @@ router.post('/api/submissions', handle(async (req, res) => {
         }
       );
       submissionId = insert.outBinds.outId[0];
+    }
+
+    // 100% Automatic Attendance on Submit:
+    // submitted_at (now) <= submission_deadline -> PRESENT; otherwise -> LATE (overrides ABSENT if already marked)
+    if (!isDraftFlag) {
+      const submitNow = new Date();
+      const deadline = b.SUBMISSION_DEADLINE ? new Date(b.SUBMISSION_DEADLINE) : null;
+      const isAttLate = deadline ? submitNow.getTime() > deadline.getTime() : false;
+      const attStatus = isAttLate ? 'late' : 'present';
+
+      const attExisting = await conn.execute(
+        `SELECT attendance_id FROM attendance WHERE booking_id = :id`,
+        { id: bookingId }
+      );
+      if (attExisting.rows.length > 0) {
+        await conn.execute(
+          `UPDATE attendance SET status = :st, marked_by = :mb, marked_at = SYSTIMESTAMP WHERE booking_id = :id`,
+          { st: attStatus, mb: req.user.id, id: bookingId }
+        );
+      } else {
+        await conn.execute(
+          `INSERT INTO attendance (booking_id, status, marked_by, marked_at) VALUES (:id, :st, :mb, SYSTIMESTAMP)`,
+          { id: bookingId, st: attStatus, mb: req.user.id }
+        );
+      }
+      await conn.execute(`UPDATE bookings SET status = 'attended' WHERE booking_id = :id`, { id: bookingId });
     }
 
     // Process file uploads
@@ -626,16 +785,19 @@ router.put('/api/submissions/:id', handle(async (req, res) => {
   if (!requireRole(req, res, ['student'])) return;
 
   const submissionId = req.params.id;
-  const { isDraft, videoLink, notes, files, keepFileIds } = await readJsonBody(req);
+  const { isDraft, videoLink, videoUrl, video_url, notes, files, keepFileIds } = await readJsonBody(req);
 
-  const cleanLink = typeof videoLink === 'string' ? videoLink.trim() : '';
+  const rawVideo = videoUrl || video_url || videoLink;
+  const cleanLink = typeof rawVideo === 'string' ? rawVideo.trim() : '';
   const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
   const newFiles = Array.isArray(files) ? files : [];
   const keepIds = Array.isArray(keepFileIds) ? keepFileIds.map(Number) : [];
+  let videoPlatform = 'OTHER';
 
   if (cleanLink) {
-    const vCheck = validateVideoUrl(cleanLink);
+    const vCheck = validateVideoLink(cleanLink);
     if (!vCheck.valid) return sendError(res, 400, vCheck.message);
+    videoPlatform = vCheck.platform;
   }
 
   const result = await withConnection(async (conn) => {
@@ -744,11 +906,13 @@ router.put('/api/submissions/:id', handle(async (req, res) => {
 
     await conn.execute(
       `UPDATE presentation_submissions
-          SET video_link = :vLink, notes = :notes, is_draft = :draft,
+          SET video_link = :vLink, video_url = :vUrl, video_platform = :vPlatform, notes = :notes, is_draft = :draft,
               status = :st, submitted_at = :subAt, updated_at = :upAt
         WHERE submission_id = :id`,
       {
         vLink: cleanLink || null,
+        vUrl: cleanLink || null,
+        vPlatform: cleanLink ? videoPlatform : null,
         notes: cleanNotes || null,
         draft: isDraftFlag,
         st: newHeaderStatus,
@@ -757,6 +921,31 @@ router.put('/api/submissions/:id', handle(async (req, res) => {
         id: submissionId,
       }
     );
+
+    // 100% Automatic Attendance on Submit (resubmit): PRESENT if on/before deadline, else LATE (overrides ABSENT)
+    if (!isDraftFlag) {
+      const submitNow = new Date();
+      const deadline = s.SUBMISSION_DEADLINE ? new Date(s.SUBMISSION_DEADLINE) : null;
+      const isAttLate = deadline ? submitNow.getTime() > deadline.getTime() : false;
+      const attStatus = isAttLate ? 'late' : 'present';
+
+      const attExisting = await conn.execute(
+        `SELECT attendance_id FROM attendance WHERE booking_id = :id`,
+        { id: s.BOOKING_ID }
+      );
+      if (attExisting.rows.length > 0) {
+        await conn.execute(
+          `UPDATE attendance SET status = :st, marked_by = :mb, marked_at = SYSTIMESTAMP WHERE booking_id = :id`,
+          { st: attStatus, mb: req.user.id, id: s.BOOKING_ID }
+        );
+      } else {
+        await conn.execute(
+          `INSERT INTO attendance (booking_id, status, marked_by, marked_at) VALUES (:id, :st, :mb, SYSTIMESTAMP)`,
+          { id: s.BOOKING_ID, st: attStatus, mb: req.user.id }
+        );
+      }
+      await conn.execute(`UPDATE bookings SET status = 'attended' WHERE booking_id = :id`, { id: s.BOOKING_ID });
+    }
 
     // Record immutable version in submission_versions (Decision #4, M-10)
     const maxVerRes = await conn.execute(
@@ -1236,7 +1425,7 @@ router.get('/api/teacher/courses/:courseId/submissions', handle(async (req, res)
              s.start_time, s.end_time,
              u.full_name AS student_name, u.email AS student_email,
              st.student_code,
-             ps.submission_id, ps.is_draft, ps.video_link, ps.notes, ps.submitted_at, ps.updated_at
+              ps.submission_id, ps.is_draft, COALESCE(ps.video_url, ps.video_link) AS video_link, ps.video_platform, ps.notes, ps.submitted_at, ps.updated_at
         FROM bookings b
         JOIN slots s ON s.slot_id = b.slot_id
         JOIN rooms r ON r.room_id = s.room_id
@@ -1327,6 +1516,7 @@ router.get('/api/teacher/courses/:courseId/submissions', handle(async (req, res)
         submissionId: r.SUBMISSION_ID || null,
         isDraft: r.IS_DRAFT === 1,
         videoLink: r.VIDEO_LINK || '',
+        videoPlatform: r.VIDEO_PLATFORM || '',
         notes: r.NOTES || '',
         submittedAt: fmtTimestamp(r.SUBMITTED_AT),
         updatedAt: fmtTimestamp(r.UPDATED_AT),
@@ -1417,7 +1607,7 @@ router.get('/api/teacher/courses/:courseId/submissions/export', handle(async (re
              s.start_time, s.end_time,
              u.full_name AS student_name, u.email AS student_email,
              st.student_code,
-             ps.submission_id, ps.is_draft, ps.video_link, ps.notes, ps.submitted_at, ps.updated_at
+              ps.submission_id, ps.is_draft, COALESCE(ps.video_url, ps.video_link) AS video_link, ps.video_platform, ps.notes, ps.submitted_at, ps.updated_at
         FROM bookings b
         JOIN slots s ON s.slot_id = b.slot_id
         JOIN rooms r ON r.room_id = s.room_id
@@ -1490,6 +1680,7 @@ router.get('/api/teacher/courses/:courseId/submissions/export', handle(async (re
         deadline: deadline ? fmtTimestamp(deadline) : '',
         submissionStatus: subStatus,
         videoLink: r.VIDEO_LINK || '',
+        videoPlatform: r.VIDEO_PLATFORM || '',
         notes: r.NOTES || '',
         submittedAt: fmtTimestamp(r.SUBMITTED_AT),
         updatedAt: fmtTimestamp(r.UPDATED_AT),
@@ -1559,6 +1750,7 @@ router.get('/api/teacher/courses/:courseId/submissions/export', handle(async (re
     { header: 'Submission Deadline', key: 'deadline', width: 20 },
     { header: 'File Names', key: 'fileNames', width: 30 },
     { header: 'Video Link', key: 'videoLink', width: 32 },
+    { header: 'Video Platform', key: 'videoPlatform', width: 16 },
     { header: 'Student Notes', key: 'notes', width: 35 },
   ];
 
@@ -1611,6 +1803,7 @@ router.get('/api/teacher/courses/:courseId/submissions/export', handle(async (re
       deadline: item.deadline,
       fileNames: sanitizeForExcel(item.fileNames),
       videoLink: item.videoLink ? { text: item.videoLink, hyperlink: item.videoLink } : '',
+      videoPlatform: sanitizeForExcel(item.videoPlatform || ''),
       notes: sanitizeForExcel(item.notes),
     });
 
@@ -1638,7 +1831,7 @@ router.get('/api/teacher/courses/:courseId/submissions/export', handle(async (re
   // Enable auto-filter
   worksheet.autoFilter = {
     from: 'A1',
-    to: `X${Math.max(1, items.length + 1)}`,
+    to: `Y${Math.max(1, items.length + 1)}`,
   };
 
   const safeCode = course.COURSE_CODE.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -2289,10 +2482,9 @@ router.post('/api/submissions/booking/:bookingId/rubric-evaluation', handle(asyn
   if (!requireRole(req, res, ['teacher', 'admin'])) return;
 
   const bookingId = Number(req.params.bookingId);
-  const { criteriaScores, overallFeedback, status } = await readJsonBody(req);
+  const { criteriaScores, status } = await readJsonBody(req);
 
   const cleanStatus = status === 'published' ? 'published' : 'draft';
-  const cleanOverallFeedback = typeof overallFeedback === 'string' ? overallFeedback.trim() : '';
 
   if (!Array.isArray(criteriaScores) || criteriaScores.length === 0) {
     return sendError(res, 400, 'criteriaScores array is required.');
@@ -2349,29 +2541,26 @@ router.post('/api/submissions/booking/:bookingId/rubric-evaluation', handle(asyn
       calculatedTotal += score;
     }
 
-    // 3. Upsert criteria marks
+    // 3. Upsert criteria marks (marks only — no feedback)
     for (const cs of criteriaScores) {
       const cid = Number(cs.criterionId);
       const score = Number(cs.score);
-      const critFb = typeof cs.feedback === 'string' ? cs.feedback.trim() : null;
 
       await conn.execute(
         `MERGE INTO submission_marks sm
          USING (SELECT :bid AS b_id, :cid AS c_id FROM dual) src
          ON (sm.booking_id = src.b_id AND sm.criterion_id = src.c_id)
          WHEN MATCHED THEN
-           UPDATE SET score = :score, graded_by = :userId, status = :st,
-                      feedback = :critFb, graded_at = SYSTIMESTAMP
+           UPDATE SET score = :score, graded_by = :userId, status = :st, graded_at = SYSTIMESTAMP
          WHEN NOT MATCHED THEN
-           INSERT (booking_id, criterion_id, score, graded_by, status, feedback, graded_at)
-           VALUES (src.b_id, src.c_id, :score, :userId, :st, :critFb, SYSTIMESTAMP)`,
+           INSERT (booking_id, criterion_id, score, graded_by, status, graded_at)
+           VALUES (src.b_id, src.c_id, :score, :userId, :st, SYSTIMESTAMP)`,
         {
           bid: bookingId,
           cid,
           score,
           userId: req.user.id,
           st: cleanStatus,
-          critFb: critFb || null,
         }
       );
     }
@@ -2394,11 +2583,10 @@ router.post('/api/submissions/booking/:bookingId/rubric-evaluation', handle(asyn
     if (subCheck.rows.length > 0) {
       await conn.execute(
         `UPDATE presentation_submissions
-            SET marks = :totalScore, feedback = :overallFb, marks_status = :st, status = :subSt, updated_at = SYSTIMESTAMP
+            SET marks = :totalScore, marks_status = :st, status = :subSt, updated_at = SYSTIMESTAMP
           WHERE booking_id = :bid`,
         {
           totalScore: calculatedTotal,
-          overallFb: cleanOverallFeedback || null,
           st: cleanStatus,
           subSt: newSubStatus,
           bid: bookingId,
@@ -2407,16 +2595,15 @@ router.post('/api/submissions/booking/:bookingId/rubric-evaluation', handle(asyn
     } else {
       await conn.execute(
         `INSERT INTO presentation_submissions (
-           booking_id, submitted_by, is_draft, status, marks, feedback, marks_status, submitted_at, updated_at
+           booking_id, submitted_by, is_draft, status, marks, marks_status, submitted_at, updated_at
          ) VALUES (
-           :bid, :userId, 0, :subSt, :totalScore, :overallFb, :st, SYSTIMESTAMP, SYSTIMESTAMP
+           :bid, :userId, 0, :subSt, :totalScore, :st, SYSTIMESTAMP, SYSTIMESTAMP
          )`,
         {
           bid: bookingId,
           userId: req.user.id,
           subSt: newSubStatus,
           totalScore: calculatedTotal,
-          overallFb: cleanOverallFeedback || null,
           st: cleanStatus,
         }
       );
@@ -2433,14 +2620,14 @@ router.post('/api/submissions/booking/:bookingId/rubric-evaluation', handle(asyn
       await conn.execute(
         `UPDATE rubric_evaluations
             SET total_score = :tot, status = :st, graded_by = :userId, graded_at = SYSTIMESTAMP,
-                overall_feedback = :fb, updated_at = SYSTIMESTAMP
+                updated_at = SYSTIMESTAMP
           WHERE evaluation_id = :eid`,
-        { tot: calculatedTotal, st: cleanStatus, userId: req.user.id, fb: cleanOverallFeedback || null, eid: evalId }
+        { tot: calculatedTotal, st: cleanStatus, userId: req.user.id, eid: evalId }
       );
     } else {
       const insEval = await conn.execute(
-        `INSERT INTO rubric_evaluations (booking_id, submission_id, rubric_id, total_score, status, graded_by, graded_at, overall_feedback)
-         VALUES (:bid, :sid, :rid, :tot, :st, :userId, SYSTIMESTAMP, :fb)
+        `INSERT INTO rubric_evaluations (booking_id, submission_id, rubric_id, total_score, status, graded_by, graded_at)
+         VALUES (:bid, :sid, :rid, :tot, :st, :userId, SYSTIMESTAMP)
          RETURNING evaluation_id INTO :outId`,
         {
           bid: bookingId,
@@ -2449,29 +2636,27 @@ router.post('/api/submissions/booking/:bookingId/rubric-evaluation', handle(asyn
           tot: calculatedTotal,
           st: cleanStatus,
           userId: req.user.id,
-          fb: cleanOverallFeedback || null,
           outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
         }
       );
       evalId = insEval.outBinds.outId[0];
     }
 
-    // Sync into rubric_scores
+    // Sync into rubric_scores (marks only — no feedback)
     for (const cs of criteriaScores) {
       const cid = Number(cs.criterionId);
       const score = Number(cs.score);
-      const critFb = typeof cs.feedback === 'string' ? cs.feedback.trim() : null;
 
       await conn.execute(
         `MERGE INTO rubric_scores rs
          USING (SELECT :eid AS e_id, :cid AS c_id FROM dual) src
          ON (rs.evaluation_id = src.e_id AND rs.criterion_id = src.c_id)
          WHEN MATCHED THEN
-           UPDATE SET score = :score, feedback = :critFb
+           UPDATE SET score = :score
          WHEN NOT MATCHED THEN
-           INSERT (evaluation_id, criterion_id, score, feedback)
-           VALUES (src.e_id, src.c_id, :score, :critFb)`,
-        { eid: evalId, cid, score, critFb: critFb || null }
+           INSERT (evaluation_id, criterion_id, score)
+           VALUES (src.e_id, src.c_id, :score)`,
+        { eid: evalId, cid, score }
       );
     }
 
