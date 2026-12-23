@@ -33,7 +33,7 @@ function generateSlots(startTime, endTime, durationMin) {
 
 router.get('/api/rooms', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
-  const { course, teacher, department, room, scope, history } = req.query;
+  const { course, teacher, department, room, scope, history, semester, exam_type } = req.query;
   const { getDhakaDateAndTime, deriveStatus, isDeadlinePassed } = require('../lib/deadline');
   const { today, nowTime } = getDhakaDateAndTime();
 
@@ -43,7 +43,7 @@ router.get('/api/rooms', handle(async (req, res) => {
   const rooms = await withConnection(async (conn) => {
     let sql = `
       SELECT r.room_id, r.room_number, r.session_date, r.start_time, r.end_time, r.slot_duration_min, r.status,
-             r.submission_deadline, r.created_at, r.is_maintenance, r.maintenance_note,
+             r.submission_deadline, r.semester, r.exam_type, r.presentation_mode, r.created_at, r.is_maintenance, r.maintenance_note,
              c.course_id, c.course_name, c.course_code, c.department,
              t.teacher_id, u.full_name AS teacher_name
         FROM rooms r
@@ -69,6 +69,8 @@ router.get('/api/rooms', handle(async (req, res) => {
     if (teacher) { sql += ` AND t.teacher_id = :teacher`; binds.teacher = teacher; }
     if (department) { sql += ` AND c.department = :dept`; binds.dept = department; }
     if (room) { sql += ` AND LOWER(r.room_number) LIKE '%' || LOWER(:room) || '%'`; binds.room = room; }
+    if (semester) { sql += ` AND r.semester = :semester`; binds.semester = semester; }
+    if (exam_type) { sql += ` AND r.exam_type = :examType`; binds.examType = exam_type; }
 
     // Change 1: Newest room first (created_at DESC, with room_id DESC as tie-breaker)
     sql += ` ORDER BY r.created_at DESC, r.room_id DESC`;
@@ -212,6 +214,9 @@ router.get('/api/rooms', handle(async (req, res) => {
         status: r.STATUS,
         createdAt: r.CREATED_AT ? new Date(r.CREATED_AT).toISOString() : null,
         submissionDeadline: r.SUBMISSION_DEADLINE ? new Date(r.SUBMISSION_DEADLINE).toISOString() : null,
+        semester: r.SEMESTER || null,
+        examType: r.EXAM_TYPE || null,
+        presentationMode: r.PRESENTATION_MODE || null,
         isMaintenance: isMaint,
         maintenanceNote: r.MAINTENANCE_NOTE || null,
         isBlackout: !!roomBlackout,
@@ -362,7 +367,54 @@ router.get('/api/rooms/:id/conflict-check', handle(async (req, res) => {
 
 router.post('/api/rooms', handle(async (req, res) => {
   if (!requireRole(req, res, ['teacher'])) return;
-  const { roomNumber, courseId, date, slotDurationMin, startTime, endTime, submissionDeadline, catalogId } = await readJsonBody(req);
+  const {
+    roomNumber, courseId, date, slotDurationMin, startTime, endTime,
+    submissionDeadline, catalogId, semester: semesterRaw, examType: examTypeRaw, presentationMode: presentationModeRaw
+  } = await readJsonBody(req);
+
+  let presentationMode = presentationModeRaw || 'IN_PERSON';
+  if (presentationMode !== 'IN_PERSON' && presentationMode !== 'VIDEO_ONLY') {
+    return sendError(res, 400, 'Invalid presentation_mode. Must be IN_PERSON or VIDEO_ONLY.');
+  }
+
+  let examType = examTypeRaw || 'FINAL';
+  if (examType !== 'MID' && examType !== 'FINAL') {
+    return sendError(res, 400, 'Invalid exam_type. Must be MID or FINAL.');
+  }
+
+  let semester = semesterRaw && String(semesterRaw).trim() ? String(semesterRaw).trim() : 'Fall 2026';
+
+  if (!submissionDeadline) {
+    return sendError(res, 400, 'submissionDeadline is required.');
+  }
+  const deadlineDate = new Date(submissionDeadline);
+  if (isNaN(deadlineDate.getTime())) {
+    return sendError(res, 400, 'Invalid submission deadline date.');
+  }
+
+  if (presentationMode === 'VIDEO_ONLY') {
+    if (!courseId) {
+      return sendError(res, 400, 'courseId is required.');
+    }
+    const today = fmtDate(new Date());
+    const roomId = await withConnection(async (conn) => {
+      const insert = await conn.execute(
+        `INSERT INTO rooms (teacher_id, course_id, room_number, session_date, start_time, end_time, slot_duration_min, submission_deadline, semester, exam_type, presentation_mode)
+         VALUES (:teacherId, :courseId, 'VIDEO-ONLY', TO_DATE(:dt, 'YYYY-MM-DD'), NULL, NULL, 10, :deadline, :semester, :examType, :presentationMode)
+         RETURNING room_id INTO :outId`,
+        {
+          teacherId: req.user.id, courseId, dt: today, deadline: deadlineDate,
+          semester, examType, presentationMode,
+          outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+        }
+      );
+      const newRoomId = insert.outBinds.outId[0];
+      await logActivity(conn, { actorUserId: req.user.id, activityType: 'Room Created', action: `Created video-only room`, entityType: 'room', entityId: newRoomId });
+      await conn.commit();
+      return newRoomId;
+    });
+    return sendJson(res, 201, { roomId, slotCount: 0, slots: [], presentationMode });
+  }
 
   if (!roomNumber || !courseId || !date || !slotDurationMin || !startTime || !endTime) {
     return sendError(res, 400, 'roomNumber, courseId, date, slotDurationMin, startTime and endTime are required.');
@@ -377,19 +429,6 @@ router.post('/api/rooms', handle(async (req, res) => {
 
   const slots = generateSlots(startTime, endTime, Number(slotDurationMin));
   if (slots.length === 0) return sendError(res, 400, 'Time window is too short to fit even one slot at this duration.');
-
-  let deadlineDate;
-  if (submissionDeadline) {
-    deadlineDate = new Date(submissionDeadline);
-    if (isNaN(deadlineDate.getTime())) {
-      return sendError(res, 400, 'Invalid submission deadline date.');
-    }
-  } else {
-    // Default deadline offset from settings
-    const defaultDays = getSetting('DEFAULT_DEADLINE_DAYS') || 3;
-    deadlineDate = new Date(`${date}T${endTime.length === 5 ? endTime + ':00' : endTime}+06:00`);
-    deadlineDate.setDate(deadlineDate.getDate() + defaultDays);
-  }
 
   const roomId = await withConnection(async (conn) => {
     // Resolve and lock catalog_id row
@@ -506,14 +545,15 @@ router.post('/api/rooms', handle(async (req, res) => {
     }
 
     const roomInsert = await conn.execute(
-      `INSERT INTO rooms (teacher_id, course_id, room_number, session_date, start_time, end_time, slot_duration_min, submission_deadline, catalog_id, catalog_room_id)
-       VALUES (:teacherId, :courseId, :roomNumber, TO_DATE(:dt, 'YYYY-MM-DD'), :startTime, :endTime, :duration, :deadline, :catalogId, :catalogRoomId)
+      `INSERT INTO rooms (teacher_id, course_id, room_number, session_date, start_time, end_time, slot_duration_min, submission_deadline, catalog_id, catalog_room_id, semester, exam_type, presentation_mode)
+       VALUES (:teacherId, :courseId, :roomNumber, TO_DATE(:dt, 'YYYY-MM-DD'), :startTime, :endTime, :duration, :deadline, :catalogId, :catalogRoomId, :semester, :examType, :presentationMode)
        RETURNING room_id INTO :outId`,
       {
         teacherId: req.user.id, courseId, roomNumber: roomNumber.trim(), dt: date, startTime, endTime, duration: slotDurationMin,
         deadline: deadlineDate,
         catalogId: resolvedCatalogId,
         catalogRoomId: resolvedCatalogId,
+        semester, examType, presentationMode,
         outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
       }
     );
