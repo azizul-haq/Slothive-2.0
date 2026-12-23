@@ -23,7 +23,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml, SEMESTER_OPTIONS, EXAM_OPTIONS } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { mountSearchableSelect } from '../shared/searchable-select.js';
 import { todayStr } from '../shared/dates.js';
@@ -61,13 +61,45 @@ if (user) {
       <!-- Create room form -->
       <div class="bg-white border border-[#E4E4E7] rounded-lg p-6 space-y-6">
 
+        <!-- Presentation mode toggle -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Presentation Mode</h3>
+          <div class="inline-flex items-center border border-[#E4E4E7] rounded-lg p-1 bg-[#F9F9FB]">
+            <button type="button" id="mode-inperson" data-mode="IN_PERSON" class="mode-btn px-4 py-1.5 text-sm font-medium rounded-md bg-white shadow-sm text-tx">In-Person Room</button>
+            <button type="button" id="mode-video" data-mode="VIDEO_ONLY" class="mode-btn px-4 py-1.5 text-sm font-medium rounded-md text-tx3">Video Presentation</button>
+          </div>
+          <p class="text-xs text-tx3">In-person rooms get bookable slots; video presentations are online submissions only.</p>
+        </div>
+
+        <!-- Term -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Term</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="label flex items-center gap-1">Semester <span class="text-[#DC2626] font-bold">*</span></label>
+              <select id="semester-select" class="input" required>
+                <option value="Spring 2026">Spring 2026</option>
+                <option value="Fall 2026" selected>Fall 2026</option>
+                <option value="Spring 2027">Spring 2027</option>
+              </select>
+            </div>
+            <div>
+              <label class="label flex items-center gap-1">Exam <span class="text-[#DC2626] font-bold">*</span></label>
+              <select id="exam-type-select" class="input" required>
+                <option value="MID">Mid</option>
+                <option value="FINAL" selected>Final</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <!-- 1. Room & Course -->
         <div class="space-y-4">
           <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Room &amp; Course</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
+            <div data-mode="inperson">
               <label class="label flex items-center gap-1">Room <span class="text-[#DC2626] font-bold">*</span></label>
-              <select id="catalog-room-select" class="input">
+              <select id="catalog-room-select" class="input" required>
                 <option value="">Select a room</option>
                 ${(allCatalogRooms || []).map((cat) => `
                   <option value="${cat.id}" data-name="${escapeHtml(cat.roomName)}" data-capacity="${cat.capacity}">
@@ -98,12 +130,12 @@ if (user) {
         </div>
 
         <!-- 2. Date & Time -->
-        <div class="space-y-4">
+        <div class="space-y-4" data-mode="inperson">
           <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Date &amp; Time</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><label class="label flex items-center gap-1">Date <span class="text-[#DC2626] font-bold">*</span></label><input id="session-date" type="date" min="${todayStr()}" class="input" /></div>
-            <div><label class="label flex items-center gap-1">Start time <span class="text-[#DC2626] font-bold">*</span></label><input id="start-time" type="time" class="input" /></div>
-            <div><label class="label flex items-center gap-1">End time <span class="text-[#DC2626] font-bold">*</span></label><input id="end-time" type="time" class="input" /></div>
+            <div><label class="label flex items-center gap-1">Date <span class="text-[#DC2626] font-bold">*</span></label><input id="session-date" type="date" min="${todayStr()}" class="input" required /></div>
+            <div><label class="label flex items-center gap-1">Start time <span class="text-[#DC2626] font-bold">*</span></label><input id="start-time" type="time" class="input" required /></div>
+            <div><label class="label flex items-center gap-1">End time <span class="text-[#DC2626] font-bold">*</span></label><input id="end-time" type="time" class="input" required /></div>
           </div>
         </div>
 
@@ -111,7 +143,7 @@ if (user) {
         <div class="space-y-4">
           <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Slot Length &amp; Deadline</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
+            <div data-mode="inperson">
               <label class="label flex items-center gap-1">Slot length <span class="text-[#DC2626] font-bold">*</span></label>
               <div class="space-y-3">
                 <div class="flex items-center gap-3">
@@ -125,9 +157,8 @@ if (user) {
               </div>
             </div>
             <div>
-              <label class="label">Submission deadline</label>
-              <input id="submission-deadline" type="datetime-local" class="input" />
-              <p class="text-xs text-[#52525B] mt-1">Optional — defaults to 3 days after the session</p>
+              <label class="label flex items-center gap-1">Submission deadline <span class="text-[#DC2626] font-bold">*</span></label>
+              <input id="submission-deadline" type="datetime-local" class="input" required />
             </div>
           </div>
         </div>
@@ -149,6 +180,28 @@ if (user) {
   renderTodayAvailability({ containerId: 'today-availability', endpoint: '/rooms', gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3' });
 
   let selectedDuration = null;
+  let presentationMode = 'IN_PERSON';
+  function applyMode(mode) {
+    presentationMode = mode;
+    document.querySelectorAll('.mode-btn').forEach((b) => {
+      const active = b.dataset.mode === mode;
+      b.classList.toggle('bg-white', active);
+      b.classList.toggle('shadow-sm', active);
+      b.classList.toggle('text-tx', active);
+      b.classList.toggle('text-tx3', !active);
+    });
+    const inPerson = mode === 'IN_PERSON';
+    document.querySelectorAll('[data-mode="inperson"]').forEach((el) => el.classList.toggle('hidden', !inPerson));
+    ['catalog-room-select', 'session-date', 'start-time', 'end-time', 'duration-custom'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) { el.disabled = !inPerson; el.required = inPerson; }
+    });
+    document.querySelectorAll('.dur-btn').forEach((b) => { b.disabled = !inPerson; });
+    document.getElementById('create-btn').textContent = inPerson ? 'Create Slots' : 'Publish Video Presentation';
+  }
+  document.getElementById('mode-inperson').addEventListener('click', () => applyMode('IN_PERSON'));
+  document.getElementById('mode-video').addEventListener('click', () => applyMode('VIDEO_ONLY'));
+  applyMode('IN_PERSON');
   let searchTimer = null;
 
   document.querySelectorAll('.dur-btn').forEach((btn) => {
@@ -329,30 +382,44 @@ if (user) {
     document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('bg-accent', 'text-white'));
     document.getElementById('submission-deadline').value = '';
     delete document.getElementById('submission-deadline').dataset.manual;
+    document.getElementById('semester-select').value = 'Fall 2026';
+    document.getElementById('exam-type-select').value = 'FINAL';
+    applyMode('IN_PERSON');
     document.getElementById('conflict-banner').classList.add('hidden');
     document.getElementById('slot-remainder-warning').classList.add('hidden');
   });
 
   document.getElementById('create-btn').addEventListener('click', async () => {
-    const catSelect = document.getElementById('catalog-room-select');
-    const catalogId = catSelect && catSelect.value ? Number(catSelect.value) : null;
-    const roomNumber = document.getElementById('room-number').value.trim();
-    const date = document.getElementById('session-date').value;
-    const startTime = document.getElementById('start-time').value;
-    const endTime = document.getElementById('end-time').value;
+    const semester = document.getElementById('semester-select').value;
+    const examType = document.getElementById('exam-type-select').value;
     const submissionDeadline = document.getElementById('submission-deadline').value;
-
-    if (!roomNumber || !catalogId || !selectedCourseId || !date || !startTime || !endTime || !selectedDuration) {
-      return showToast('Fill in all fields, including choosing a room from the catalog and selecting a course.', 'warn');
+    if (!semester || !examType || !selectedCourseId || !submissionDeadline) {
+      return showToast('Semester, Exam, Course and Submission deadline are required.', 'warn');
     }
-    if (date < todayStr()) {
-      return showToast('Cannot create a room for a past date. Please select today or a future date.', 'warn');
+    const body = {
+      semester,
+      examType,
+      presentationMode,
+      courseId: Number(selectedCourseId),
+      submissionDeadline: new Date(submissionDeadline).toISOString(),
+    };
+    if (presentationMode === 'IN_PERSON') {
+      const catSelect = document.getElementById('catalog-room-select');
+      const catalogId = catSelect && catSelect.value ? Number(catSelect.value) : null;
+      const roomNumber = document.getElementById('room-number').value.trim();
+      const date = document.getElementById('session-date').value;
+      const startTime = document.getElementById('start-time').value;
+      const endTime = document.getElementById('end-time').value;
+      if (!roomNumber || !catalogId || !date || !startTime || !endTime || !selectedDuration) {
+        return showToast('Fill in all in-person fields, including choosing a room from the catalog and selecting a course.', 'warn');
+      }
+      if (date < todayStr()) {
+        return showToast('Cannot create a room for a past date. Please select today or a future date.', 'warn');
+      }
+      Object.assign(body, { roomNumber, catalogId, date, startTime, endTime, slotDurationMin: selectedDuration });
     }
     try {
-      const result = await api.post('/rooms', {
-        roomNumber, catalogId, courseId: Number(selectedCourseId), date, startTime, endTime, slotDurationMin: selectedDuration,
-        submissionDeadline: submissionDeadline ? new Date(submissionDeadline).toISOString() : null,
-      });
+      const result = await api.post('/rooms', body);
       showToast(`Room created with ${result.slotCount} slots.`, 'ok');
       window.location.href = 'rooms.html';
     } catch (err) { showToast(err.message, 'danger'); }
