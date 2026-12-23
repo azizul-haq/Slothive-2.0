@@ -24,6 +24,7 @@ import { mountSidebar } from "../shared/sidebar.js";
 import { mountTopbar } from "../shared/topbar.js";
 import { api, appendTermParams, getSelectedTerm } from "../shared/api.js";
 import { openTokenModal, generateBookingPassPng } from "../shared/modals.js";
+import { mountLiveTracker } from "../shared/live-tracker.js";
 
 
 const user = await guard("student");
@@ -80,9 +81,9 @@ if (user) {
 const batch = user.batch || "55";
 const department = user.department || "Computer Science & Engineering";
 const sel = getSelectedTerm();
-
   content.innerHTML = `
 
+    <div id="live-tracker-root" class="hidden mb-6"></div>
 
     <!-- 1. Hero Greeting Banner (Inspired by Image 1) -->
     <div class="card p-6">
@@ -578,6 +579,8 @@ const sel = getSelectedTerm();
     if (!nextConfirmed) return;
     generateBookingPassPng(nextConfirmed, { fullName: studentName, studentCode });
   });
+
+  const cleanupLiveTracker = mountLiveTracker("#live-tracker-root");
 
   window.addEventListener("slothive:term-change", () => location.reload());
 }

@@ -25,6 +25,7 @@ import { mountTopbar } from '../shared/topbar.js';
 import { api } from '../shared/api.js';
 import { todayStr } from '../shared/dates.js';
 import { showToast } from '../shared/toast.js';
+import { mountLiveTracker } from '../shared/live-tracker.js';
 
 const user = await guard('teacher');
 if (user) {
@@ -83,6 +84,8 @@ if (user) {
         </a>
       </div>
     </div>
+
+    <div id="live-tracker-root" class="hidden mb-6"></div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="card flex flex-col gap-2 p-5">
@@ -315,6 +318,8 @@ if (user) {
       }
     });
   });
+
+  const cleanupLiveTracker = mountLiveTracker('#live-tracker-root');
 }
 </script>
 </body>
