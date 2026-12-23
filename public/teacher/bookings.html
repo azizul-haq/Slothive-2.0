@@ -51,7 +51,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml } from '../shared/api.js';
+import { api, escapeHtml, getSelectedTerm, appendTermParams } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 
 const user = await guard('teacher');
@@ -156,7 +156,7 @@ if (user) {
   // Load Course-wise Submission Summary
   async function loadCourseSummary() {
     try {
-      const { courses } = await api.get('/teacher/course-submissions');
+      const { courses } = await api.get(appendTermParams('/teacher/course-submissions'));
       const wrap = document.getElementById('course-summary-card');
 
       if (!courses || courses.length === 0) {
@@ -213,7 +213,7 @@ if (user) {
 
   // Load Bookings Table
   async function loadBookings() {
-    const { bookings } = await api.get('/teacher/bookings');
+    const { bookings } = await api.get(appendTermParams('/teacher/bookings'));
 
     document.querySelector('#stats [data-count="upcoming"]').textContent =
       bookings.filter((b) => b.status === 'confirmed').length;
@@ -232,6 +232,9 @@ if (user) {
 
     let filtered = activeStatus ? bookings.filter((b) => b.status === activeStatus) : bookings;
     if (roomFilter) filtered = filtered.filter((b) => String(b.roomId) === roomFilter);
+    const t = getSelectedTerm();
+    if (t.semester) filtered = filtered.filter((b) => !b.semester || b.semester === t.semester);
+    if (t.examType) filtered = filtered.filter((b) => !b.examType || b.examType === t.examType);
     const wrap = document.getElementById('bookings-table');
 
     if (filtered.length === 0) {
@@ -263,6 +266,9 @@ if (user) {
                   <span class="text-[#09090B]">${escapeHtml(b.date)} · ${escapeHtml(b.startTime)}</span>
                 </div>
                 <span class="mt-1.5 inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${b.type === 'group' ? 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' : 'bg-[#FFF7ED] text-[#92400E] border-[#FDE68A]'}">${b.type === 'group' ? 'Group' : 'Individual'}</span>
+                 ${b.semester || b.examType ? `<span class="mt-1.5 inline-block text-[10px] font-medium px-2 py-0.5 rounded-md border bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]">${escapeHtml([b.semester, b.examType].filter(Boolean).join(' · '))}</span>` : ''}
+                 ${b.mode ? `<span class="mt-1.5 inline-block text-[10px] font-medium px-2 py-0.5 rounded-md border bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]">${escapeHtml(b.mode === 'video' ? 'Video' : 'In-Person')}</span>` : ''}
+                 ${b.dueDate ? `<span class="mt-1.5 inline-block text-[10px] font-medium px-2 py-0.5 rounded-md border bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]">Due: ${escapeHtml(b.dueDate)}</span>` : ''}
               </td>
               <td class="py-3 pr-4">
                 <div class="font-medium text-[#09090B]">${escapeHtml(b.displayName)}</div>
@@ -276,11 +282,7 @@ if (user) {
               <td class="py-3 pr-4">
                 <div class="flex flex-col gap-1 items-start">
                   <span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'} capitalize">${escapeHtml(b.status === 'no_show' ? 'No-Show' : b.status)}</span>
-                  <div class="mt-0.5 inline-flex rounded-lg border border-[#E4E4E7] overflow-hidden text-xs">
-                    <button data-mark-att="${b.id}" data-status="present" class="px-2.5 py-0.5 border-r border-[#E4E4E7] text-xs font-medium ${b.attendanceStatus === 'present' ? 'bg-[#18181B] text-white' : 'text-[#3F3F46] hover:text-[#16A34A] hover:bg-[#F0FDF4]'}" title="Mark Present">Present</button>
-                    <button data-mark-att="${b.id}" data-status="late" class="px-2.5 py-0.5 border-r border-[#E4E4E7] text-xs font-medium ${b.attendanceStatus === 'late' ? 'bg-[#D97706] text-white' : 'text-[#3F3F46] hover:text-[#D97706] hover:bg-[#FFFBEB]'}" title="Mark Late">Late</button>
-                    <button data-mark-att="${b.id}" data-status="absent" class="px-2.5 py-0.5 text-xs font-medium ${b.attendanceStatus === 'absent' ? 'bg-[#DC2626] text-white' : 'text-[#3F3F46] hover:text-[#DC2626] hover:bg-[#FEF2F2]'}" title="Mark Absent">Absent</button>
-                  </div>
+                  <span class="badge ${ATT_BADGE[b.attendanceStatus || 'pending'] || 'badge-neutral'} capitalize">${escapeHtml(b.attendanceStatus || 'pending')}</span>
                 </div>
               </td>
               <td class="py-3 pr-4 text-right">
@@ -303,22 +305,7 @@ if (user) {
         </tbody>
       </table>`;
 
-    wrap.querySelectorAll('[data-mark-att]').forEach((btn) => btn.addEventListener('click', async () => {
-      const id = btn.dataset.markAtt;
-      const status = btn.dataset.status;
-      btn.disabled = true;
-      try {
-        await api.patch(`/bookings/${id}/attendance`, { status });
-        showToast(`Attendance marked as ${status}.`, 'ok');
-        await loadBookings();
-        loadCourseSummary();
-      } catch (err) {
-        showToast(err.message || 'Failed to update attendance', 'error');
-        btn.disabled = false;
-      }
-    }));
-
-    wrap.querySelectorAll('[data-no-show]').forEach((btn) => btn.addEventListener('click', async () => {
+    wrap.querySelectorAll('[data-copy-token]').forEach((btn) => btn.addEventListener('click', async () => {
       if (!confirm('Mark this student as No-Show?')) return;
       await api.patch(`/bookings/${btn.dataset.noShow}/no-show`);
       showToast('Booking marked as No-Show.', 'warn');
@@ -439,17 +426,23 @@ if (user) {
           </div>
 
           <!-- Video Link -->
-          ${s.videoLink ? `
+          ${(() => {
+            const v = s.videoUrl || s.videoLink;
+            if (!v) return '';
+            let embed = '';
+            let yt = v.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/);
+            if (yt) embed = `<div class="aspect-video w-full"><iframe class="w-full h-full rounded-lg" src="https://www.youtube.com/embed/${yt[1]}" frameborder="0" allowfullscreen></iframe></div>`;
+            else {
+              let gd = v.match(/\/file\/d\/([^/]+)/);
+              if (gd) embed = `<div class="aspect-video w-full"><iframe class="w-full h-full rounded-lg" src="https://drive.google.com/file/d/${gd[1]}/preview" frameborder="0" allowfullscreen></iframe></div>`;
+            }
+            return `
             <div>
-              <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video Link</h4>
-              <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
-                <span class="text-accent2 truncate max-w-[400px]">${escapeHtml(s.videoLink)}</span>
-                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">
-                  <i class="ti ti-external-link"></i> Open Link
-                </a>
-              </div>
-            </div>
-          ` : ''}
+              <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video</h4>
+              ${embed}
+              <div class="mt-2"><a href="${escapeHtml(v)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5"><i class="ti ti-external-link"></i> Open Video Link</a></div>
+            </div>`;
+          })()}
 
           <!-- Notes -->
           ${s.notes ? `
@@ -526,6 +519,8 @@ if (user) {
       document.querySelectorAll('[data-act-dropdown]').forEach((d) => d.classList.add('hidden'));
     }
   });
+
+  window.addEventListener('slothive:term-change', () => { loadBookings(); loadCourseSummary(); });
 
   await Promise.all([loadCourseSummary(), loadBookings()]);
 }
