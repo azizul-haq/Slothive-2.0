@@ -70,28 +70,34 @@ export function escapeHtml(str) {
 
 // ---------------------------------------------------------------------------
 // Global term (semester / exam type) switcher helpers.
-// Values are persisted in localStorage and can be appended to API URLs.
-// Backend endpoints that don't yet filter by term simply ignore these params.
+// Values are persisted in localStorage and appended to API URLs.
 // ---------------------------------------------------------------------------
-export const SEMESTER_OPTIONS = ['All Semesters', 'Spring 2026', 'Fall 2026', 'Spring 2027'];
-export const EXAM_OPTIONS = ['All Exams', 'Mid', 'Final'];
-
-export function getTermFilters() {
+export function getSelectedTerm() {
   return {
     semester: localStorage.getItem('sh_semester') || '',
     examType: localStorage.getItem('sh_exam_type') || '',
   };
 }
 
-export function setTermFilter(key, value) {
-  localStorage.setItem(key, value);
+export function setSelectedTerm({ semester = '', examType = '' } = {}) {
+  localStorage.setItem('sh_semester', semester);
+  localStorage.setItem('sh_exam_type', examType);
+  window.dispatchEvent(new CustomEvent('slothive:term-change', {
+    detail: { semester, examType },
+  }));
 }
 
-export function appendTermFilters(url) {
-  const { semester, examType } = getTermFilters();
-  const u = new URL(url, window.location.origin);
-  if (semester) u.searchParams.set('semester', semester);
-  if (examType) u.searchParams.set('examType', examType);
-  return u.toString();
+export function appendTermParams(path) {
+  const { semester, examType } = getSelectedTerm();
+  const params = [];
+  if (semester) params.push(`semester=${encodeURIComponent(semester)}`);
+  if (examType) params.push(`exam_type=${encodeURIComponent(examType)}`);
+  if (params.length === 0) return path;
+
+  const hashIndex = path.indexOf('#');
+  const hash = hashIndex === -1 ? '' : path.slice(hashIndex);
+  const base = hashIndex === -1 ? path : path.slice(0, hashIndex);
+  const separator = base.includes('?') ? '&' : '?';
+  return `${base}${separator}${params.join('&')}${hash}`;
 }
 

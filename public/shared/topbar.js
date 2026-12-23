@@ -1,4 +1,4 @@
-import { api, getTermFilters } from './api.js';
+import { api, getSelectedTerm, setSelectedTerm } from './api.js';
 
 function esc(str) {
   if (str == null) return '';
@@ -20,22 +20,31 @@ function initials(name) {
   return String(name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 }
 
+const SEMESTER_OPTIONS = [
+  { value: '', label: 'All Semesters' },
+  { value: 'Spring 2026', label: 'Spring 2026' },
+  { value: 'Fall 2026', label: 'Fall 2026' },
+  { value: 'Spring 2027', label: 'Spring 2027' },
+];
+
+const EXAM_OPTIONS = [
+  { value: '', label: 'All Exams' },
+  { value: 'MID', label: 'Mid' },
+  { value: 'FINAL', label: 'Final' },
+];
+
 function termSwitcher() {
-  const { semester, examType } = getTermFilters();
-  const semesterOptions = ['All Semesters', 'Spring 2026', 'Fall 2026', 'Spring 2027']
-    .map((v) => `<option value="${v}" ${v === semester ? 'selected' : ''}>${v}</option>`).join('');
-  const examOptions = ['All Exams', 'Mid', 'Final']
-    .map((v) => `<option value="${v}" ${v === examType ? 'selected' : ''}>${v}</option>`).join('');
+  const { semester, examType } = getSelectedTerm();
+  const semesterOptions = SEMESTER_OPTIONS
+    .map(({ value, label }) => `<option value="${esc(value)}"${value === semester ? ' selected' : ''}>${esc(label)}</option>`)
+    .join('');
+  const examOptions = EXAM_OPTIONS
+    .map(({ value, label }) => `<option value="${esc(value)}"${value === examType ? ' selected' : ''}>${esc(label)}</option>`)
+    .join('');
   return `
     <div class="flex items-center gap-2 shrink-0">
-      <div class="flex items-center gap-1.5">
-        <span class="text-[10px] font-semibold text-tx3 uppercase tracking-wider leading-none">Semester</span>
-        <select id="term-semester" class="input h-8 min-h-[1.9rem] px-2 text-xs leading-none bg-[#F4F4F5] border border-[#E4E4E7] rounded-md focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]">${semesterOptions}</select>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <span class="text-[10px] font-semibold text-tx3 uppercase tracking-wider leading-none">Exam</span>
-        <select id="term-exam" class="input h-8 min-h-[1.9rem] px-2 text-xs leading-none bg-[#F4F4F5] border border-[#E4E4E7] rounded-md focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]">${examOptions}</select>
-      </div>
+      <select id="topbar-semester" aria-label="Semester" class="h-8 text-xs rounded-md border border-[#E4E4E7] bg-white px-2 text-[#09090B] focus:outline-none focus:border-[#10B981] shrink-0">${semesterOptions}</select>
+      <select id="topbar-exam" aria-label="Exam" class="h-8 text-xs rounded-md border border-[#E4E4E7] bg-white px-2 text-[#09090B] focus:outline-none focus:border-[#10B981] shrink-0">${examOptions}</select>
     </div>`;
 }
 
@@ -91,16 +100,13 @@ export async function mountTopbar(user, { title = '' } = {}) {
     }
   });
 
-  const semSel = el.querySelector('#term-semester');
-  const exSel = el.querySelector('#term-exam');
+  const semSel = el.querySelector('#topbar-semester');
+  const exSel = el.querySelector('#topbar-exam');
   if (semSel && exSel) {
-    function persistTerm() {
-      localStorage.setItem('sh_semester', semSel.value);
-      localStorage.setItem('sh_exam_type', exSel.value);
-      window.dispatchEvent(new CustomEvent('slothive:term-change', {
-        detail: { semester: semSel.value, examType: exSel.value },
-      }));
-    }
+    const persistTerm = () => setSelectedTerm({
+      semester: semSel.value,
+      examType: exSel.value,
+    });
     semSel.addEventListener('change', persistTerm);
     exSel.addEventListener('change', persistTerm);
   }
