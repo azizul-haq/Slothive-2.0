@@ -694,17 +694,21 @@ async function processAutoAbsent(conn) {
   );
   for (const row of res.rows) {
     const bid = row.BOOKING_ID;
-    const att = await conn.execute(`SELECT attendance_id FROM attendance WHERE booking_id = :id`, { id: bid });
-    if (att.rows.length > 0) {
-      await conn.execute(
-        `UPDATE attendance SET status = 'absent', marked_at = SYSTIMESTAMP WHERE booking_id = :id`,
-        { id: bid }
-      );
-    } else {
-      await conn.execute(
-        `INSERT INTO attendance (booking_id, status, marked_by, marked_at) VALUES (:id, 'absent', NULL, SYSTIMESTAMP)`,
-        { id: bid }
-      );
+    try {
+      const att = await conn.execute(`SELECT attendance_id FROM attendance WHERE booking_id = :id`, { id: bid });
+      if (att.rows.length > 0) {
+        await conn.execute(
+          `UPDATE attendance SET status = 'absent', marked_at = SYSTIMESTAMP WHERE booking_id = :id`,
+          { id: bid }
+        );
+      } else {
+        await conn.execute(
+          `UPDATE bookings SET status = 'no_show' WHERE booking_id = :id`,
+          { id: bid }
+        );
+      }
+    } catch (e) {
+      console.error('[Auto-Absent]', e.message);
     }
   }
 }

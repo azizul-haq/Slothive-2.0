@@ -352,7 +352,8 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
   const { semester: semesterFilter, exam_type: examTypeFilter } = req.query;
 
   const result = await withConnection(async (conn) => {
-    await processAutoAbsent(conn);
+    try { await processAutoAbsent(conn); } catch (e) { console.warn('[bookings/mine] processAutoAbsent failed:', e.message); }
+    await conn.commit().catch(() => {});
 
     const stRow = await conn.execute(
       `SELECT student_code FROM students WHERE student_id = :id`,
