@@ -26,6 +26,7 @@ import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { openBookingModal } from '../shared/modals.js';
 import { todayStr, dateStr } from '../shared/dates.js';
+import { renderTodayAvailability } from '../shared/today-availability.js';
 
 const user = await guard('student');
 if (user) {
@@ -36,6 +37,7 @@ if (user) {
   const qs = new URLSearchParams(window.location.search);
 
   content.innerHTML = `
+    <div id="today-availability"></div>
     <div class="card space-y-4">
       <div class="flex flex-wrap items-center gap-3">
         <input id="f-room" class="input max-w-[160px]" placeholder="Room number" value="${qs.get('room') || ''}" />
@@ -268,6 +270,7 @@ if (user) {
     loadRooms();
   });
 
+  renderTodayAvailability({ containerId: 'today-availability', endpoint: '/rooms' });
   loadRooms();
 }
 </script>

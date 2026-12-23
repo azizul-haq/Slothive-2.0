@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Counselling Management - SlotHive Teacher</title>
+<title>Office Hours - SlotHive Teacher</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -29,11 +29,11 @@
         <label class="label">Shared Summary & Action Items <span class="text-tx3">(Visible to Student)</span></label>
         <textarea id="complete-shared-note" class="input" rows="3" placeholder="Key discussion points, milestones, and recommendations for the student..."></textarea>
       </div>
-      <div>
+      <div class="hidden">
         <label class="label">Private Confidential Notes <span class="text-rose-500 text-[11px] font-semibold">(Teacher Eyes Only)</span></label>
         <textarea id="complete-private-note" class="input" rows="3" placeholder="Observations, academic risks, or internal remarks..."></textarea>
       </div>
-      <div class="p-3 bg-s2 border border-bord rounded-lg space-y-3">
+      <div class="hidden">
         <label class="flex items-center gap-2 text-xs font-medium text-tx cursor-pointer">
           <input id="complete-followup-needed" type="checkbox" class="rounded border-bord" />
           <span>Follow-up consultation required</span>
@@ -111,7 +111,7 @@ import { mountSearchableSelect } from '../shared/searchable-select.js';
 const user = await guard('teacher');
 if (user) {
   mountSidebar('teacher');
-  await mountTopbar(user, { title: 'Counselling' });
+  await mountTopbar(user, { title: 'Office Hours' });
   const content = document.getElementById('page-content');
 
   const esc = escapeHtml;
@@ -120,7 +120,8 @@ if (user) {
     <!-- Top Header & Navigation Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-bord pb-4">
       <div>
-        <h1 class="text-lg font-semibold text-tx">Counselling & Student Mentorship</h1>
+        <h1 class="text-lg font-semibold text-tx">Office Hours</h1>
+        <p class="text-xs text-tx3 mt-0.5">Manage 1-on-1 project or presentation feedback sessions with students.</p>
         <p class="text-xs text-tx3">Manage incoming consultation requests, set weekly availability hours, track structured notes, and resolve follow-ups.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -128,7 +129,7 @@ if (user) {
           <i class="ti ti-inbox text-sm"></i>
           <span>Requests & Appointments</span>
         </button>
-        <button id="tab-followups" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
+        <button id="tab-followups" class="hidden tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
           <i class="ti ti-bell-ringing text-sm"></i>
           <span>Follow-Up Alerts</span>
           <span id="badge-followup-count" class="badge badge-warn text-[10px] hidden">0</span>
@@ -350,11 +351,11 @@ if (user) {
         <label class="label">Shared Notes <span class="text-tx3">(Visible to Student)</span></label>
         <textarea id="direct-note" class="input" rows="3" placeholder="Discussion points..."></textarea>
       </div>
-      <div>
+      <div class="hidden">
         <label class="label">Private Confidential Notes <span class="text-rose-500 text-[11px] font-semibold">(Teacher Eyes Only)</span></label>
         <textarea id="direct-private-note" class="input" rows="2" placeholder="Internal remarks..."></textarea>
       </div>
-      <div class="p-3 bg-s2 border border-bord rounded-lg space-y-2">
+      <div class="hidden">
         <label class="flex items-center gap-2 text-xs text-tx font-medium cursor-pointer">
           <input id="direct-followup" type="checkbox" />
           <span>Follow-up needed</span>

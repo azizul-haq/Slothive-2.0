@@ -32,18 +32,14 @@ if (user) {
   const content = document.getElementById('page-content');
   let role = 'student';
   const urlParams = new URLSearchParams(window.location.search);
-  let isPendingFilter = urlParams.get('filter') === 'pending';
   let isLockedFilter = urlParams.get('filter') === 'locked';
-  if (isPendingFilter) {
-    role = 'student';
-  }
 
   content.innerHTML = `
     <!-- Top Action Header -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 class="text-base font-semibold text-tx">User Accounts & Access Control</h2>
-        <p class="text-xs text-tx3">Provision institutional users, review student ID cards, reset credentials, and manage administrative privileges.</p>
+        <p class="text-xs text-tx3">Provision institutional users, reset credentials, and manage administrative privileges.</p>
       </div>
       <button id="add-user-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5">
         <i class="ti ti-user-plus text-sm"></i>
@@ -55,15 +51,10 @@ if (user) {
     <div class="card p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2 border-b border-bord pb-2 w-full sm:w-auto">
-          <button data-role="student" class="tab-btn role-tab ${role === 'student' && !isPendingFilter && !isLockedFilter ? 'active' : ''} font-medium text-xs">Students</button>
+          <button data-role="student" class="tab-btn role-tab ${role === 'student' && !isLockedFilter ? 'active' : ''} font-medium text-xs">Students</button>
           <button data-role="teacher" class="tab-btn role-tab ${role === 'teacher' && !isLockedFilter ? 'active' : ''} font-medium text-xs">Teachers</button>
           <button data-role="admin" class="tab-btn role-tab ${role === 'admin' && !isLockedFilter ? 'active' : ''} font-medium text-xs">Administrators</button>
           <div class="h-4 w-px bg-bord mx-1 hidden sm:block"></div>
-          <button id="pending-filter-chip" class="tab-btn font-medium text-xs flex items-center gap-1.5 transition-all ${isPendingFilter ? 'active text-warn border-b-2 border-warn' : 'text-tx3 hover:text-tx'}">
-            <i class="ti ti-id text-xs"></i>
-            <span>Pending Verification</span>
-            <span id="pending-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-warn/20 text-warn border border-warn/30">0</span>
-          </button>
           <button id="locked-filter-chip" class="tab-btn font-medium text-xs flex items-center gap-1.5 transition-all ${isLockedFilter ? 'active text-rose-600 border-b-2 border-rose-600' : 'text-tx3 hover:text-tx'}">
             <i class="ti ti-lock text-xs"></i>
             <span>Locked Accounts</span>
@@ -76,7 +67,7 @@ if (user) {
         </div>
       </div>
 
-      <div id="filters" class="flex flex-wrap items-center gap-3 pt-2 text-xs">
+      <div id="filters" class="flex flex-wrap items-center gap-3 pt-2 text-xs" style="display:none">
         <select id="dept-select" class="input max-w-[180px] py-1 text-xs"><option value="">All departments</option></select>
         <div id="batch-wrap">
           <select id="batch-select" class="input max-w-[180px] py-1 text-xs"><option value="">All batches</option></select>
@@ -96,7 +87,6 @@ if (user) {
               <th class="py-3 px-4">User</th>
               <th class="py-3 px-4 w-28">Identifier</th>
               <th class="py-3 px-4 w-44">Department / Info</th>
-              <th class="py-3 px-4 w-32">ID Verification</th>
               <th class="py-3 px-4 w-32">Account Status</th>
               <th class="py-3 px-4 w-28">Security</th>
               <th class="py-3 px-4 text-right">Actions</th>
@@ -104,7 +94,7 @@ if (user) {
           </thead>
           <tbody id="users-tbody" class="divide-y divide-bord">
             <tr>
-              <td colspan="7" class="py-8 text-center text-tx3">
+<td colspan="6" class="py-8 text-center text-tx3">
                 <i class="ti ti-loader-2 animate-spin text-lg inline-block mr-2"></i>
                 <span>Loading users...</span>
               </td>
@@ -333,23 +323,19 @@ if (user) {
 
     const search = document.getElementById('search-input').value.trim();
     const params = new URLSearchParams({ role });
-    if (isPendingFilter) params.set('filter', 'pending');
     if (isLockedFilter) params.set('filter', 'locked');
     if (search) params.set('search', search);
     if (deptSelect.value && role !== 'admin') params.set('department', deptSelect.value);
     if (role === 'student' && batchSelect.value) params.set('batch', batchSelect.value);
 
     try {
-      const { users, pendingCount, lockedCount } = await api.get('/admin/users?' + params.toString());
-
-      const chipCount = document.getElementById('pending-count-chip');
-      if (chipCount) chipCount.textContent = pendingCount || 0;
+      const { users, lockedCount } = await api.get('/admin/users?' + params.toString());
 
       const lockedChipCount = document.getElementById('locked-count-chip');
       if (lockedChipCount) lockedChipCount.textContent = lockedCount || 0;
 
       if (!users || users.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-tx3">No ${isLockedFilter ? 'locked' : (isPendingFilter ? 'pending verification' : role)} accounts found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-tx3">No ${isLockedFilter ? 'locked' : role} accounts found.</td></tr>`;
         return;
       }
 
@@ -366,23 +352,7 @@ if (user) {
           statusBadge = `<span class="chip chip-ok capitalize">Active</span>`;
         }
 
-        // ID Verification badge
         const userRole = u.role || role;
-        let verificationBadge = '';
-        if (userRole === 'student') {
-          if (u.isVerified || u.verificationStatus === 'approved') {
-            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-ok/15 text-ok border border-ok/30"><i class="ti ti-circle-check text-xs"></i> Verified</span>`;
-          } else if (!u.hasIdCard) {
-            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-tx3/15 text-tx3 border border-tx3/30"><i class="ti ti-id-off text-xs"></i> No ID</span>`;
-          } else if (u.verificationStatus === 'rejected') {
-            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-danger/15 text-danger border border-danger/30" title="${u.verificationNote ? `Reason: ${u.verificationNote}` : 'Verification rejected'}"><i class="ti ti-circle-x text-xs"></i> Rejected</span>`;
-          } else {
-            verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-warn/15 text-warn border border-warn/30 animate-pulse"><i class="ti ti-clock text-xs"></i> Pending</span>`;
-          }
-        } else {
-          verificationBadge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-ok/15 text-ok border border-ok/30"><i class="ti ti-check text-xs"></i> Verified</span>`;
-        }
-
         // Security / Change password indicator
         let securityIndicator = '<span class="text-tx3 text-[11px]">-</span>';
         if (u.mustChangePassword) {
@@ -413,18 +383,10 @@ if (user) {
           </td>
           <td class="py-3 px-4 tabular-nums font-medium text-accent2 whitespace-nowrap">${escapeHtml(u.code || '-')}</td>
           <td class="py-3 px-4 text-tx2 whitespace-nowrap">${escapeHtml(infoText)}</td>
-          <td class="py-3 px-4 whitespace-nowrap">${verificationBadge}</td>
           <td class="py-3 px-4 whitespace-nowrap">${statusBadge}</td>
           <td class="py-3 px-4 whitespace-nowrap">${securityIndicator}</td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-            ${(userRole === 'student' && u.hasIdCard) ? `
-              <button data-review-id="${u.id}" data-name="${escapeHtml(u.name)}" data-email="${escapeHtml(u.email)}" data-code="${escapeHtml(u.code || '')}"
-                data-dept="${escapeHtml(u.department || '')}" data-batch="${escapeHtml(u.batch || '')}" data-status="${escapeHtml(u.verificationStatus || 'pending')}"
-                data-note="${escapeHtml(u.verificationNote || '')}" class="btn btn-secondary text-xs px-2.5 py-1 text-accent2 border-accent2/30 hover:border-accent2 inline-flex items-center gap-1" title="Review Student ID Card">
-                <i class="ti ti-id text-xs"></i>
-                <span>Review ID</span>
-              </button>
-            ` : ''}
+            
 
             <button data-edit="${u.id}" data-name="${escapeHtml(u.name)}" data-email="${escapeHtml(u.email)}" data-code="${escapeHtml(u.code || '')}"
               ${u.batch ? `data-batch="${escapeHtml(u.batch)}"` : ''} data-dept="${escapeHtml(u.department || '')}"
@@ -472,10 +434,6 @@ if (user) {
   }
 
   function attachRowActions() {
-    // 0. Review ID Card
-    tbody.querySelectorAll('[data-review-id]').forEach((btn) => {
-      btn.addEventListener('click', () => openReviewIdModal(btn));
-    });
 
     // 1. Edit User
     tbody.querySelectorAll('[data-edit]').forEach((btn) => {
@@ -567,113 +525,6 @@ if (user) {
     });
   }
 
-  function openReviewIdModal(btn) {
-    const studentId = btn.dataset.reviewId;
-    const studentName = btn.dataset.name;
-    const studentEmail = btn.dataset.email;
-    const studentCode = btn.dataset.code;
-    const studentDept = btn.dataset.dept;
-    const studentBatch = btn.dataset.batch;
-    const currentStatus = btn.dataset.status;
-    const currentNote = btn.dataset.note;
-
-    const idCardUrl = `/api/admin/users/${studentId}/id-card`;
-
-    const body = document.createElement('div');
-    body.className = 'space-y-4 text-xs';
-    body.innerHTML = `
-      <!-- Student Info Summary -->
-      <div class="p-3 rounded-lg bg-card/80 border border-bord grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-        <div><span class="text-tx3 block">Student Name:</span> <strong class="text-tx">${escapeHtml(studentName)}</strong></div>
-        <div><span class="text-tx3 block">Student ID:</span> <span class="tabular-nums font-medium text-accent2">${escapeHtml(studentCode || '-')}</span></div>
-        <div><span class="text-tx3 block">Department:</span> <span class="text-tx">${escapeHtml(studentDept || '-')} ${studentBatch ? `(Batch ${escapeHtml(studentBatch)})` : ''}</span></div>
-        <div><span class="text-tx3 block">Current Status:</span> <span class="capitalize font-semibold text-tx">${escapeHtml(currentStatus)}</span></div>
-      </div>
-
-      ${currentNote ? `
-        <div class="p-2.5 rounded-lg bg-danger/10 border border-danger/30 text-danger text-[11px] flex items-start gap-1.5">
-          <i class="ti ti-alert-circle text-sm shrink-0 mt-0.5"></i>
-          <div><strong>Previous Rejection Reason:</strong> ${escapeHtml(currentNote)}</div>
-        </div>
-      ` : ''}
-
-      <!-- ID Card Preview Section -->
-      <div class="border border-bord rounded-xl p-3 bg-bg/50 flex flex-col items-center justify-center">
-        <div class="w-full flex justify-between items-center mb-2 text-[11px] text-tx3">
-          <span class="font-medium text-tx2">Uploaded ID Card Document</span>
-          <a href="${idCardUrl}" target="_blank" class="text-accent2 hover:underline inline-flex items-center gap-1 font-medium">
-            <i class="ti ti-external-link"></i> Open Full View
-          </a>
-        </div>
-        <div class="w-full max-h-72 overflow-auto flex items-center justify-center rounded-lg bg-card/60 border border-bord/60 p-2">
-          <img src="${idCardUrl}" alt="Student ID Card Preview" class="max-h-64 max-w-full rounded object-contain"
-               onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'p-4 text-center text-tx3\\'><i class=\\'ti ti-file-text text-3xl mb-1 block text-accent2\\'></i>Document uploaded as PDF or non-image format.<br><a href=\\'${idCardUrl}\\' target=\\'_blank\\' class=\\'btn btn-secondary text-xs mt-2 inline-flex items-center gap-1\\'><i class=\\'ti ti-file-download\\'></i> Open Document In New Tab</a></div>';" />
-        </div>
-      </div>
-
-      <!-- Rejection Reason Input -->
-      <div>
-        <label class="label text-[11px]">Rejection Reason <span class="text-tx3">(Required only if rejecting)</span></label>
-        <textarea id="review-reject-note" class="input text-xs w-full" rows="2" placeholder="State reason for rejection (e.g. ID card image is unclear, invalid ID, expired card)..."></textarea>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-bord">
-        <button id="modal-reject-btn" type="button" class="btn btn-danger text-xs px-3.5 py-1.5 flex items-center gap-1.5">
-          <i class="ti ti-x text-xs"></i>
-          <span>Reject ID</span>
-        </button>
-        <button id="modal-approve-btn" type="button" class="btn btn-primary text-xs px-4 py-1.5 flex items-center gap-1.5">
-          <i class="ti ti-check text-xs"></i>
-          <span>Approve & Verify</span>
-        </button>
-      </div>
-    `;
-
-    const modal = openModal({
-      title: `Verify Student ID: ${studentName}`,
-      bodyHtmlOrNode: body,
-      submitText: 'Cancel',
-      onSubmit: async ({ close }) => {
-        close();
-      },
-    });
-
-    const approveBtn = body.querySelector('#modal-approve-btn');
-    const rejectBtn = body.querySelector('#modal-reject-btn');
-    const rejectNoteInput = body.querySelector('#review-reject-note');
-
-    approveBtn.addEventListener('click', async () => {
-      modal.setLoading(true);
-      try {
-        await api.patch(`/admin/users/${studentId}/verify`, { action: 'approve' });
-        showToast(`Student ID card for ${studentName} approved and verified.`, 'success');
-        modal.close();
-        load();
-      } catch (err) {
-        modal.setError(err.message || 'Failed to approve ID card.');
-        modal.setLoading(false);
-      }
-    });
-
-    rejectBtn.addEventListener('click', async () => {
-      const note = rejectNoteInput.value.trim();
-      if (!note) {
-        modal.setError('Please provide a reason for rejecting the ID card.');
-        rejectNoteInput.focus();
-        return;
-      }
-      modal.setLoading(true);
-      try {
-        await api.patch(`/admin/users/${studentId}/verify`, { action: 'reject', note });
-        showToast(`Student ID card for ${studentName} rejected.`, 'info');
-        modal.close();
-        load();
-      } catch (err) {
-        modal.setError(err.message || 'Failed to reject ID card.');
-        modal.setLoading(false);
-      }
-    });
-  }
 
   function openEditModal(btn) {
     const isStudent = role === 'student';
@@ -754,25 +605,10 @@ if (user) {
     });
   }
 
-  const pendingChip = document.getElementById('pending-filter-chip');
-  if (pendingChip) {
-    pendingChip.addEventListener('click', () => {
-      isPendingFilter = !isPendingFilter;
-      if (isPendingFilter) isLockedFilter = false;
-      role = 'student';
-      syncTabsState();
-      updateUrlParams();
-      batchWrap.classList.remove('hidden');
-      deptSelect.classList.remove('hidden');
-      load();
-    });
-  }
-
   const lockedChip = document.getElementById('locked-filter-chip');
   if (lockedChip) {
     lockedChip.addEventListener('click', () => {
       isLockedFilter = !isLockedFilter;
-      if (isLockedFilter) isPendingFilter = false;
       syncTabsState();
       updateUrlParams();
       batchWrap.classList.toggle('hidden', isLockedFilter);
@@ -784,7 +620,6 @@ if (user) {
   document.querySelectorAll('.role-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       role = btn.dataset.role;
-      isPendingFilter = false;
       isLockedFilter = false;
       syncTabsState();
       updateUrlParams();
@@ -797,15 +632,8 @@ if (user) {
 
   function syncTabsState() {
     document.querySelectorAll('.role-tab').forEach((b) => {
-      b.classList.toggle('active', !isPendingFilter && !isLockedFilter && b.dataset.role === role);
+      b.classList.toggle('active', !isLockedFilter && b.dataset.role === role);
     });
-    if (pendingChip) {
-      if (isPendingFilter) {
-        pendingChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all active text-warn border-b-2 border-warn';
-      } else {
-        pendingChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all text-tx3 hover:text-tx';
-      }
-    }
     if (lockedChip) {
       if (isLockedFilter) {
         lockedChip.className = 'tab-btn font-medium text-xs flex items-center gap-1.5 transition-all active text-rose-600 border-b-2 border-rose-600';
@@ -817,9 +645,7 @@ if (user) {
 
   function updateUrlParams() {
     const currentUrl = new URL(window.location.href);
-    if (isPendingFilter) {
-      currentUrl.searchParams.set('filter', 'pending');
-    } else if (isLockedFilter) {
+    if (isLockedFilter) {
       currentUrl.searchParams.set('filter', 'locked');
     } else {
       currentUrl.searchParams.delete('filter');
@@ -834,7 +660,6 @@ if (user) {
     deptSelect.value = '';
     batchSelect.value = '';
     document.getElementById('search-input').value = '';
-    isPendingFilter = false;
     isLockedFilter = false;
     syncTabsState();
     updateUrlParams();

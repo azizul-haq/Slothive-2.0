@@ -68,3 +68,30 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+// ---------------------------------------------------------------------------
+// Global term (semester / exam type) switcher helpers.
+// Values are persisted in localStorage and can be appended to API URLs.
+// Backend endpoints that don't yet filter by term simply ignore these params.
+// ---------------------------------------------------------------------------
+export const SEMESTER_OPTIONS = ['All Semesters', 'Spring 2026', 'Fall 2026', 'Spring 2027'];
+export const EXAM_OPTIONS = ['All Exams', 'Mid', 'Final'];
+
+export function getTermFilters() {
+  return {
+    semester: localStorage.getItem('sh_semester') || '',
+    examType: localStorage.getItem('sh_exam_type') || '',
+  };
+}
+
+export function setTermFilter(key, value) {
+  localStorage.setItem(key, value);
+}
+
+export function appendTermFilters(url) {
+  const { semester, examType } = getTermFilters();
+  const u = new URL(url, window.location.origin);
+  if (semester) u.searchParams.set('semester', semester);
+  if (examType) u.searchParams.set('examType', examType);
+  return u.toString();
+}
+

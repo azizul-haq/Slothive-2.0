@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
-<body class="flex bg-s0 text-tx">
+<body class="flex bg-s3 text-tx">
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
@@ -30,6 +30,7 @@ import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
 import { api, escapeHtml } from '../shared/api.js';
+import { renderTodayAvailability } from '../shared/today-availability.js';
 
 try {
   const user = await guard('admin');
@@ -39,149 +40,117 @@ try {
     const content = document.getElementById('page-content');
 
     content.innerHTML = `
-      <!-- Top KPI Counters (6 summary counters kept) -->
-      <div id="kpi-counters" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="card"><p class="text-xs text-tx3 mb-1">Students</p><p id="kpi-students" class="text-2xl font-semibold">0</p></div>
-        <div class="card"><p class="text-xs text-tx3 mb-1">Teachers</p><p id="kpi-teachers" class="text-2xl font-semibold">0</p></div>
-        <div class="card"><p class="text-xs text-tx3 mb-1">Active rooms</p><p id="kpi-rooms" class="text-2xl font-semibold">0</p></div>
-        <div class="card"><p class="text-xs text-tx3 mb-1">Courses</p><p id="kpi-courses" class="text-2xl font-semibold">0</p></div>
-        <div class="card"><p class="text-xs text-tx3 mb-1">Bookings</p><p id="kpi-bookings" class="text-2xl font-semibold">0</p></div>
-        <div class="card"><p class="text-xs text-tx3 mb-1">Confirmed</p><p id="kpi-confirmed" class="text-2xl font-semibold">0</p></div>
-      </div>
-
-      <!-- Action Required Section -->
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-tx">Action Required</h2>
-          <button id="refresh-alerts-btn" class="btn btn-secondary text-xs px-2.5 py-1 inline-flex items-center gap-1.5 text-tx3 hover:text-tx transition-colors" title="Refresh">
+      <!-- Quick actions header -->
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="min-w-0">
+          <h2 class="text-sm font-semibold text-[#09090B]">Dashboard overview</h2>
+          <p class="mt-0.5 text-xs text-[#52525B]">Manage rooms and courses, or refresh live data.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a href="rooms.html" class="inline-flex items-center gap-1.5 rounded-md bg-[#18181B] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#27272A]">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 17V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2z"/><path d="M13 9h4a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4"/></svg>
+            Manage Rooms
+          </a>
+          <a href="courses.html" class="inline-flex items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-3 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#F4F4F5]">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            Add Course
+          </a>
+          <button id="refresh-dashboard-btn" type="button" class="inline-flex items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-3 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#F4F4F5]">
             <i id="refresh-icon" class="ti ti-refresh text-xs"></i>
-            <span>Refresh</span>
+            Refresh
           </button>
         </div>
+      </div>
 
-        <!-- 2-Column Alert Cards Grid (clean SaaS styling) -->
-        <div id="alerts-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <!-- Rendered dynamically -->
+      <!-- KPI row: 4 balanced cards -->
+      <div id="kpi-counters" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="card flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-medium text-[#52525B]">Active Rooms</p>
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#18181B]">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 17V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2z"/><path d="M13 9h4a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4"/></svg>
+            </span>
+          </div>
+          <p id="kpi-rooms" class="text-2xl font-semibold tabular-nums text-[#09090B]">0</p>
+          <p class="text-xs text-[#52525B]">Bookable spaces</p>
         </div>
+
+        <div class="card flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-medium text-[#52525B]">Total Bookings</p>
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#18181B]">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            </span>
+          </div>
+          <p id="kpi-bookings" class="text-2xl font-semibold tabular-nums text-[#09090B]">0</p>
+          <p class="text-xs text-[#52525B]"><span id="kpi-confirmed">0</span> confirmed</p>
+        </div>
+
+        <div class="card flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-medium text-[#52525B]">Users</p>
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#18181B]">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+          </div>
+          <p id="kpi-users" class="text-2xl font-semibold tabular-nums text-[#09090B]">0</p>
+          <p class="text-xs text-[#52525B]"><span id="kpi-students">0</span> students · <span id="kpi-teachers">0</span> teachers</p>
+        </div>
+
+        <div class="card flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-medium text-[#52525B]">Courses</p>
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-[#F4F4F5] text-[#18181B]">
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span>
+          </div>
+          <p id="kpi-courses" class="text-2xl font-semibold tabular-nums text-[#09090B]">0</p>
+          <p class="text-xs text-[#52525B]">Course catalog</p>
+        </div>
+      </div>
+
+      <!-- Today's room availability -->
+      <div class="card p-0 overflow-hidden">
+        <div id="today-availability"></div>
       </div>
 
       <!-- Recent Bookings Table Card -->
       <div class="card overflow-x-auto">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold text-tx">Recent bookings</h2>
-          <a href="bookings.html" class="text-xs text-accent2 hover:underline">View all</a>
+          <h2 class="text-sm font-semibold text-[#09090B]">Recent bookings</h2>
+          <a href="bookings.html" class="text-xs text-[#18181B] hover:underline">View all</a>
         </div>
         <table class="w-full text-sm">
-          <thead><tr class="text-left text-tx3 border-b border-bord">
+          <thead><tr class="text-left text-[#52525B] border-b border-bord">
             <th class="py-2 pr-4">Student</th><th class="py-2 pr-4">Teacher</th><th class="py-2 pr-4">Course</th>
             <th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Status</th>
           </tr></thead>
           <tbody id="recent-bookings-tbody">
-            <tr><td colspan="5" class="py-6 text-center text-tx3">Loading recent bookings...</td></tr>
+            <tr><td colspan="5" class="py-6 text-center text-[#52525B]">Loading recent bookings...</td></tr>
           </tbody>
         </table>
       </div>
     `;
 
-    // Definition of alert cards: Pending ID Verifications and Overdue Follow-ups
-    const ALERT_CONFIG = [
-      {
-        key: 'pendingVerifications',
-        label: 'Pending ID Verifications',
-        icon: 'ti-id',
-        link: 'users.html?filter=pending',
-        actionText: 'awaiting review',
-      },
-      {
-        key: 'overdueFollowUps',
-        label: 'Overdue Follow-ups',
-        icon: 'ti-alert-triangle',
-        link: 'counseling.html?filter=overdue',
-        actionText: 'overdue > 7 days',
-      },
-    ];
+    const STATUS_STYLES = {
+      attended: ['Attended', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+      confirmed: ['Confirmed', 'bg-blue-50 text-blue-700 border-blue-200'],
+      cancelled: ['Cancelled', 'bg-rose-50 text-rose-700 border-rose-200'],
+      no_show: ['No-Show', 'bg-rose-50 text-rose-700 border-rose-200'],
+      pending: ['Pending', 'bg-amber-50 text-amber-700 border-amber-200'],
+      provisional: ['Pending', 'bg-amber-50 text-amber-700 border-amber-200'],
+    };
 
-    // Render initial loading skeletons
-    function renderAlertSkeletons() {
-      const grid = document.getElementById('alerts-grid');
-      if (!grid) return;
-      grid.innerHTML = ALERT_CONFIG.map((cfg) => `
-        <div id="card-${cfg.key}" class="card animate-pulse space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-tx3 font-medium">${cfg.label}</span>
-            <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
-          </div>
-          <div class="flex items-baseline justify-between my-1">
-            <span id="${cfg.key}" class="h-7 w-12 bg-s2 rounded block"></span>
-          </div>
-          <div class="h-3 w-16 bg-s2 rounded"></div>
-        </div>
-      `).join('');
-    }
-
-    // Render alert cards in uniform dark SaaS style
-    function renderAlertCards(alertsData) {
-      const grid = document.getElementById('alerts-grid');
-      if (!grid) return;
-
-      grid.innerHTML = ALERT_CONFIG.map((cfg) => {
-        const val = alertsData ? alertsData[cfg.key] : null;
-        const isError = val === null || val === undefined || (typeof val === 'object' && val.error);
-
-        if (isError) {
-          return `
-            <div id="card-${cfg.key}" class="card border border-rose-500/30 flex flex-col justify-between">
-              <div class="flex items-center justify-between text-xs text-tx3 mb-2">
-                <span class="font-medium text-tx">${cfg.label}</span>
-                <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
-              </div>
-              <div class="my-1 flex items-center gap-1.5 text-danger text-xs font-medium">
-                <i class="ti ti-alert-circle text-sm"></i>
-                <span>Failed to load metric</span>
-              </div>
-              <div class="text-xs text-tx3 mt-2">Check database connection</div>
-            </div>
-          `;
-        }
-
-        const count = Number(val) || 0;
-        const hasItems = count > 0;
-        const isUrgent = cfg.key === 'overdueFollowUps';
-        const countColor = hasItems ? (isUrgent ? 'text-danger' : 'text-warning') : 'text-tx';
-
-        return `
-          <a href="${cfg.link}" id="card-${cfg.key}" class="card flex flex-col justify-between hover:border-bordlt transition-colors group block">
-            <div class="flex items-center justify-between text-xs text-tx3 mb-2">
-              <span class="font-medium text-tx">${cfg.label}</span>
-              <i class="ti ${cfg.icon} text-tx3 text-base opacity-40"></i>
-            </div>
-            <div class="flex items-baseline justify-between my-1">
-              <span id="${cfg.key}" class="text-2xl font-semibold tabular-nums ${countColor}">${count}</span>
-              ${hasItems ? `<span class="text-xs font-medium ${countColor}">${cfg.actionText}</span>` : ''}
-            </div>
-            <div class="text-xs text-tx3 group-hover:text-primary transition-colors flex items-center gap-1 mt-2">
-              <span>View</span>
-              <i class="ti ti-arrow-right text-[10px]"></i>
-            </div>
-          </a>
-        `;
-      }).join('');
-    }
-
-    // Fetch alerts and update UI
-    async function loadAlerts(showSpinner = false) {
-      const refreshIcon = document.getElementById('refresh-icon');
-      if (showSpinner && refreshIcon) refreshIcon.classList.add('animate-spin');
-
-      try {
-        const data = await api.get('/admin/dashboard/alerts');
-        renderAlertCards(data);
-      } catch (err) {
-        console.error('Failed to load dashboard alerts:', err);
-        renderAlertCards(null);
-      } finally {
-        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+    function statusBadge(status) {
+      const key = String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      const entry = STATUS_STYLES[key];
+      if (entry) {
+        return `<span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${entry[1]}">${entry[0]}</span>`;
       }
+      const fallback = String(status || 'Unknown')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      return `<span class="inline-flex items-center rounded-full border border-[#E4E4E7] bg-[#F4F4F5] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">${escapeHtml(fallback)}</span>`;
     }
 
     // Load baseline summary counters and recent bookings
@@ -194,31 +163,35 @@ try {
 
         const bookings = bookingsRes?.bookings || [];
         const t = statsData?.totals || {};
-        const elStudents = document.getElementById('kpi-students');
-        if (elStudents) elStudents.textContent = t.STUDENTS || t.students || 0;
-        const elTeachers = document.getElementById('kpi-teachers');
-        if (elTeachers) elTeachers.textContent = t.TEACHERS || t.teachers || 0;
-        const elRooms = document.getElementById('kpi-rooms');
-        if (elRooms) elRooms.textContent = t.ACTIVEROOMS || t.activeRooms || 0;
-        const elCourses = document.getElementById('kpi-courses');
-        if (elCourses) elCourses.textContent = t.COURSES || t.courses || 0;
-        const elBookings = document.getElementById('kpi-bookings');
-        if (elBookings) elBookings.textContent = t.BOOKINGS || t.bookings || 0;
-        const elConfirmed = document.getElementById('kpi-confirmed');
-        if (elConfirmed) elConfirmed.textContent = t.CONFIRMEDBOOKINGS || t.confirmedBookings || 0;
+        const num = (upper, lower) => Number(t[upper] ?? t[lower] ?? 0);
+        const students = num('STUDENTS', 'students');
+        const teachers = num('TEACHERS', 'teachers');
+
+        const setText = (id, value) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = value;
+        };
+
+        setText('kpi-rooms', num('ACTIVEROOMS', 'activeRooms'));
+        setText('kpi-bookings', num('BOOKINGS', 'bookings'));
+        setText('kpi-confirmed', num('CONFIRMEDBOOKINGS', 'confirmedBookings'));
+        setText('kpi-students', students);
+        setText('kpi-teachers', teachers);
+        setText('kpi-users', students + teachers);
+        setText('kpi-courses', num('COURSES', 'courses'));
 
         const tbody = document.getElementById('recent-bookings-tbody');
         if (tbody) {
           if (!bookings || bookings.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-tx3">No recent bookings recorded.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-[#52525B]">No recent bookings recorded.</td></tr>';
           } else {
             tbody.innerHTML = bookings.slice(0, 8).map((b) => `
               <tr class="border-b border-bord last:border-0 hover:bg-card/40 transition-colors">
-                <td class="py-3 pr-4 text-tx font-medium">${escapeHtml(b.studentName)}</td>
-                <td class="py-3 pr-4 text-tx2">${escapeHtml(b.teacherName)}</td>
-                <td class="py-3 pr-4 text-tx2">${escapeHtml(b.courseName)}</td>
-                <td class="py-3 pr-4 text-tx2 tabular-nums text-xs">${escapeHtml(b.date)}</td>
-                <td class="py-3 pr-4"><span class="badge badge-neutral text-xs">${escapeHtml(b.status)}</span></td>
+                <td class="py-3 pr-4 text-[#09090B] font-medium">${escapeHtml(b.studentName)}</td>
+                <td class="py-3 pr-4 text-[#3F3F46]">${escapeHtml(b.teacherName)}</td>
+                <td class="py-3 pr-4 text-[#3F3F46]">${escapeHtml(b.courseName)}</td>
+                <td class="py-3 pr-4 text-[#3F3F46] tabular-nums text-xs">${escapeHtml(b.date)}</td>
+                <td class="py-3 pr-4">${statusBadge(b.status)}</td>
               </tr>
             `).join('');
           }
@@ -228,23 +201,32 @@ try {
       }
     }
 
-    // Setup manual refresh listener
-    document.getElementById('refresh-alerts-btn')?.addEventListener('click', () => {
-      loadAlerts(true);
-    });
+    async function refreshDashboard(showSpinner = false) {
+      const refreshIcon = document.getElementById('refresh-icon');
+      if (showSpinner && refreshIcon) refreshIcon.classList.add('animate-spin');
+      try {
+        await Promise.all([
+          loadBaselineDashboard(),
+          renderTodayAvailability({
+            containerId: 'today-availability',
+            endpoint: '/admin/rooms?from=today&to=today',
+            title: "Today's Room Availability",
+          }),
+        ]);
+      } finally {
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    document.getElementById('refresh-dashboard-btn')?.addEventListener('click', () => refreshDashboard(true));
 
     // Initial load
-    renderAlertSkeletons();
     await loadBaselineDashboard();
-    await loadAlerts();
-
-    // Auto-refresh every 60 seconds
-    const autoRefreshTimer = setInterval(() => {
-      loadAlerts(false);
-    }, 60000);
-
-    // Clean up interval on window unload
-    window.addEventListener('beforeunload', () => clearInterval(autoRefreshTimer));
+    await renderTodayAvailability({
+      containerId: 'today-availability',
+      endpoint: '/admin/rooms?from=today&to=today',
+      title: "Today's Room Availability",
+    });
   }
 } catch (err) {
   const content = document.getElementById('page-content');

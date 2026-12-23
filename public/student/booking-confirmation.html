@@ -50,6 +50,7 @@ import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { loadQrLib, generateBookingPassPng } from '../shared/modals.js';
 
+(async () => {
 const user = await guard('student');
 if (user) {
   mountSidebar('student');
@@ -135,16 +136,15 @@ if (user) {
 
       <!-- Printable Pass Card -->
       <div class="card p-6 space-y-6">
-        <div class="flex items-center justify-between border-b border-bord/60 pb-4">
-          <div class="flex items-center gap-3">
-            <span class="text-3xl leading-none">ðŸ</span>
-            <div>
-              <h1 class="text-lg font-bold text-tx leading-tight">SlotHive 2.0</h1>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-bord/60 pb-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="shrink-0">
+                <img src="/logo-light.svg" alt="SlotHive" class="h-8 w-auto mx-auto select-none" />
+              </div>
               <p class="text-[11px] tabular-nums uppercase tracking-wider text-tx3">Official Presentation Booking Pass</p>
             </div>
+            <span class="badge ${statusClass} capitalize text-xs px-3 py-1">${b.status === 'no_show' ? 'No-Show' : escapeHtml(b.status || 'Confirmed')}</span>
           </div>
-          <span class="badge ${statusClass} capitalize text-xs px-3 py-1">${b.status === 'no_show' ? 'No-Show' : escapeHtml(b.status || 'Confirmed')}</span>
-        </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
           <!-- Left details (8 cols) -->
@@ -255,6 +255,7 @@ if (user) {
     }
   }
 }
+})();
 </script>
 </body>
 </html>

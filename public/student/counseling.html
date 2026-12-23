@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Counselling - SlotHive</title>
+<title>Office Hours - SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -76,7 +76,7 @@ import { showToast } from '../shared/toast.js';
 const user = await guard('student');
 if (user) {
   mountSidebar('student');
-  await mountTopbar(user, { title: 'Counselling' });
+  await mountTopbar(user, { title: 'Office Hours' });
   const content = document.getElementById('page-content');
 
   const esc = escapeHtml;
@@ -85,7 +85,8 @@ if (user) {
     <!-- Top Header & Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-bord pb-4">
       <div>
-        <h1 class="text-lg font-semibold text-tx">Academic & Career Counselling</h1>
+        <h1 class="text-lg font-semibold text-tx">Office Hours</h1>
+        <p class="text-xs text-tx3 mt-0.5">Book 1-on-1 project or presentation feedback sessions with faculty.</p>
         <p class="text-xs text-tx3">Schedule 1-on-1 consultations with faculty mentors, track appointment statuses, and review action notes.</p>
       </div>
       <div class="flex items-center gap-2">
@@ -136,13 +137,10 @@ if (user) {
           <div>
             <label class="label">Topic Category</label>
             <select id="select-category" class="input">
-              <option value="Academic">Academic Guidance</option>
-              <option value="Career guidance">Career & Internship Guidance</option>
-              <option value="Project">Project / Thesis Discussion</option>
-              <option value="Assignment">Assignment Clarification</option>
-              <option value="Personal">Personal / Well-being</option>
-              <option value="General">General Inquiry</option>
-              <option value="Disciplinary">Disciplinary / Attendance</option>
+              <option value="Assignment">Presentation Feedback</option>
+              <option value="Project">Project Review</option>
+              <option value="General">Topic Discussion</option>
+              <option value="Academic">Course Help</option>
             </select>
           </div>
           <div>

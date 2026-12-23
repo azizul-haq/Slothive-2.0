@@ -1,9 +1,16 @@
 /* Hand-written component classes (dev fallback alongside the Tailwind CDN;
    swap for the compiled output.css + input.css's @layer components in
    production). */
-body { background:#FAFAFA; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color:#09090B; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+body { background:#F8F9FA; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color:#09090B; --tx:#09090B; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+body .text-tx3 { color:#52525B; }
+.text-tx { color: var(--tx); }
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-thumb{background:#D4D4D8;border-radius:8px}
+
+#sidebar-nav{scrollbar-width:thin;scrollbar-color:#3F3F46 transparent}
+#sidebar-nav::-webkit-scrollbar{width:6px;height:6px}
+#sidebar-nav::-webkit-scrollbar-thumb{background:#3F3F46;border-radius:3px}
+#sidebar-nav::-webkit-scrollbar-track{background:transparent}
 
 .card{background:#FFFFFF;border:1px solid #E4E4E7;border-radius:0.5rem;padding:1.25rem;box-shadow:0 1px 2px 0 rgba(0,0,0,.05)}
 .input{width:100%;min-height:2.25rem;background:#FFFFFF;border:1px solid #E4E4E7;border-radius:0.375rem;padding:0.5rem 0.75rem;font-size:0.875rem;line-height:1.25rem;color:#09090B;transition:border-color .15s, box-shadow .15s, background-color .15s}
@@ -16,8 +23,8 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:0.5rem;border-radius:0.375rem;padding:0.5rem 0.875rem;font-size:0.875rem;line-height:1.25rem;font-weight:500;cursor:pointer;border:1px solid transparent;transition:background-color .15s,border-color .15s,color .15s}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.btn-primary{background:#18181B;color:#fff}
-.btn-primary:hover{background:#27272A}
+.btn-primary{background:#10B981;color:#09090B;font-weight:500}
+.btn-primary:hover{background:#059669}
 .btn-secondary{background:#FFFFFF;color:#09090B;border-color:#E4E4E7}
 .btn-secondary:hover{background:#F4F4F5}
 .btn-danger{background:#FFFFFF;color:#DC2626;border:1px solid #FECACA}
@@ -42,11 +49,11 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .chip-accent{background:#F4F4F5;color:#18181B;border-color:#E4E4E7}
 .chip-neutral{background:#F4F4F5;color:#52525B;border-color:#E4E4E7}
 
-.navlink{display:flex;align-items:center;gap:.75rem;padding:.5rem 1rem;font-size:.875rem;color:#71717A;border-left:2px solid transparent;cursor:pointer;text-decoration:none;transition:.15s;margin:1px 0}
-.navlink:hover{background:#F4F4F5;color:#09090B}
-.navlink.active{background:#F4F4F5;color:#09090B;border-left-color:#18181B;font-weight:500}
+.navlink{display:flex;align-items:center;gap:.75rem;padding:.5rem 1rem;font-size:.875rem;color:#D4D4D8;border-radius:6px;cursor:pointer;text-decoration:none;transition:.15s;margin:0 10px}
+.navlink:hover{background:#27272A;color:#FFFFFF}
+.navlink.active{background:#10B981;color:#09090B;font-weight:600}
 
-.tab-btn{font-size:0.875rem;font-weight:500;color:#71717A;padding:8px 4px;border-bottom:2px solid transparent;transition:.15s;background:transparent;cursor:pointer}
+.tab-btn{font-size:0.875rem;font-weight:500;color:#52525B;padding:8px 4px;border-bottom:2px solid transparent;transition:.15s;background:transparent;cursor:pointer}
 .tab-btn:hover{color:#09090B}
 .tab-btn.active{color:#09090B;border-color:#18181B}
 
@@ -62,7 +69,80 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .slot-open:hover{background:#DCFCE7}
 
 table.data{width:100%}
-table.data th{font-size:12px;line-height:1rem;text-transform:uppercase;letter-spacing:.02em;color:#71717A;font-weight:500;text-align:left;padding:10px 12px;border-bottom:1px solid #E4E4E7;background:#FFFFFF}
-table.data td{font-size:14px;padding:12px;border-bottom:1px solid #E4E4E7;color:#09090B}
+table.data th{font-size:12px;line-height:1rem;color:#52525B;font-weight:600;text-align:left;padding:12px 16px;border-bottom:1px solid #E4E4E7;background:rgba(244,244,245,0.8)}
+table.data td{font-size:14px;padding:12px 16px;border-bottom:1px solid #F4F4F5;color:#09090B}
 table.data tr:hover td{background:#FAFAFA}
 table.data tr:last-child td{border-bottom:none}
+table.data tr:last-child td{border-bottom:none}
+
+/* Cross-document view transitions: smooth MPA navigation (no SPA router) */
+@view-transition {
+  navigation: auto;
+}
+#app-sidebar { view-transition-name: sidebar; }
+#page-content { view-transition-name: main; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(sidebar), ::view-transition-new(sidebar) { animation: none; }
+@keyframes sh-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sh-fade-out { from { opacity: 1; } to { opacity: 0; } }
+::view-transition-old(main) { animation: sh-fade-out 150ms ease both; }
+::view-transition-new(main) { animation: sh-fade-in 150ms ease both; }
+
+.sidebar-logo-mini { display: none; }
+
+/* Desktop sidebar collapse state (mini icon rail, >= 1024px) */
+@media (min-width: 1024px) {
+  html.sidebar-collapsed #app-sidebar {
+    width: 68px;
+    min-width: 68px;
+    box-sizing: border-box;
+    border-right: 1px solid #27272A;
+    overflow: hidden;
+    transition: width 200ms ease, min-width 200ms ease, border-color 200ms ease;
+  }
+  html.sidebar-collapsed .sidebar-logo-full,
+  html.sidebar-collapsed .sidebar-search-wrap,
+  html.sidebar-collapsed .sidebar-group-label,
+  html.sidebar-collapsed .sidebar-label,
+  html.sidebar-collapsed .sidebar-user-meta {
+    display: none;
+  }
+  html.sidebar-collapsed .sidebar-logo-mini {
+    display: block;
+    margin: 0 auto;
+  }
+  html.sidebar-collapsed .sidebar-brand {
+    justify-content: center;
+  }
+  html.sidebar-collapsed .navlink {
+    width: 42px;
+    height: 40px;
+    padding: 0;
+    margin: 4px auto;
+    justify-content: center;
+    border-radius: 8px;
+  }
+  html.sidebar-collapsed .navlink .ti {
+    font-size: 1.125rem;
+  }
+  html.sidebar-collapsed .navlink.active {
+    background: #10B981;
+    color: #09090B;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  html.sidebar-collapsed #sidebar-footer {
+    padding: 12px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  html.sidebar-collapsed #sidebar-footer > div {
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+  }
+}
+

@@ -24,7 +24,7 @@ import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar, updateTopbarAvatar } from '../shared/topbar.js';
 import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
-import { fileToUploadDataUrl } from '../shared/image-upload.js';
+
 
 const authUser = await guard('student');
 if (authUser) {
@@ -91,20 +91,6 @@ if (authUser) {
       </div>
     </div>
 
-    <!-- ID card -->
-    <div class="card">
-      <h2 class="text-sm font-semibold text-tx mb-4">Student ID card</h2>
-      <div id="id-card-preview" class="mb-3">
-        ${p.idCardUrl
- ? ((p.idCardUrl.endsWith('.pdf') || p.idCardExt === '.pdf')
- ? `<a href="${escapeHtml(p.idCardUrl)}" target="_blank" class="badge badge-ok"><i class="ti ti-file-text text-xs"></i> View uploaded ID card (PDF)</a>`
-              : `<img src="${escapeHtml(p.idCardUrl)}" alt="ID card" class="max-w-xs rounded-lg border border-bord" />`)
-          : `<p class="text-sm text-tx3">No ID card uploaded yet.</p>`}
-      </div>
-      <input id="idcard-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" />
-      <button id="upload-idcard-btn" class="btn btn-secondary text-xs"><i class="ti ti-upload"></i> ${p.idCardUrl ? 'Replace ID card' : 'Upload ID card'}</button>
-    </div>
-
     <!-- Stat cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="card text-center"><p class="text-xs text-tx3 mb-1">Bookings</p><p class="text-2xl font-semibold text-tx">${p.stats.bookings}</p></div>
@@ -154,27 +140,6 @@ if (authUser) {
       showToast(err.message, 'danger');
     } finally {
       photoInput.value = '';
-    }
-  });
-
-  const idcardInput = document.getElementById('idcard-input');
-  document.getElementById('upload-idcard-btn').addEventListener('click', () => idcardInput.click());
-  idcardInput.addEventListener('change', async () => {
-    const file = idcardInput.files[0];
-    if (!file) return;
-    try {
-      const dataUrl = await fileToUploadDataUrl(file, { maxDim: 1600 });
-      const { idCardUrl } = await api.post('/profile/id-card', { dataUrl });
-      const preview = document.getElementById('id-card-preview');
-      preview.innerHTML = idCardUrl.endsWith('.pdf')
- ? `<a href="${escapeHtml(idCardUrl)}" target="_blank" class="badge badge-ok"><i class="ti ti-file-text text-xs"></i> View uploaded ID card (PDF)</a>`
-        : `<img src="${escapeHtml(idCardUrl)}" alt="ID card" class="max-w-xs rounded-lg border border-bord" />`;
-      document.getElementById('upload-idcard-btn').innerHTML = `<i class="ti ti-upload"></i> Replace ID card`;
-      showToast('ID card uploaded.', 'ok');
-    } catch (err) {
-      showToast(err.message, 'danger');
-    } finally {
-      idcardInput.value = '';
     }
   });
 

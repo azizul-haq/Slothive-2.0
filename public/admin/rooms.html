@@ -24,6 +24,8 @@ import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
 import { api, escapeHtml } from '../shared/api.js';
 import { confirmDialog, showToast, openModal, renderPagination } from '../shared/ui.js';
+import { todayStr } from '../shared/dates.js';
+import { renderTodayAvailability } from '../shared/today-availability.js';
 
 const user = await guard('admin');
 if (user) {
@@ -57,6 +59,7 @@ if (user) {
         </button>
       </div>
     </div>
+    <div id="today-availability"></div>
 
     <!-- Main Navigation Tabs -->
     <div class="card p-4 space-y-4">
@@ -980,6 +983,10 @@ if (user) {
 
   // Initial load
   loadTeachers();
+  renderTodayAvailability({
+    containerId: 'today-availability',
+    endpoint: `/admin/rooms?from=${todayStr()}&to=${todayStr()}&limit=100`,
+  });
   if (urlParams.get('filter') === 'today' || urlParams.get('date') === 'today') {
     const todayStr = new Date().toISOString().split('T')[0];
     fromDate.value = todayStr;

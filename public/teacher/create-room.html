@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Create Room — SlotHive</title>
+<title>Schedule Presentation — SlotHive</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="../shared/tailwind-config.js"></script>
@@ -15,91 +15,138 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-2xl"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-5 w-full">
+    </main>
   </div>
 
 <script type="module">
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml } from '../shared/api.js';
+import { api, escapeHtml, SEMESTER_OPTIONS, EXAM_OPTIONS } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { mountSearchableSelect } from '../shared/searchable-select.js';
 import { todayStr } from '../shared/dates.js';
+import { renderTodayAvailability } from '../shared/today-availability.js';
 
 const user = await guard('teacher');
 if (user) {
   mountSidebar('teacher');
-  await mountTopbar(user, { title: 'Create Room' });
+  await mountTopbar(user, { title: 'Schedule Presentation' });
   const content = document.getElementById('page-content');
 
   const { courses: allCourses } = await api.get('/courses');
   const { catalog: allCatalogRooms } = await api.get('/rooms/catalog').catch(() => ({ catalog: [] }));
 
   content.innerHTML = `
-    <div class="card space-y-4">
-      <div>
-        <label class="label">Physical Room <span class="text-xs text-tx3 font-normal">(Select from University Catalog)</span></label>
-        <select id="catalog-room-select" class="input">
-          <option value="">-- Choose a physical presentation room --</option>
-          ${(allCatalogRooms || []).map((cat) => `
-            <option value="${cat.id}" data-name="${escapeHtml(cat.roomName)}" data-capacity="${cat.capacity}">
-              Room ${escapeHtml(cat.roomName)} (${escapeHtml(cat.building)}, ${escapeHtml(cat.floor)} · Cap: ${cat.capacity})
-            </option>
-          `).join('')}
-        </select>
-        <input type="hidden" id="room-number" />
+    <div class="space-y-5">
+
+      <!-- Page header -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4">
+        <div>
+          <div class="flex items-center gap-2 text-xs text-tx3">
+            <span>Workspace</span>
+            <i class="ti ti-chevron-right text-[10px] text-[#A1A1AA]"></i>
+            <span class="font-medium text-tx">Schedule Presentation</span>
+          </div>
+          <h1 class="text-2xl font-semibold text-tx">Schedule Presentation</h1>
+        </div>
       </div>
 
-      <div>
-        <label class="label">Course</label>
-        <div id="course-picker"></div>
-        <div id="add-course-form" class="hidden mt-3 p-3 rounded-lg border border-bord bg-s1 space-y-2">
-          <p class="text-sm font-medium text-tx">Add a new course</p>
-          <div class="grid grid-cols-2 gap-2">
-            <input id="ac-code" class="input" placeholder="Code e.g. CSE499" />
-            <input id="ac-dept" class="input" placeholder="Department e.g. CSE" />
-          </div>
-          <input id="ac-name" class="input" placeholder="Course name" />
-          <div class="flex gap-2">
-            <button id="ac-submit" class="btn btn-primary text-xs">Add course</button>
-            <button id="ac-cancel" class="btn btn-secondary text-xs">Cancel</button>
+      <!-- Today's Room Availability (full-width strip) -->
+      <div class="card">
+        <div id="today-availability"></div>
+      </div>
+
+      <!-- Create room form -->
+      <div class="bg-white border border-[#E4E4E7] rounded-lg p-6 space-y-6">
+
+        <!-- 1. Room & Course -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Room &amp; Course</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="label flex items-center gap-1">Room <span class="text-[#DC2626] font-bold">*</span></label>
+              <select id="catalog-room-select" class="input">
+                <option value="">Select a room</option>
+                ${(allCatalogRooms || []).map((cat) => `
+                  <option value="${cat.id}" data-name="${escapeHtml(cat.roomName)}" data-capacity="${cat.capacity}">
+                    Room ${escapeHtml(cat.roomName)} (${escapeHtml(cat.building)}, ${escapeHtml(cat.floor)} · Cap: ${cat.capacity})
+                  </option>
+                `).join('')}
+              </select>
+              <input type="hidden" id="room-number" />
+            </div>
+            <div>
+              <label class="label flex items-center gap-1">Course <span class="text-[#DC2626] font-bold">*</span></label>
+              <div id="course-picker"></div>
+              <div id="add-course-form" class="hidden mt-3 p-3 rounded-lg border border-bord bg-s1 space-y-2">
+                <p class="text-sm font-medium text-tx">Add a new course</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="ac-code" class="input" placeholder="Code e.g. CSE499" />
+                  <input id="ac-dept" class="input" placeholder="Department e.g. CSE" />
+                </div>
+                <input id="ac-name" class="input" placeholder="Course name" />
+                <div class="flex gap-2">
+                  <button id="ac-submit" class="btn btn-primary text-xs">Add course</button>
+                  <button id="ac-cancel" class="btn btn-secondary text-xs">Cancel</button>
+                </div>
+              </div>
+              <p id="add-hint" class="text-xs text-tx3 mt-1">${allCourses.length === 0 ? 'No courses yet — add one below.' : 'Can\'t find your course? <button type="button" id="add-course-btn" class="underline text-accent">Add a new course</button>'}</p>
+            </div>
           </div>
         </div>
-        <p id="add-hint" class="text-xs text-tx3 mt-1">${allCourses.length === 0 ? 'No courses yet — add one below.' : 'Can\'t find your course? <button type="button" id="add-course-btn" class="underline text-accent">Add a new course</button>'}</p>
-      </div>
 
-      <div><label class="label">Date</label><input id="session-date" type="date" min="${todayStr()}" class="input" /></div>
-
-      <div class="grid grid-cols-2 gap-4">
-        <div><label class="label">Start time</label><input id="start-time" type="time" class="input" /></div>
-        <div><label class="label">End time</label><input id="end-time" type="time" class="input" /></div>
-      </div>
-
-      <div>
-        <label class="label">Slot duration</label>
-        <div class="flex gap-2 mb-2">
-          <button type="button" data-dur="15" class="dur-btn btn btn-secondary text-xs">15 min</button>
-          <button type="button" data-dur="20" class="dur-btn btn btn-secondary text-xs">20 min</button>
-          <button type="button" data-dur="30" class="dur-btn btn btn-secondary text-xs">30 min</button>
+        <!-- 2. Date & Time -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Date &amp; Time</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div><label class="label flex items-center gap-1">Date <span class="text-[#DC2626] font-bold">*</span></label><input id="session-date" type="date" min="${todayStr()}" class="input" /></div>
+            <div><label class="label flex items-center gap-1">Start time <span class="text-[#DC2626] font-bold">*</span></label><input id="start-time" type="time" class="input" /></div>
+            <div><label class="label flex items-center gap-1">End time <span class="text-[#DC2626] font-bold">*</span></label><input id="end-time" type="time" class="input" /></div>
+          </div>
         </div>
-        <input id="duration-custom" type="number" min="10" class="input" placeholder="Custom (min 10 minutes)" />
+
+        <!-- 3. Slot Length & Deadline -->
+        <div class="space-y-4">
+          <h3 class="text-sm font-semibold text-tx tracking-tight uppercase letter-spacing-tighter">Slot Length &amp; Deadline</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="label flex items-center gap-1">Slot length <span class="text-[#DC2626] font-bold">*</span></label>
+              <div class="space-y-3">
+                <div class="flex items-center gap-3">
+                  <div class="flex gap-2 flex-wrap" id="duration-pills">
+                    <button type="button" data-dur="15" class="dur-btn btn btn-secondary text-xs">15 min</button>
+                    <button type="button" data-dur="20" class="dur-btn btn btn-secondary text-xs">20 min</button>
+                    <button type="button" data-dur="30" class="dur-btn btn btn-secondary text-xs">30 min</button>
+                  </div>
+                  <input id="duration-custom" type="number" min="10" class="input w-[160px]" placeholder="Custom (mins)" />
+                </div>
+              </div>
+            </div>
+            <div>
+              <label class="label">Submission deadline</label>
+              <input id="submission-deadline" type="datetime-local" class="input" />
+              <p class="text-xs text-[#52525B] mt-1">Optional — defaults to 3 days after the session</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="conflict-banner" class="hidden text-sm rounded-lg px-3 py-2"></div>
+        <div id="slot-remainder-warning" class="hidden text-xs rounded-lg px-3 py-2 bg-warn/15 text-warn border border-warn/30 flex items-center gap-1.5">
+          <i class="ti ti-alert-triangle shrink-0"></i>
+          <span id="slot-remainder-text"></span>
+        </div>
+
+        <div class="pt-4 border-t border-[#E4E4E7] flex items-center gap-3">
+          <button type="button" id="reset-btn" class="btn btn-secondary">Reset</button>
+          <button type="button" id="create-btn" class="btn btn-primary">Create Slots</button>
+        </div>
       </div>
 
-      <div>
-        <label class="label">Submission Deadline <span class="text-xs text-tx3 font-normal">(Default: 3 days after presentation date and end of slot)</span></label>
-        <input id="submission-deadline" type="datetime-local" class="input" />
-      </div>
-
-      <div id="conflict-banner" class="hidden text-sm rounded-lg px-3 py-2"></div>
-      <div id="slot-preview" class="text-sm text-tx3"></div>
-      <div id="slot-remainder-warning" class="hidden text-xs rounded-lg px-3 py-2 bg-warn/15 text-warn border border-warn/30 flex items-center gap-1.5">
-        <i class="ti ti-alert-triangle shrink-0"></i>
-        <span id="slot-remainder-text"></span>
-      </div>
-
-      <button id="create-btn" class="btn btn-primary w-full">Create room</button>
     </div>`;
+
+  renderTodayAvailability({ containerId: 'today-availability', endpoint: '/rooms', gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3' });
 
   let selectedDuration = null;
   let searchTimer = null;
@@ -169,15 +216,16 @@ if (user) {
     } catch (err) { showToast(err.message, 'danger'); }
   });
 
+  const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const fmt = (m) => {
+    const h = Math.floor(m / 60), mins = m % 60;
+    const period = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    return `${h12}:${String(mins).padStart(2, '0')} ${period}`;
+  };
+
   function generateSlotsPreview(start, end, duration) {
     if (!start || !end || !duration || duration < 10) return { slots: [], remainder: 0, lastSlotEnd: null, endFormatted: null };
-    const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-    const fmt = (m) => {
-      const h = Math.floor(m / 60), mins = m % 60;
-      const period = h >= 12 ? 'PM' : 'AM';
-      const h12 = h % 12 || 12;
-      return `${h12}:${String(mins).padStart(2, '0')} ${period}`;
-    };
     const startMin = toMin(start), endMin = toMin(end);
     if (endMin <= startMin) return { slots: [], remainder: 0, lastSlotEnd: null, endFormatted: null };
     const totalMinutes = endMin - startMin;
@@ -197,24 +245,15 @@ if (user) {
     const start = document.getElementById('start-time').value;
     const end = document.getElementById('end-time').value;
     const date = document.getElementById('session-date').value;
-    const preview = document.getElementById('slot-preview');
     const banner = document.getElementById('conflict-banner');
     const remainderWarn = document.getElementById('slot-remainder-warning');
     const remainderText = document.getElementById('slot-remainder-text');
 
-    if (selectedDuration && selectedDuration < 10) {
-      preview.innerHTML = `<span class="text-danger">Slot duration must be at least 10 minutes.</span>`;
-      if (remainderWarn) remainderWarn.classList.add('hidden');
-      return;
-    }
     const { slots, remainder, lastSlotEnd, endFormatted } = generateSlotsPreview(start, end, selectedDuration);
-    preview.innerHTML = slots.length
- ? `<strong class="text-tx">${slots.length} slots</strong> will be created: ${slots.join(', ')}`
-      : 'Fill in start time, end time and duration to preview slots.';
 
     if (remainder > 0 && slots.length >= 1) {
       if (remainderText) {
-        remainderText.textContent = `Note: The final ${remainder} minutes (${lastSlotEnd} – ${endFormatted}) are shorter than the ${selectedDuration}-minute slot duration and will not generate a slot.`;
+        remainderText.textContent = `The last ${remainder} minutes (${lastSlotEnd} – ${endFormatted}) are shorter than a ${selectedDuration}-minute slot and won't generate a slot.`;
       }
       if (remainderWarn) remainderWarn.classList.remove('hidden');
     } else {
@@ -272,6 +311,27 @@ if (user) {
 
   ['start-time', 'end-time', 'session-date'].forEach((id) =>
     document.getElementById(id).addEventListener('change', updatePreview));
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    document.getElementById('catalog-room-select').value = '';
+    document.getElementById('room-number').value = '';
+    picker.clear();
+    document.getElementById('add-course-form').classList.add('hidden');
+    document.getElementById('add-hint').classList.remove('hidden');
+    document.getElementById('ac-code').value = '';
+    document.getElementById('ac-name').value = '';
+    document.getElementById('ac-dept').value = '';
+    document.getElementById('session-date').value = todayStr();
+    document.getElementById('start-time').value = '';
+    document.getElementById('end-time').value = '';
+    document.getElementById('duration-custom').value = '';
+    selectedDuration = null;
+    document.querySelectorAll('.dur-btn').forEach((b) => b.classList.remove('bg-accent', 'text-white'));
+    document.getElementById('submission-deadline').value = '';
+    delete document.getElementById('submission-deadline').dataset.manual;
+    document.getElementById('conflict-banner').classList.add('hidden');
+    document.getElementById('slot-remainder-warning').classList.add('hidden');
+  });
 
   document.getElementById('create-btn').addEventListener('click', async () => {
     const catSelect = document.getElementById('catalog-room-select');
