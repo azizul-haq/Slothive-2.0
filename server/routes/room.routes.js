@@ -248,6 +248,91 @@ router.get('/api/rooms', handle(async (req, res) => {
   sendJson(res, 200, { rooms });
 }, 'Failed to load rooms.'));
 
+router.get('/api/rooms/live', handle(async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const { getDhakaDateAndTime } = require('../lib/deadline');
+  const { today } = getDhakaDateAndTime();
+  const t = new Date(today + 'T00:00:00');
+  t.setDate(t.getDate() + 1);
+  const tomorrow = fmtDate(t);
+
+  const sessions = await withConnection(async (conn) => {
+    let sql = `
+      SELECT r.room_id, r.room_number, r.session_date, r.semester, r.exam_type,
+             c.course_code, c.course_name
+        FROM rooms r
+        JOIN courses c ON c.course_id = r.course_id
+       WHERE r.status = 'active'
+         AND (r.presentation_mode = 'IN_PERSON' OR r.presentation_mode IS NULL)
+         AND r.session_date >= TO_DATE(:today, 'YYYY-MM-DD')
+         AND r.session_date <= TO_DATE(:tomorrow, 'YYYY-MM-DD')`;
+    const binds = { today, tomorrow };
+
+    if (req.user.role === 'teacher') { sql += ` AND r.teacher_id = :myId`; binds.myId = req.user.id; }
+    else if (req.user.role === 'student') {
+      sql += ` AND EXISTS (SELECT 1 FROM bookings b JOIN slots s ON s.slot_id = b.slot_id WHERE s.room_id = r.room_id AND b.student_id = :myId AND b.status IN ('confirmed','attended'))`;
+      binds.myId = req.user.id;
+    }
+    // admin: all
+
+    sql += ` ORDER BY r.session_date, r.room_id`;
+    const roomRes = await conn.execute(sql, binds);
+    const roomIds = roomRes.rows.map((r) => r.ROOM_ID);
+    if (roomIds.length === 0) return [];
+
+    const placeholders = roomIds.map((_, i) => `:id${i}`).join(',');
+    const slotBinds = {};
+    roomIds.forEach((id, i) => { slotBinds[`id${i}`] = id; });
+
+    const slotRes = await conn.execute(
+      `SELECT s.slot_id, s.room_id, s.start_time, s.end_time,
+              b.booking_id, b.student_id, u.full_name AS student_name
+         FROM slots s
+         LEFT JOIN bookings b ON b.slot_id = s.slot_id AND b.status IN ('confirmed','attended')
+         LEFT JOIN users u ON u.user_id = b.student_id
+        WHERE s.room_id IN (${placeholders})
+        ORDER BY s.room_id, s.start_time`,
+      slotBinds
+    );
+
+    const slotsByRoom = {};
+    for (const s of slotRes.rows) {
+      (slotsByRoom[s.ROOM_ID] ||= []).push(s);
+    }
+
+    return roomRes.rows.map((r) => {
+      const rawSlots = slotsByRoom[r.ROOM_ID] || [];
+      let idx = 0;
+      const slots = rawSlots.map((s) => {
+        idx += 1;
+        return {
+          slotId: s.SLOT_ID,
+          slotIndex: idx,
+          startTime: fmtTime(s.START_TIME),
+          endTime: fmtTime(s.END_TIME),
+          bookingId: s.BOOKING_ID || null,
+          studentId: s.STUDENT_ID || null,
+          studentName: s.STUDENT_NAME || null,
+          isMine: s.STUDENT_ID != null && Number(s.STUDENT_ID) === Number(req.user.id),
+        };
+      });
+      return {
+        roomId: r.ROOM_ID,
+        roomNumber: r.ROOM_NUMBER,
+        courseCode: r.COURSE_CODE,
+        courseName: r.COURSE_NAME,
+        semester: r.SEMESTER || null,
+        examType: r.EXAM_TYPE || null,
+        sessionDate: fmtDate(r.SESSION_DATE),
+        slots,
+      };
+    });
+  });
+
+  sendJson(res, 200, { serverNow: new Date().toISOString(), sessions });
+}, 'Failed to load live rooms.'));
+
+
 router.get('/api/rooms/catalog', handle(async (req, res) => {
   if (!requireAuth(req, res)) return;
   const rows = await withConnection((conn) =>
