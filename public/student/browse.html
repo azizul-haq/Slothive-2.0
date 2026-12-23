@@ -78,7 +78,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml, appendTermParams, getSelectedTerm } from '../shared/api.js';
+import { api, escapeHtml, appendTermParams, getSelectedTerm, setSelectedTerm } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { openBookingModal } from '../shared/modals.js';
 import { todayStr, dateStr } from '../shared/dates.js';
@@ -123,6 +123,7 @@ if (user) {
   let currentRooms = [];
   let bookedCourseCodes = new Set();
   let timerInterval = null;
+  let slotStatusInterval = null;
 
   const EXAM_LABEL = { MID: 'Mid', FINAL: 'Final' };
   function examLabel(v) { return v ? (EXAM_LABEL[v] || v) : '—'; }
@@ -131,6 +132,34 @@ if (user) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
     return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ' · ');
+  }
+  function parseSlotStartMs(room, slot) {
+    const dateStr = String(room.sessionDate || room.date || '');
+    const timeStr = slot.startTime != null ? slot.startTime : slot.start;
+    if (!dateStr || !timeStr) return NaN;
+    const t = String(timeStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(t)) {
+      const ms = new Date(t).getTime();
+      return Number.isFinite(ms) ? ms : NaN;
+    }
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    const y = m ? Number(m[1]) : new Date().getFullYear();
+    const mo = m ? Number(m[2]) - 1 : new Date().getMonth();
+    const day = m ? Number(m[3]) : new Date().getDate();
+    const hms = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(t);
+    if (!hms) return NaN;
+    let h = Number(hms[1]), mi = Number(hms[2]);
+    const ampm = /\s*(AM|PM)\b/i.exec(t);
+    if (ampm) {
+      const isPM = ampm[1].toUpperCase() === 'PM';
+      h = h === 12 ? (isPM ? 12 : 0) : isPM ? h + 12 : h;
+    }
+    return new Date(y, mo, day, h, mi, Number(hms[3] || 0)).getTime();
+  }
+  function isSlotStarted(room, slot) {
+    if (!room || !slot || slot.status === 'booked') return false;
+    const startMs = parseSlotStartMs(room, slot);
+    return Number.isFinite(startMs) && Date.now() >= startMs;
   }
   function modeChipHtml(r) {
     const isVideo = r.presentationMode === 'VIDEO_ONLY';
@@ -157,6 +186,7 @@ if (user) {
 
   async function loadRooms() {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    if (slotStatusInterval) { clearInterval(slotStatusInterval); slotStatusInterval = null; }
 
     const params = {};
     if (courseSelect.value) params.course = courseSelect.value;
@@ -257,6 +287,41 @@ if (user) {
     const list = document.getElementById('rooms-list');
     const today = todayStr();
 
+    function refreshSlotStates() {
+      document.querySelectorAll('#rooms-list [data-slot]').forEach((btn) => {
+        const room = currentRooms.find((r) => r.id === Number(btn.dataset.room));
+        const slot = room && room.slots.find((s) => s.id === Number(btn.dataset.slot));
+        if (!room || !slot || slot.status !== 'open') return;
+        const started = isSlotStarted(room, slot);
+        const closed = btn.classList.contains('slot-closed');
+        if (started && !closed) {
+          btn.classList.remove('slot-open');
+          btn.classList.add('slot-closed');
+          btn.disabled = true;
+          btn.textContent = 'Closed';
+        } else if (!started && closed) {
+          btn.classList.remove('slot-closed');
+          btn.classList.add('slot-open');
+          btn.disabled = false;
+          btn.textContent = `${escapeHtml(slot.start)}-${escapeHtml(slot.end)}`;
+        }
+      });
+      document.querySelectorAll('#rooms-list .open-count-badge').forEach((badge) => {
+        const room = currentRooms.find((r) => r.id === Number(badge.dataset.roomId));
+        if (!room || room.isMaintenance || room.isBlackout) return;
+        if (dateStr(room.date) < today) return;
+        const openCount = room.slots.filter((s) => s.status === 'open' && !isSlotStarted(room, s)).length;
+        badge.dataset.roomId = String(room.id);
+        if (openCount === 0) {
+          badge.className = 'chip chip-warn open-count-badge';
+          badge.textContent = 'Full';
+        } else {
+          badge.className = 'chip chip-ok open-count-badge';
+          badge.textContent = `${openCount} open`;
+        }
+      });
+    }
+
     if (rooms.length === 0) {
       list.innerHTML = `<div class="card text-center text-tx3 py-10">No open rooms match your filters.</div>`;
       return;
@@ -265,7 +330,7 @@ if (user) {
     list.innerHTML = rooms.map((r) => {
       const expired = dateStr(r.date) < today;
       const isVideoOnly = r.presentationMode === 'VIDEO_ONLY';
-      const openCount = r.slots.filter((s) => s.status === 'open').length;
+      const openCount = r.slots.filter((s) => s.status === 'open' && !isSlotStarted(r, s)).length;
       const alreadyBooked = bookedCourseCodes.has(r.course.code);
 
       let statusBadge = '';
@@ -280,7 +345,7 @@ if (user) {
       } else if (openCount === 0) {
         statusBadge = `<span class="chip chip-warn">Full</span>`;
       } else {
-        statusBadge = `<span class="chip chip-ok">${openCount} open</span>`;
+        statusBadge = `<span class="chip chip-ok open-count-badge" data-room-id="${r.id}">${openCount} open</span>`;
       }
 
       const isRoomBlocked = r.isMaintenance || r.isBlackout;
@@ -291,8 +356,11 @@ if (user) {
       } else {
         slotButtons = r.slots.map((s) => {
           const unavailable = isRoomBlocked || expired || alreadyBooked || s.status !== 'open';
-          const cls = unavailable ? 'slot-pill slot-booked' : 'slot-pill slot-open';
-          return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${unavailable ? 'disabled' : ''}>${escapeHtml(s.start)}-${escapeHtml(s.end)}</button>`;
+          const started = !unavailable && isSlotStarted(r, s);
+          const closed = unavailable || started;
+          const cls = closed ? 'slot-pill slot-closed' : 'slot-pill slot-open';
+          const label = started ? 'Closed' : `${escapeHtml(s.start)}-${escapeHtml(s.end)}`;
+          return `<button data-room="${r.id}" data-slot="${s.id}" class="${cls}" ${closed ? 'disabled' : ''}>${escapeHtml(label)}</button>`;
         }).join('');
       }
 
@@ -374,6 +442,10 @@ if (user) {
         } catch (err) { showToast(err.message, 'danger'); }
       });
     });
+
+    // Re-evaluate started/passed slot state every 30s so open slots turn
+    // closed automatically as their start time passes.
+    slotStatusInterval = setInterval(refreshSlotStates, 30000);
   }
 
   // Direct Video Submission Modal Logic (VIDEO_ONLY)

@@ -22,11 +22,13 @@ router.post('/api/bookings', handle(async (req, res) => {
     return sendError(res, 400, `Group bookings are capped at ${maxGroupSize} students including the leader.`);
   }
 
-  const booking = await withConnection(async (conn) => {
+  let booking;
+  try {
+    booking = await withConnection(async (conn) => {
     // Lock the slot row so two students can't book it simultaneously.
     const slotResult = await conn.execute(
       `SELECT s.slot_id, s.status, s.start_time, s.end_time, r.room_id, r.room_number, r.session_date, r.course_id, r.teacher_id,
-              r.is_maintenance, r.maintenance_note, c.course_name
+              r.semester, r.exam_type, r.is_maintenance, r.maintenance_note, c.course_name
          FROM slots s JOIN rooms r ON r.room_id = s.room_id
          JOIN courses c ON c.course_id = r.course_id
         WHERE s.slot_id = :slotId FOR UPDATE`,
@@ -68,6 +70,11 @@ router.post('/api/bookings', handle(async (req, res) => {
     }
 
     if (slot.STATUS !== 'open') throw httpError(409, 'This slot is no longer available.');
+
+    const { isPresentationStarted } = require('../lib/deadline');
+    if (isPresentationStarted(slot.SESSION_DATE, slot.START_TIME)) {
+      throw httpError(400, 'This slot has already started and can no longer be booked.');
+    }
 
     const { getDhakaDateAndTime } = require('../lib/deadline');
     const { today, nowTime } = getDhakaDateAndTime();
@@ -151,11 +158,11 @@ router.post('/api/bookings', handle(async (req, res) => {
     const allowRebook = getSetting('ALLOW_REBOOK_AFTER_CANCEL');
     const canRebookAfterCancel = allowRebook === undefined || allowRebook === 1 || allowRebook === '1';
 
-    const dupeBinds = { cid: slot.COURSE_ID };
+    const dupeBinds = { cid: slot.COURSE_ID, newSemester: slot.SEMESTER || '', newExamType: slot.EXAM_TYPE || '' };
     participantIds.forEach((id, i) => { dupeBinds[`pid${i}`] = id; });
     participantCodes.forEach((cd, i) => { dupeBinds[`pcd${i}`] = cd; });
 
-    let dupeCourseSql = `
+     let dupeCourseSql = `
       SELECT b.booking_id, b.student_id, b.status, bm.student_code AS member_code,
              u.full_name AS student_name, st.student_code AS leader_code
         FROM bookings b
@@ -165,11 +172,14 @@ router.post('/api/bookings', handle(async (req, res) => {
         JOIN students st ON st.student_id = u.user_id
    LEFT JOIN booking_members bm ON bm.booking_id = b.booking_id
        WHERE r2.course_id = :cid
+         AND NVL(UPPER(TRIM(r2.semester)), 'DEFAULT') = NVL(UPPER(TRIM(:newSemester)), 'DEFAULT')
+         AND NVL(UPPER(TRIM(r2.exam_type)), 'FINAL') = NVL(UPPER(TRIM(:newExamType)), 'FINAL')
+         AND r2.session_date >= TRUNC(SYSDATE)
          AND (
            b.student_id IN (${idPlaceholders})
            ${codePlaceholders ? `OR UPPER(bm.student_code) IN (${codePlaceholders})` : ''}
          )
-    `;
+     `;
     if (canRebookAfterCancel) {
       dupeCourseSql += ` AND b.status <> 'cancelled'`;
     }
@@ -339,7 +349,13 @@ router.post('/api/bookings', handle(async (req, res) => {
     });
     await conn.commit();
     return { id: bookingId, token };
-  });
+    });
+  } catch (err) {
+    if (err.status === 400 && err.message === 'This slot has already started and can no longer be booked.') {
+      return sendJson(res, 400, { error: err.message });
+    }
+    throw err;
+  }
 
   sendJson(res, 201, booking);
 }, 'Booking failed.'));

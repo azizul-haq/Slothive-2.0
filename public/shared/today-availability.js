@@ -118,8 +118,8 @@ export async function renderTodayAvailability(opts = {}) {
 
       const openSlot = slots.find((s) => s.status === 'open' && !s.isEnded);
       const nextSlot = slots.find((s) => {
-        const en = toMin(s.end);
-        return en !== null && !s.isEnded && en > now;
+        const st = toMin(s.start), en = toMin(s.end);
+        return st !== null && en !== null && !s.isEnded && st > now;
       }) || slots[0];
 
       let kind;
