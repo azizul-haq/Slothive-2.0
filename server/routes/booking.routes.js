@@ -8,7 +8,7 @@ const { bookingToken } = require('../lib/token');
 const { logActivity } = require('../lib/activityLog');
 const { notifyUser, notifyAdmins } = require('../lib/notify');
 const { getSetting } = require('../lib/settings');
-const { promoteNextWaitlistStudent } = require('../lib/scheduler');
+const { promoteNextWaitlistStudent, processAutoAbsent } = require('../lib/scheduler');
 
 router.post('/api/bookings', handle(async (req, res) => {
   if (!requireRole(req, res, ['student'])) return;
@@ -349,20 +349,35 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
   const { scope = 'active' } = req.query;
   const { getDhakaDateAndTime, deriveStatus, isDeadlinePassed, formatRemainingTime, getRemainingMs } = require('../lib/deadline');
   const { today, nowTime } = getDhakaDateAndTime();
+  const { semester: semesterFilter, exam_type: examTypeFilter } = req.query;
 
   const result = await withConnection(async (conn) => {
+    await processAutoAbsent(conn);
+
     const stRow = await conn.execute(
       `SELECT student_code FROM students WHERE student_id = :id`,
       { id: req.user.id }
     );
     const myCode = stRow.rows[0]?.STUDENT_CODE;
 
+    const filters = [];
+    const binds = { id: req.user.id, myCode: myCode || '' };
+    if (semesterFilter) {
+      filters.push(`AND r.semester = :semester`);
+      binds.semester = semesterFilter;
+    }
+    if (examTypeFilter) {
+      filters.push(`AND r.exam_type = :exam_type`);
+      binds.exam_type = examTypeFilter;
+    }
+
     const rows = await conn.execute(
       `SELECT b.booking_id, b.student_id AS leader_user_id, b.booking_type, b.topic, b.token, b.status, b.created_at,
               s.start_time, s.end_time, r.room_id, r.room_number, r.session_date, r.submission_deadline,
+              r.semester, r.exam_type, r.presentation_mode,
               c.course_id, c.course_name, c.course_code, r.teacher_id, u.full_name AS teacher_name,
               lu.full_name AS leader_name,
-              ps.submission_id, ps.is_draft, ps.video_link, ps.notes, ps.submitted_at, ps.updated_at,
+              ps.submission_id, ps.is_draft, COALESCE(ps.video_url, ps.video_link) AS video_url, ps.video_platform, ps.notes, ps.submitted_at, ps.updated_at,
               att.status AS attendance_status, att.marked_at AS attendance_marked_at
          FROM bookings b
          JOIN slots s ON s.slot_id = b.slot_id
@@ -379,8 +394,9 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
                SELECT bm.booking_id FROM booking_members bm WHERE bm.student_code = :myCode
              )
            )
-        ORDER BY r.session_date DESC, s.start_time DESC`,
-      { id: req.user.id, myCode: myCode || '' }
+         ${filters.join(' ')}
+         ORDER BY r.session_date DESC, s.start_time DESC`,
+      binds
     );
 
     const groupIds = rows.rows.filter((r) => r.BOOKING_TYPE === 'group').map((r) => r.BOOKING_ID);
@@ -409,12 +425,16 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
       const remainingMs = getRemainingMs(deadline);
       const mems = membersByBooking[r.BOOKING_ID] || [];
 
-      return {
+        return {
         id: r.BOOKING_ID,
         type: r.BOOKING_TYPE,
         topic: r.TOPIC,
         token: r.TOKEN,
         status: r.STATUS,
+        semester: r.SEMESTER,
+        examType: r.EXAM_TYPE,
+        presentationMode: r.PRESENTATION_MODE,
+        submissionDeadline: deadline ? new Date(deadline).toISOString() : null,
         attendanceStatus: r.ATTENDANCE_STATUS || (r.STATUS === 'no_show' ? 'absent' : (r.STATUS === 'attended' ? 'present' : null)),
         attendanceMarkedAt: r.ATTENDANCE_MARKED_AT ? new Date(r.ATTENDANCE_MARKED_AT).toISOString() : null,
         date: bDate,
@@ -441,7 +461,8 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
         submissionStatus: subStatus,
         submissionId: r.SUBMISSION_ID || null,
         isDraft: r.IS_DRAFT === 1,
-        videoLink: r.VIDEO_LINK || '',
+        videoUrl: r.VIDEO_URL || '',
+        videoPlatform: r.VIDEO_PLATFORM || '',
         notes: r.NOTES || '',
         submittedAt: r.SUBMITTED_AT ? new Date(r.SUBMITTED_AT).toISOString() : null,
         updatedAt: r.UPDATED_AT ? new Date(r.UPDATED_AT).toISOString() : null,

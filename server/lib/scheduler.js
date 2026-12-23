@@ -677,6 +677,39 @@ async function processFollowUpNotifications(conn) {
 }
 
 /**
+ * Auto-Absent: for confirmed/active bookings whose room submission_deadline < NOW
+ * and with NO submission, upsert attendance status to 'absent'.
+ */
+async function processAutoAbsent(conn) {
+  const res = await conn.execute(
+    `SELECT b.booking_id
+       FROM bookings b
+       JOIN slots s ON s.slot_id = b.slot_id
+       JOIN rooms r ON r.room_id = s.room_id
+  LEFT JOIN presentation_submissions ps ON ps.booking_id = b.booking_id
+      WHERE b.status IN ('confirmed', 'attended')
+        AND r.submission_deadline IS NOT NULL
+        AND r.submission_deadline < SYSTIMESTAMP
+        AND ps.submission_id IS NULL`
+  );
+  for (const row of res.rows) {
+    const bid = row.BOOKING_ID;
+    const att = await conn.execute(`SELECT attendance_id FROM attendance WHERE booking_id = :id`, { id: bid });
+    if (att.rows.length > 0) {
+      await conn.execute(
+        `UPDATE attendance SET status = 'absent', marked_at = SYSTIMESTAMP WHERE booking_id = :id`,
+        { id: bid }
+      );
+    } else {
+      await conn.execute(
+        `INSERT INTO attendance (booking_id, status, marked_by, marked_at) VALUES (:id, 'absent', NULL, SYSTIMESTAMP)`,
+        { id: bid }
+      );
+    }
+  }
+}
+
+/**
  * Single scheduler execution tick with in-process overlap guard.
  * Each job is isolated in try/catch so one job failure never kills the scheduler.
  */
@@ -715,6 +748,12 @@ async function tick() {
         console.error('[Scheduler: Follow-up Alerts]', e.message);
       }
 
+      try {
+        await processAutoAbsent(conn);
+      } catch (e) {
+        console.error('[Scheduler: Auto-Absent]', e.message);
+      }
+
       await conn.commit();
     });
   } catch (err) {
@@ -746,6 +785,7 @@ module.exports = {
   tick,
   hasReminder,
   logReminder,
+  processAutoAbsent,
   processWaitlistExpiries,
   processPresentationReminders,
   processDeadlineWarnings,
