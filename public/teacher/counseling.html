@@ -121,7 +121,7 @@ if (user) {
     <div class="flex flex-wrap items-center justify-between gap-4 border-b border-bord pb-4">
       <div>
         <h1 class="text-lg font-semibold text-tx">Office Hours</h1>
-        <p class="text-xs text-tx3 mt-0.5">Manage 1-on-1 project or presentation feedback sessions with students.</p>
+        <p class="text-xs text-tx3 mt-0.5">Manage 1-on-1 project or presentation sessions with students.</p>
         <p class="text-xs text-tx3">Manage incoming consultation requests, set weekly availability hours, track structured notes, and resolve follow-ups.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -141,10 +141,6 @@ if (user) {
         <button id="tab-direct-log" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
           <i class="ti ti-edit text-sm"></i>
           <span>Log Direct Session</span>
-        </button>
-        <button id="tab-feedback" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium border bg-s2 text-tx2 border-bord hover:text-tx flex items-center gap-1.5">
-          <i class="ti ti-star text-sm text-amber-500"></i>
-          <span>Student Feedback</span>
         </button>
       </div>
     </div>
@@ -366,29 +362,6 @@ if (user) {
         </div>
       </div>
       <button id="btn-create-direct-session" class="btn btn-primary w-full text-xs py-2.5">Create & Finalize Session</button>
-    </div>
-
-    <!-- VIEW 5: Anonymous Student Feedback -->
-    <div id="view-feedback" class="space-y-6 hidden">
-      <div class="card space-y-4">
-        <div class="flex items-center justify-between border-b border-bord pb-3">
-          <div>
-            <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
-              <i class="ti ti-star text-amber-500"></i>
-              <span>Anonymous Student Feedback</span>
-            </h2>
-            <p class="text-xs text-tx3 mt-0.5">Aggregated student evaluation scores and feedback comments. Student identities are strictly anonymized.</p>
-          </div>
-          <button id="btn-refresh-feedback" class="btn btn-secondary text-xs px-2.5 py-1 flex items-center gap-1">
-            <i class="ti ti-refresh text-xs"></i>
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        <div id="feedback-content-area" class="space-y-4">
-          <div class="text-xs text-tx3 py-8 text-center">Loading feedback...</div>
-        </div>
-      </div>
     </div>
   `;
 
@@ -865,7 +838,6 @@ if (user) {
     followups: { btn: document.getElementById('tab-followups'), view: document.getElementById('view-followups') },
     availability: { btn: document.getElementById('tab-availability'), view: document.getElementById('view-availability') },
     direct: { btn: document.getElementById('tab-direct-log'), view: document.getElementById('view-direct-log') },
-    feedback: { btn: document.getElementById('tab-feedback'), view: document.getElementById('view-feedback') },
   };
 
   Object.entries(tabs).forEach(([key, { btn, view }]) => {
@@ -880,86 +852,8 @@ if (user) {
       if (key === 'requests') loadSessions();
       if (key === 'followups') loadFollowups();
       if (key === 'availability') loadAvailability();
-      if (key === 'feedback') loadTeacherFeedback();
     });
   });
-
-  document.getElementById('btn-refresh-feedback')?.addEventListener('click', loadTeacherFeedback);
-
-  async function loadTeacherFeedback() {
-    const area = document.getElementById('feedback-content-area');
-    area.innerHTML = '<div class="text-xs text-tx3 py-8 text-center"><i class="ti ti-loader animate-spin text-sm"></i> Loading feedback...</div>';
-    try {
-      const res = await api.get('/teacher/counseling/feedback');
-      if (!res.thresholdMet) {
-        area.innerHTML = `
-          <div class="p-6 bg-s2 rounded-lg border border-bord text-center space-y-2">
-            <i class="ti ti-shield-lock text-3xl text-primary inline-block"></i>
-            <h3 class="text-sm font-semibold text-tx">Privacy Protection Threshold Active</h3>
-            <p class="text-xs text-tx3 max-w-md mx-auto">${esc(res.message || 'Minimum 3 student responses required to view aggregate ratings and student comments.')}</p>
-            <span class="inline-block mt-2 px-2.5 py-1 rounded-full text-xs tabular-nums bg-primary/10 text-primary border border-primary/20">
-              Total Responses: ${res.totalResponses || 0} / 3 Required
-            </span>
-          </div>
-        `;
-        return;
-      }
-
-      const agg = res.aggregates || {};
-      const comments = res.comments || [];
-
-      area.innerHTML = `
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
-            <div class="text-[10px] text-tx3 uppercase font-medium">Overall Rating</div>
-            <div class="text-xl font-bold text-amber-500 mt-1 flex items-center justify-center gap-1">
-              <i class="ti ti-star"></i> ${agg.avgRating || '-'}
-            </div>
-            <div class="text-[10px] text-tx3 mt-0.5">${res.totalResponses} ratings</div>
-          </div>
-          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
-            <div class="text-[10px] text-tx3 uppercase font-medium">Helpfulness</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgHelpfulness || '-'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
-          </div>
-          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
-            <div class="text-[10px] text-tx3 uppercase font-medium">Clarity</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgClarity || '-'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
-          </div>
-          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
-            <div class="text-[10px] text-tx3 uppercase font-medium">Punctuality</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgPunctuality || '-'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
-          </div>
-          <div class="p-3 bg-s2 rounded-lg border border-bord text-center">
-            <div class="text-[10px] text-tx3 uppercase font-medium">Satisfaction</div>
-            <div class="text-xl font-bold text-tx mt-1">${agg.avgOverall || '-'}</div>
-            <div class="text-[10px] text-tx3 mt-0.5">Scale 1-5</div>
-          </div>
-        </div>
-
-        <div class="space-y-3 pt-2">
-          <h3 class="text-xs font-semibold text-tx uppercase tracking-wider text-tx3">Anonymous Student Remarks (${comments.length})</h3>
-          ${comments.length === 0 ? '<p class="text-xs text-tx3 italic">No written comments provided.</p>' : `
-            <div class="space-y-2">
-              ${comments.map((c) => `
-                <div class="p-3 bg-s2 rounded-lg border border-bord text-xs space-y-1">
-                  <div class="flex items-center justify-between text-tx3 text-[11px]">
-                    <span class="flex items-center gap-1 text-amber-500 font-semibold"><i class="ti ti-star"></i> ${c.rating || 5} Stars</span>
-                    <span class="tabular-nums">${c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}</span>
-                  </div>
-                  <p class="text-tx2 whitespace-pre-wrap">${esc(c.comment)}</p>
-                </div>
-              `).join('')}
-            </div>
-          `}
-        </div>
-      `;
-    } catch (err) {
-      area.innerHTML = `<div class="p-6 text-center text-rose-500 text-xs">Failed to load feedback: ${esc(err.message)}</div>`;
-    }
-  }
 
   // Modals Wiring
   document.getElementById('close-complete-modal').addEventListener('click', () => document.getElementById('complete-modal').classList.add('hidden'));

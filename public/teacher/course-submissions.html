@@ -866,20 +866,10 @@ if (user) {
                   <span class="text-tx3 text-xs tabular-nums">/ ${c.maxScore}</span>
                 </div>
               </div>
-              <input type="text" data-cid="${c.criterionId}"
-                     value="${escapeHtml(c.feedback || '')}"
-                     placeholder="Criterion-specific feedback (optional)"
-                     class="grade-crit-fb w-full bg-s1/60 border border-bord/60 rounded p-1.5 text-tx text-[11px] focus:outline-none focus:border-accent2">
-            </div>
-          `).join('')}
-        </div>
-
-        <div class="space-y-1.5 pt-2">
-          <label class="block text-xs font-medium text-tx">Overall Teacher Feedback</label>
-          <textarea id="grade-overall-feedback" rows="3" placeholder="General remarks, strengths, and areas for improvement..."
-                    class="w-full bg-s2 border border-bord rounded-lg p-2.5 text-tx text-xs focus:outline-none focus:border-accent2">${escapeHtml(evalData.overallFeedback || '')}</textarea>
-        </div>
-      `;
+             </div>
+           `).join('')}
+         </div>
+       `;
 
       gradeModalBody.querySelectorAll('.grade-crit-score').forEach((inp) => {
         inp.addEventListener('input', updateGradeCalculatedTotal);
@@ -898,35 +888,30 @@ if (user) {
   async function submitGrading(status) {
     if (!currentGradeBookingId) return;
 
-    const scores = [];
-    const scoreInputs = gradeModalBody.querySelectorAll('.grade-crit-score');
-    for (const inp of scoreInputs) {
-      const cid = Number(inp.dataset.cid);
-      const max = Number(inp.dataset.max);
-      const val = inp.value.trim();
-      if (val === '' && status === 'published') {
-        return showToast(`Please enter a score for all criteria before publishing.`, 'warn');
-      }
-      const numVal = Number(val) || 0;
-      if (numVal < 0 || numVal > max) {
-        return showToast(`Score must be between 0 and ${max}.`, 'warn');
-      }
-      const fbInput = gradeModalBody.querySelector(`.grade-crit-fb[data-cid="${cid}"]`);
-      scores.push({
-        criterionId: cid,
-        score: numVal,
-        feedback: fbInput ? fbInput.value.trim() : '',
-      });
-    }
+       const scores = [];
+       const scoreInputs = gradeModalBody.querySelectorAll('.grade-crit-score');
+       for (const inp of scoreInputs) {
+         const cid = Number(inp.dataset.cid);
+         const max = Number(inp.dataset.max);
+         const val = inp.value.trim();
+         if (val === '' && status === 'published') {
+           return showToast(`Please enter a score for all criteria before publishing.`, 'warn');
+         }
+         const numVal = Number(val) || 0;
+         if (numVal < 0 || numVal > max) {
+           return showToast(`Score must be between 0 and ${max}.`, 'warn');
+         }
+         scores.push({
+           criterionId: cid,
+           score: numVal,
+         });
+       }
 
-    const overallFeedback = document.getElementById('grade-overall-feedback')?.value.trim() || '';
-
-    try {
-      await api.post(`/submissions/booking/${currentGradeBookingId}/rubric-evaluation`, {
-        status,
-        criteriaScores: scores,
-        overallFeedback,
-      });
+       try {
+         await api.post(`/submissions/booking/${currentGradeBookingId}/rubric-evaluation`, {
+           status,
+           criteriaScores: scores,
+         });
       showToast(status === 'published' ? 'Marks published to student!' : 'Evaluation saved as draft!', 'ok');
       gradeModal.classList.add('hidden');
       loadData();
