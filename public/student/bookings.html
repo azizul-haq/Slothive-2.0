@@ -121,7 +121,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml } from '../shared/api.js';
+import { api, escapeHtml, appendTermParams, getSelectedTerm } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { openTokenModal } from '../shared/modals.js';
 
@@ -154,7 +154,7 @@ if (user) {
   const ATT_BADGE = {
     present: 'badge-ok',
     late: 'badge-warn',
-    absent: 'badge-danger',
+    absent: 'badge-rose',
     excused: 'badge-neutral',
   };
 
@@ -163,6 +163,27 @@ if (user) {
     'Not Submitted': 'badge-warn',
     'Missed': 'badge-danger',
   };
+
+  const EXAM_LABEL = { MID: 'Mid', FINAL: 'Final' };
+  function examLabel(v) { return v ? (EXAM_LABEL[v] || v) : '—'; }
+  function fmtDue(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ' · ');
+  }
+  function dueChipHtml(b) {
+    if (!b.submissionDeadline) return `<span class="chip chip-neutral text-[10px]">Due: —</span>`;
+    const dl = new Date(b.submissionDeadline);
+    if (isNaN(dl.getTime())) return `<span class="chip chip-neutral text-[10px]">Due: —</span>`;
+    const left = dl.getTime() - Date.now();
+    const label = fmtDue(b.submissionDeadline);
+    let cls;
+    if (left <= 0) cls = 'chip-rose';
+    else if (left < 24 * 60 * 60 * 1000) cls = 'chip-warn';
+    else cls = 'chip-ok';
+    return `<span class="chip ${cls} text-[10px]">${escapeHtml(label)}</span>`;
+  }
 
   const { profile } = await api.get('/profile/me').catch(() => ({ profile: {} }));
   const studentInfo = { fullName: profile.fullName, studentCode: profile.studentCode };
@@ -174,10 +195,28 @@ if (user) {
     if (offerTimer) { clearInterval(offerTimer); offerTimer = null; }
 
     const [{ bookings }, { waitlist }] = await Promise.all([
-      api.get('/bookings/mine?scope=active'),
+      api.get(appendTermParams('/bookings/mine?scope=active')),
       api.get('/waitlist/mine').catch(() => ({ waitlist: [] })),
     ]);
-    currentBookings = bookings || [];
+    const rawBookings = bookings || [];
+    const sel = getSelectedTerm();
+    currentBookings = (sel.semester || sel.examType)
+      ? rawBookings.filter((b) => (!sel.semester || b.semester === sel.semester) && (!sel.examType || b.examType === sel.examType))
+      : rawBookings;
+
+    const marksMap = new Map();
+    try {
+      const { presentations } = await api.get('/api/student/presentations').catch(() => ({ presentations: [] }));
+      for (const p of presentations || []) marksMap.set(p.bookingId, p);
+    } catch { /* non-fatal */ }
+
+    function marksCell(b) {
+      const m = marksMap.get(b.id);
+      if (!m || m.marks == null) return '<span class="text-tx3 text-xs">—</span>';
+      return `<div class="font-semibold text-tx">${m.marks}${m.marks_status ? ` <span class="text-tx3 text-xs">· ${escapeHtml(m.marks_status)}</span>` : ''}</div>`;
+    }
+
+    // Urgent offer banner
 
     // Urgent offer banner
     const bannerSlot = document.getElementById('waitlist-banner-slot');
@@ -268,6 +307,7 @@ if (user) {
             <th class="py-2.5 pr-4">Type</th>
             <th class="py-2.5 pr-4">Booking</th>
             <th class="py-2.5 pr-4">Submission</th>
+            <th class="py-2.5 pr-4 text-right">Marks</th>
             <th class="py-2.5 pr-4 text-right">Actions</th>
           </tr>
         </thead>
@@ -281,6 +321,11 @@ if (user) {
                 <td class="py-3 pr-4">
                   <div class="font-medium text-tx">${escapeHtml(b.courseName)}</div>
                   <div class="text-xs text-tx3 tabular-nums">${escapeHtml(b.courseCode)} · ${escapeHtml(b.teacherName)}</div>
+                  <div class="flex flex-wrap items-center gap-2 mt-2">
+                    <span class="chip chip-neutral text-[10px]">${escapeHtml(b.semester || '—')} · ${escapeHtml(examLabel(b.examType))}</span>
+                    ${b.presentationMode === 'VIDEO_ONLY' ? '<span class="chip chip-accent text-[10px]">Video</span>' : '<span class="chip chip-ok text-[10px]">In-Person</span>'}
+                    ${dueChipHtml(b)}
+                  </div>
                 </td>
                 <td class="py-3 pr-4 text-tx2 text-xs">
                   <div class="font-medium text-tx">Room ${escapeHtml(b.roomNumber)}</div>
@@ -303,13 +348,16 @@ if (user) {
                       <span class="badge ${ATT_BADGE[b.attendanceStatus] || 'badge-neutral'} text-[10px] uppercase font-bold tracking-wider">
                         <i class="ti ti-check text-xs"></i> ${escapeHtml(b.attendanceStatus)}
                       </span>
-                    ` : ''}
+                    ` : `
+                      <span class="badge badge-neutral text-[10px] uppercase font-bold tracking-wider"><i class="ti ti-clock text-xs"></i> Pending</span>
+                    `}
                   </div>
                 </td>
                 <td class="py-3 pr-4">
                   <span class="badge ${SUB_BADGES[b.submissionStatus] || 'badge-neutral'}">${escapeHtml(b.submissionStatus)}</span>
                   ${b.isDraft ? '<span class="badge badge-neutral ml-1 text-[10px]">Draft</span>' : ''}
                 </td>
+                <td class="py-3 pr-4 text-right">${marksCell(b)}</td>
                 <td class="py-3 pr-4 text-right">
                   <div class="flex items-center justify-end gap-1.5">
                     <button data-id="${b.id}" class="view-token btn btn-ghost text-xs py-1 px-2.5" title="View Booking Pass">
@@ -373,6 +421,8 @@ if (user) {
     wrap.querySelectorAll('[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => openViewModal(btn.dataset.view));
     });
+
+    window.addEventListener('slothive:term-change', load);
   }
 
   // Submit Modal Logic
@@ -525,21 +575,21 @@ if (user) {
           <div class="flex items-center gap-1.5 font-semibold text-amber-400">
             <i class="ti ti-rotate-clockwise-2"></i> Revision Requested by Teacher
           </div>
-          <p class="text-tx2 text-xs">${s.revisionInstructions ? `"${s.revisionInstructions}"` : 'Please review teacher feedback and resubmit deliverables.'}</p>
+          <p class="text-tx2 text-xs">${s.revisionInstructions ? `"${s.revisionInstructions}"` : 'Please review the revision instructions and resubmit your deliverables.'}</p>
         `;
         document.getElementById('submit-btn').disabled = false;
         document.getElementById('submit-btn').textContent = 'Resubmit Deliverables';
         document.getElementById('save-draft-btn').disabled = false;
       } else if (st.isDeadlinePassed) {
-        deadlineNotice.className = 'flex items-center justify-between p-3 rounded-lg border border-danger/40 bg-danger/10 text-danger text-xs';
-        deadlineNotice.innerHTML = `<span><i class="ti ti-lock"></i> Deadline has passed. Submissions are locked.</span>`;
-        document.getElementById('submit-btn').disabled = true;
-        document.getElementById('save-draft-btn').disabled = true;
+        deadlineNotice.className = 'flex items-center justify-between p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-700 text-xs';
+        deadlineNotice.innerHTML = `<span class="flex items-center gap-1.5 font-medium"><i class="ti ti-alert-circle"></i> Deadline passed — submitting now will mark you Late</span><span class="text-tx3">Due: ${b.deadline ? fmtDue(b.deadline) : 'N/A'}</span>`;
+        document.getElementById('submit-btn').disabled = false;
+        document.getElementById('save-draft-btn').disabled = false;
       } else {
-        deadlineNotice.className = 'flex items-center justify-between p-3 rounded-lg border border-accent/40 bg-accent/10 text-accent2 text-xs';
+        deadlineNotice.className = 'flex items-center justify-between p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 text-xs';
         deadlineNotice.innerHTML = `
-          <span class="flex items-center gap-1.5 font-medium"><i class="ti ti-clock"></i> Submission Open · ${st.remainingFormatted}</span>
-          <span class="text-tx3">Deadline: ${b.deadline ? new Date(b.deadline).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'N/A'}</span>
+          <span class="flex items-center gap-1.5 font-medium"><i class="ti ti-check-circle"></i> Submitting now will mark you Present (On Time)</span>
+          <span class="text-tx3">Due: ${b.deadline ? fmtDue(b.deadline) : 'N/A'}</span>
         `;
         document.getElementById('submit-btn').disabled = false;
         document.getElementById('save-draft-btn').disabled = false;
@@ -700,20 +750,11 @@ if (user) {
           ${evalRes.evaluation && evalRes.evaluation.length > 0 ? `
             <div class="divide-y divide-bord/40 text-xs">
               ${evalRes.evaluation.map(c => `
-                <div class="py-2 flex items-start justify-between gap-3">
-                  <div>
+                  <div class="py-2 flex items-start justify-between gap-3">
                     <div class="font-medium text-tx">${c.title}</div>
-                    ${c.feedback ? `<div class="text-tx3 italic mt-0.5">"${c.feedback}"</div>` : ''}
+                    <span class="tabular-nums font-semibold text-ok shrink-0">${c.awardedScore !== null ? c.awardedScore : '-'} / ${c.maxScore}</span>
                   </div>
-                  <span class="tabular-nums font-semibold text-ok shrink-0">${c.awardedScore !== null ? c.awardedScore : '-'} / ${c.maxScore}</span>
-                </div>
               `).join('')}
-            </div>
-          ` : ''}
-          ${evalRes.overallFeedback ? `
-            <div class="pt-2 border-t border-bord/40 text-xs">
-              <span class="text-tx3 block font-medium mb-1">Teacher Feedback:</span>
-              <div class="text-tx2 italic bg-s2/60 p-2.5 rounded-lg border border-bord/50">${evalRes.overallFeedback}</div>
             </div>
           ` : ''}
         `;

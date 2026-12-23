@@ -22,7 +22,7 @@
 import { guard } from "../shared/auth-guard.js";
 import { mountSidebar } from "../shared/sidebar.js";
 import { mountTopbar } from "../shared/topbar.js";
-import { api } from "../shared/api.js";
+import { api, appendTermParams, getSelectedTerm } from "../shared/api.js";
 import { openTokenModal, generateBookingPassPng } from "../shared/modals.js";
 
 
@@ -33,8 +33,8 @@ if (user) {
   const content = document.getElementById("page-content");
 
   const [bookingsRes, roomsRes, notifRes, counselingRes, timelineRes, followupsRes] = await Promise.all([
-    api.get("/bookings/mine").catch(() => ({ bookings: [] })),
-    api.get("/rooms").catch(() => ({ rooms: [] })),
+    api.get(appendTermParams("/bookings/mine")).catch(() => ({ bookings: [] })),
+    api.get(appendTermParams("/rooms")).catch(() => ({ rooms: [] })),
     api.get("/notifications").catch(() => ({ notifications: [] })),
     api.get("/counseling/threads").catch(() => ({ threads: [] })),
     api.get("/student/timeline").catch(() => ({ events: [] })),
@@ -62,8 +62,24 @@ if (user) {
   const studentName = user.fullName || "Student";
   const studentCode = user.studentCode || "212010096";
   const esc = (value) => (value == null ? "" : String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
-  const batch = user.batch || "55";
-  const department = user.department || "Computer Science & Engineering";
+  const EXAM_LABEL = { MID: "Mid", FINAL: "Final" };
+  function examLabel2(v) { return v ? (EXAM_LABEL[v] || v) : "—"; }
+  function fmtDue2(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(", ", " · ");
+  }
+  function dueBadgeCls(iso) {
+    if (!iso) return "badge-neutral";
+    const left = new Date(iso).getTime() - Date.now();
+    if (left <= 0) return "badge bg-rose-50 text-rose-900 border-rose-200";
+    if (left < 24 * 60 * 60 * 1000) return "badge bg-amber-50 text-amber-900 border-amber-200";
+    return "badge-ok";
+  }
+const batch = user.batch || "55";
+const department = user.department || "Computer Science & Engineering";
+const sel = getSelectedTerm();
 
   content.innerHTML = `
 
@@ -122,6 +138,9 @@ if (user) {
             </div>
             ${nextConfirmed ? `
               <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span class="badge bg-s2 text-tx2 border border-bord/60 text-[10px] px-2.5 py-0.5">${esc(nextConfirmed.semester || "—")} · ${esc(examLabel2(nextConfirmed.examType))}</span>
+                <span class="badge ${nextConfirmed.presentationMode === "VIDEO_ONLY" ? "bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7]" : "badge-ok"} text-[10px] px-2.5 py-0.5">${nextConfirmed.presentationMode === "VIDEO_ONLY" ? "Video" : "In-Person"}</span>
+                ${nextConfirmed.submissionDeadline ? `<span class="badge ${dueBadgeCls(nextConfirmed.submissionDeadline)} text-[10px] px-2.5 py-0.5">Due: ${esc(fmtDue2(nextConfirmed.submissionDeadline))}</span>` : ""}
                 <button id="hero-view-pass" class="btn btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5">
                   <i class="ti ti-id"></i> View QR Pass
                 </button>
@@ -258,7 +277,7 @@ if (user) {
             </div>
             <div>
               <h3 class="text-sm font-semibold text-tx">Counselling & Advice</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">1-on-1 teacher appointments and shared academic feedback.</p>
+              <p class="text-xs text-tx3 mt-1 leading-relaxed">1-on-1 teacher appointments and academic advice.</p>
             </div>
           </div>
           <a href="counseling.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#38bdf8] hover:bg-[#38bdf8]/10 border-[#38bdf8]/30">
@@ -278,7 +297,7 @@ if (user) {
             </div>
             <div>
               <h3 class="text-sm font-semibold text-tx">Rubrics & Marks</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">View published scores, criteria breakdown, and feedback.</p>
+              <p class="text-xs text-tx3 mt-1 leading-relaxed">View published scores and criteria breakdown.</p>
             </div>
           </div>
           <a href="history.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#14b8a6] hover:bg-[#14b8a6]/10 border-[#14b8a6]/30">
@@ -329,7 +348,7 @@ if (user) {
                 <i class="ti ti-checklist mr-1"></i> Follow-ups ${overdueFollowups > 0 ? `<span class="badge badge-danger text-[9px] ml-1">${overdueFollowups}</span>` : ''}
               </button>
             </div>
-            <span class="text-[11px] text-tx3 tabular-nums hidden sm:inline">Spring 2026</span>
+            <span class="text-[11px] text-tx3 tabular-nums hidden sm:inline">${esc(sel.semester || "Spring 2026")}</span>
           </div>
 
           <!-- Tab Content 1: Active Presentation Breakdown -->
@@ -559,6 +578,8 @@ if (user) {
     if (!nextConfirmed) return;
     generateBookingPassPng(nextConfirmed, { fullName: studentName, studentCode });
   });
+
+  window.addEventListener("slothive:term-change", () => location.reload());
 }
 </script>
 </body>
