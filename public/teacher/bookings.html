@@ -11,11 +11,11 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
 </head>
-<body class="flex">
+<body class="flex min-w-0">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
-    <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-8"></main>
+  <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+    <div id="topbar-slot" class="min-w-0"></div>
+    <main id="page-content" class="flex-1 min-w-0 p-6 space-y-8 overflow-x-hidden"></main>
   </div>
 
   <!-- Read-Only Submission Details Modal for Teacher -->
@@ -38,6 +38,7 @@
         <div id="t-booking-info" class="p-4 rounded-xl bg-s2/60 border border-bord/60 space-y-2"></div>
         <div id="t-group-members" class="hidden"></div>
         <div id="t-materials" class="space-y-4"></div>
+        <div id="t-grading" class="space-y-3 border-t border-bord pt-4"></div>
       </div>
 
       <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-between">
@@ -63,7 +64,7 @@ if (user) {
 
   content.innerHTML = `
     <!-- Stats Cards (4 KPI cards) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="stats">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-w-0" id="stats">
       <div class="card p-4">
         <p class="text-xs font-medium text-[#52525B] mb-1">Upcoming</p>
         <p class="text-2xl font-semibold text-[#09090B]" data-count="upcoming">0</p>
@@ -107,7 +108,7 @@ if (user) {
               <button data-status="cancelled" class="filter-pill px-3 py-1.5 rounded-full text-xs font-medium border transition bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]">Cancelled</button>
             </div>
           </div>
-          <div id="bookings-table" class="card overflow-x-auto"></div>
+          <div id="bookings-table" class="w-full min-w-0"></div>
         </div>
       </div>
 
@@ -128,32 +129,138 @@ if (user) {
     </div>
   `;
 
-  const STATUS_BADGE = {
-    confirmed: 'badge-ok',
-    attended: 'badge-ok',
-    no_show: 'badge-danger',
-    completed: 'badge-neutral',
-    cancelled: 'badge-danger',
-    expired: 'badge-warn',
-  };
-
-  const ATT_BADGE = {
-    present: 'badge-ok',
-    late: 'badge-warn',
-    absent: 'badge-danger',
-    excused: 'badge-neutral',
-    pending: 'badge-neutral text-tx3',
-  };
-
-  const SUB_BADGE = {
-    'Submitted': 'badge-ok',
-    'Not Submitted': 'badge-warn',
-    'Missed': 'badge-danger',
-  };
-
   let activeStatus = '';
 
-  // Load Course-wise Submission Summary
+  function formatSlotTime(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (/[AP]M/i.test(s)) {
+      const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+      if (m) {
+        let h = Number(m[1]); const min = m[2]; const ap = m[3].toUpperCase();
+        if (h === 0) h = 12;
+        return `${h}:${min} ${ap}`;
+      }
+      return s.replace(/\s+/g, ' ').toUpperCase();
+    }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+    const parts = s.split(':');
+    const h = Number(parts[0]);
+    const m = Number(parts[1] || 0);
+    if (Number.isFinite(h)) {
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hh = ((h + 11) % 12) + 1;
+      return `${hh}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+    return s;
+  }
+  const fmtTime = formatSlotTime;
+
+  const copyIcon = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 20v-4"/><path d="M16 16v-4"/></svg>`;
+
+  function pill(cls, text) { return `<span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${cls}">${escapeHtml(text)}</span>`; }
+
+  const EXAM_LABEL = {
+    midterm: 'Midterm',
+    final: 'Final',
+    quiz: 'Quiz',
+    assignment: 'Assignment',
+    presentation: 'Presentation',
+  };
+  function examLabel(v) {
+    if (!v) return '';
+    return EXAM_LABEL[String(v).toLowerCase()] || EXAM_LABEL[v] || String(v);
+  }
+
+  const ATT_BADGE = {
+    present: ['Present', 'border border-[#BBF7D0]/60 bg-[#F0FDF4]/60 text-[#166534]'],
+    late: ['Late', 'border border-[#FDE68A]/60 bg-[#FFFBEB]/60 text-[#92400E]'],
+    absent: ['Absent', 'border border-[#FECACA]/60 bg-[#FFF1F2]/60 text-[#BE123C]'],
+  };
+  function attLabelCls(att) {
+    const a = String(att || '').toLowerCase();
+    return ATT_BADGE[a] || ['Pending', 'border border-[#E4E4E7] bg-[#F4F4F5] text-[#52525B]'];
+  }
+
+  const SUB_BADGE = {
+    submitted: ['Submitted', 'border border-[#BBF7D0]/60 bg-[#F0FDF4]/60 text-[#166534]'],
+    draft: ['Draft', 'border border-[#E4E4E7] bg-[#F4F4F5] text-[#52525B]'],
+    'not submitted': ['Not Submitted', 'border border-[#FDE68A]/60 bg-[#FFFBEB]/60 text-[#92400E]'],
+    missed: ['Missed', 'border border-[#FECACA]/60 bg-[#FFF1F2]/60 text-[#BE123C]'],
+    late: ['Late', 'border border-[#FDE68A]/60 bg-[#FFFBEB]/60 text-[#92400E]'],
+  };
+  function subLabelCls(sub) {
+    const s = String(sub || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return SUB_BADGE[s] || ['Not Submitted', 'border border-[#FDE68A]/60 bg-[#FFFBEB]/60 text-[#92400E]'];
+  }
+
+  function fmtDeadline(iso) {
+    if (!iso) return { date: '—', time: '—', cls: 'text-[#52525B]' };
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return { date: '—', time: '—', cls: 'text-[#52525B]' };
+    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const left = d.getTime() - Date.now();
+    const cls = left <= 0
+      ? 'text-[#BE123C]'
+      : left < 24 * 60 * 60 * 1000
+        ? 'text-[#92400E]'
+        : 'text-[#166534]';
+    return { date, time, cls };
+  }
+
+  function pickVal(obj, ...keys) {
+    if (!obj) return null;
+    for (const k of keys) {
+      const v = obj[k];
+      if (v !== null && v !== undefined && v !== '') return v;
+    }
+    return null;
+  }
+
+  function isVideoMode(mode, videoLink) {
+    const m = String(mode || '').toUpperCase();
+    if (m === 'IN_PERSON' || m === 'INPERSON' || m === 'ROOM') return false;
+    if (m === 'VIDEO_ONLY' || m === 'VIDEO' || m === 'ONLINE' || m === 'VIRTUAL') return true;
+    return Boolean(videoLink);
+  }
+
+  function modeLabel(mode, videoLink) {
+    const m = String(mode || '').toUpperCase();
+    if (m === 'IN_PERSON' || m === 'INPERSON' || m === 'ROOM') return 'In-Person';
+    if (m === 'VIDEO_ONLY' || m === 'VIDEO' || m === 'ONLINE' || m === 'VIRTUAL') return 'Video';
+    return videoLink ? 'Video' : 'In-Person';
+  }
+
+  function marksInfo(b) {
+    const raw = pickVal(b, 'marks', 'marksObtained', 'score', 'totalScore', 'submissionMarks');
+    const totalRaw = pickVal(b, 'totalMarks', 'maxMarks', 'maximumMarks', 'marksTotal');
+    const total = totalRaw === null ? 20 : Number(totalRaw);
+    const safeTotal = Number.isFinite(total) && total > 0 ? total : 20;
+    if (raw === null || raw === undefined || raw === '') return { text: '—', total: safeTotal };
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return { text: '—', total: safeTotal };
+    return { text: `${n} / ${safeTotal}`, total: safeTotal };
+  }
+
+  function showErrorCard(wrap, err, retry) {
+    if (!wrap) return;
+    wrap.innerHTML = `
+      <div class="bg-white rounded-xl border border-[#D4D4D8] p-6 text-center">
+        <p class="text-sm font-semibold text-[#09090B]">Could not load data.</p>
+        <p class="text-xs text-[#52525B] mt-1 break-words">${escapeHtml((err && err.message) || 'Something went wrong while loading.')}</p>
+        <button type="button" data-retry class="mt-4 btn btn-secondary text-xs">Retry</button>
+      </div>`;
+    const btn = wrap.querySelector('[data-retry]');
+    if (btn) btn.addEventListener('click', () => {
+      btn.disabled = true;
+      Promise.resolve(retry()).finally(() => { btn.disabled = false; });
+    });
+  }
+
   async function loadCourseSummary() {
     try {
       const { courses } = await api.get(appendTermParams('/teacher/course-submissions'));
@@ -207,144 +314,208 @@ if (user) {
         </table>
       `;
     } catch (err) {
-      document.getElementById('course-summary-card').innerHTML = `<p class="text-center text-danger py-6">${err.message || 'Failed to load course summary.'}</p>`;
+      showErrorCard(document.getElementById('course-summary-card'), err, loadCourseSummary);
     }
   }
 
   // Load Bookings Table
   async function loadBookings() {
-    const { bookings } = await api.get(appendTermParams('/teacher/bookings'));
-
-    document.querySelector('#stats [data-count="upcoming"]').textContent =
-      bookings.filter((b) => b.status === 'confirmed').length;
-    document.querySelector('#stats [data-count="attended"]').textContent =
-      bookings.filter((b) => b.status === 'attended' || b.attendanceStatus === 'present' || b.attendanceStatus === 'late').length;
-    document.querySelector('#stats [data-count="noShow"]').textContent =
-      bookings.filter((b) => b.status === 'no_show' || b.attendanceStatus === 'absent').length;
-    document.querySelector('#stats [data-count="completed"]').textContent =
-      bookings.filter((b) => b.status === 'completed').length;
-    document.querySelector('#stats [data-count="cancelled"]').textContent =
-      bookings.filter((b) => b.status === 'cancelled').length;
-    document.querySelector('#stats [data-count="submitted"]').textContent =
-      bookings.filter((b) => b.submissionStatus === 'Submitted').length;
-    document.querySelector('#stats [data-count="notSubmitted"]').textContent =
-      bookings.filter((b) => b.submissionStatus === 'Not Submitted').length;
-
-    let filtered = activeStatus ? bookings.filter((b) => b.status === activeStatus) : bookings;
-    if (roomFilter) filtered = filtered.filter((b) => String(b.roomId) === roomFilter);
-    const t = getSelectedTerm();
-    if (t.semester) filtered = filtered.filter((b) => !b.semester || b.semester === t.semester);
-    if (t.examType) filtered = filtered.filter((b) => !b.examType || b.examType === t.examType);
     const wrap = document.getElementById('bookings-table');
+    if (!wrap) return;
 
-    if (filtered.length === 0) {
-      wrap.innerHTML = `<p class="text-center text-[#52525B] py-10">No bookings found for this filter.</p>`;
-      return;
+    try {
+      const { bookings } = await api.get(appendTermParams('/teacher/bookings'));
+      const list = Array.isArray(bookings) ? bookings : [];
+
+      const setStat = (selector, value) => {
+        const el = document.querySelector(selector);
+        if (el) el.textContent = String(value);
+      };
+      setStat('#stats [data-count="upcoming"]', list.filter((b) => b.status === 'confirmed').length);
+      setStat('#stats [data-count="attended"]', list.filter((b) => b.status === 'attended' || b.attendanceStatus === 'present' || b.attendanceStatus === 'late').length);
+      setStat('#stats [data-count="noShow"]', list.filter((b) => b.status === 'no_show' || b.attendanceStatus === 'absent').length);
+      setStat('#stats [data-count="completed"]', list.filter((b) => b.status === 'completed').length);
+      setStat('#stats [data-count="cancelled"]', list.filter((b) => b.status === 'cancelled').length);
+      setStat('#stats [data-count="submitted"]', list.filter((b) => b.submissionStatus === 'Submitted').length);
+      setStat('#stats [data-count="notSubmitted"]', list.filter((b) => b.submissionStatus === 'Not Submitted').length);
+
+      let filtered = activeStatus ? list.filter((b) => b.status === activeStatus) : list;
+      if (roomFilter) filtered = filtered.filter((b) => String(b.roomId) === roomFilter);
+      const t = getSelectedTerm();
+      if (t.semester) filtered = filtered.filter((b) => !b.semester || b.semester === t.semester);
+      if (t.examType) filtered = filtered.filter((b) => !b.examType || b.examType === t.examType);
+
+      if (filtered.length === 0) {
+        wrap.innerHTML = `
+          <div class="bg-white rounded-xl border border-[#D4D4D8] p-10 text-center">
+            <p class="text-sm font-medium text-[#09090B]">No bookings found for this filter.</p>
+            <p class="text-xs text-[#52525B] mt-1">Try another status filter or wait for new room bookings.</p>
+          </div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="bg-white rounded-xl border border-[#D4D4D8] overflow-x-auto w-full min-w-0">
+          <table class="w-full min-w-[1180px] text-[13px] border-separate border-spacing-0">
+            <colgroup>
+              <col style="width:4%" />
+              <col style="width:22%" />
+              <col style="width:20%" />
+              <col style="width:20%" />
+              <col style="width:14%" />
+              <col style="width:16%" />
+              <col style="width:10%" />
+              <col style="width:14%" />
+            </colgroup>
+            <thead class="bg-[#FAFAFA] border-b border-[#D4D4D8]">
+              <tr>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">SL</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Student</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Course</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Room &amp; Schedule</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Deadline</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Status</th>
+                <th class="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Marks</th>
+                <th class="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E4E4E7]">
+              ${filtered.map((b, idx) => {
+                const tokenRaw = pickVal(b, 'token');
+                const token = tokenRaw === null ? '' : String(tokenRaw).replace(/^#+/, '');
+                const tokenDisplay = token ? `#${token}` : '—';
+                const studentName = pickVal(b, 'displayName', 'studentName');
+                const studentId = pickVal(b, 'studentId', 'student_id', 'leaderStudentCode', 'studentCode');
+                const batch = pickVal(b, 'batch', 'batchId', 'studentBatch', 'cohort');
+                const metaParts = [];
+                if (studentId !== null) metaParts.push(`ID ${escapeHtml(studentId)}`);
+                if (batch !== null) metaParts.push(`Batch ${escapeHtml(batch)}`);
+                if (metaParts.length === 0) metaParts.push(b.type === 'group' ? 'Group booking' : 'Individual booking');
+                const metaLine = metaParts.join(' · ');
+
+                const courseCode = pickVal(b, 'courseCode', 'course_code');
+                const term = pickVal(b, 'semester', 'term', 'semesterName');
+                const exam = pickVal(b, 'examType', 'exam');
+                const modeRaw = pickVal(b, 'mode', 'presentationMode', 'deliveryMode');
+                const videoLink = pickVal(b, 'videoLink', 'videoUrl')
+                  || (b.submission ? pickVal(b.submission, 'videoLink', 'videoUrl') : null);
+                const courseParts = [];
+                if (courseCode !== null) courseParts.push(escapeHtml(courseCode));
+                let termPart = null;
+                if (term !== null) termPart = exam !== null ? `${escapeHtml(term)} (${escapeHtml(examLabel(exam))})` : escapeHtml(term);
+                else if (exam !== null) termPart = `(${escapeHtml(examLabel(exam))})`;
+                if (termPart) courseParts.push(termPart);
+                courseParts.push(escapeHtml(modeLabel(modeRaw, videoLink)));
+                const courseMeta = courseParts.join(' · ');
+
+                const isVideo = isVideoMode(modeRaw, videoLink);
+                const roomNumber = pickVal(b, 'roomNumber', 'room_number');
+                const roomLabel = isVideo ? 'Video Only'
+                  : (roomNumber !== null ? `Room ${escapeHtml(roomNumber)}` : '—');
+
+                const dateRaw = pickVal(b, 'date', 'sessionDate');
+                const startRaw = fmtTime(pickVal(b, 'startTime', 'start_time'));
+                const endRaw = fmtTime(pickVal(b, 'endTime', 'end_time'));
+                const start = startRaw && startRaw !== 'Invalid Date' ? startRaw : '—';
+                const end = endRaw && endRaw !== 'Invalid Date' ? endRaw : '—';
+                const schedule = `${escapeHtml(dateRaw || '—')} · ${start} – ${end}`;
+
+                const deadlineRaw = pickVal(b, 'submissionDeadline', 'deadline', 'submission_deadline')
+                  || (b.submission ? pickVal(b.submission, 'deadline') : null);
+                const deadline = fmtDeadline(deadlineRaw);
+
+                const attendanceRaw = pickVal(b, 'attendanceStatus', 'attendance_status')
+                  || (b.status === 'no_show' ? 'absent' : b.status === 'attended' ? 'present' : null);
+                const [attLabel, attCls] = attLabelCls(attendanceRaw);
+                const [subLabel, subCls] = subLabelCls(pickVal(b, 'submissionStatus', 'submission_status'));
+                const marks = marksInfo(b);
+
+                return `
+                  <tr class="hover:bg-[#F4F4F5]/60 transition">
+                    <td class="px-4 py-3.5 align-middle text-center whitespace-nowrap">
+                      <span class="font-mono text-xs text-[#71717A]">${String(idx + 1).padStart(2, '0')}</span>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle min-w-[170px]">
+                      <div class="font-semibold text-[#09090B] break-words">${escapeHtml(studentName || '—')}</div>
+                      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#52525B]">
+                        <span>${metaLine}</span>
+                        ${token ? `<span class="inline-flex items-center gap-1 font-mono font-semibold text-[#09090B] whitespace-nowrap">${tokenDisplay}<button type="button" data-copy-token="${escapeHtml(token)}" class="p-0.5 text-[#71717A] hover:text-[#09090B] rounded-md hover:bg-[#F4F4F5] shrink-0" title="Copy token" aria-label="Copy token">${copyIcon}</button></span>` : ''}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle">
+                      <div class="font-semibold text-[#09090B] break-words">${escapeHtml(pickVal(b, 'courseName') || '—')}</div>
+                      <div class="mt-1 text-[11px] text-[#52525B] break-words">${courseMeta}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle">
+                      <div class="font-semibold text-[#09090B] whitespace-nowrap">${roomLabel}</div>
+                      <div class="mt-1 text-[11px] text-[#52525B] whitespace-nowrap">${schedule}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle whitespace-nowrap">
+                      <div class="font-semibold ${deadline.cls}">${deadline.date}</div>
+                      <div class="text-[11px] mt-0.5 ${deadline.cls}">${deadline.time}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle">
+                      <div class="space-y-1">
+                        ${pill(attCls, attLabel)}
+                        ${pill(subCls, subLabel)}
+                        ${videoLink ? '<span class="inline-flex items-center rounded border border-[#E4E4E7] bg-white px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#52525B]">Video</span>' : ''}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle text-right whitespace-nowrap">
+                      <div class="font-mono tabular-nums font-semibold text-[#09090B]">${marks.text}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle text-right">
+                      <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                        <button type="button" data-view-sub="${escapeHtml(String(b.id))}" class="border border-[#E4E4E7] bg-white h-8 px-3 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Details</button>
+                        ${(b.status === 'confirmed' || b.status === 'attended') ? `
+                          <button type="button" data-complete="${escapeHtml(String(b.id))}" class="border border-[#E4E4E7] bg-white h-8 px-2.5 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Complete</button>
+                          <button type="button" data-cancel="${escapeHtml(String(b.id))}" class="border border-[#FECACA] bg-[#FEF2F2] h-8 px-2.5 text-xs font-medium text-[#DC2626] rounded-lg whitespace-nowrap hover:bg-[#FEF2F2]/80 shrink-0">Cancel</button>
+                        ` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
+
+      wrap.querySelectorAll('[data-copy-token]').forEach((btn) => btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copyToken);
+          showToast('Token copied.', 'ok');
+        } catch (_) { showToast('Failed to copy token.', 'danger'); }
+      }));
+
+      wrap.querySelectorAll('[data-complete]').forEach((btn) => btn.addEventListener('click', async () => {
+        try {
+          await api.patch(`/bookings/${btn.dataset.complete}/complete`);
+          showToast('Marked complete.', 'ok');
+          await loadBookings();
+          await loadCourseSummary();
+        } catch (err) {
+          showToast(err.message || 'Failed to mark complete.', 'danger');
+        }
+      }));
+
+      wrap.querySelectorAll('[data-cancel]').forEach((btn) => btn.addEventListener('click', async () => {
+        if (!confirm('Cancel this booking?')) return;
+        try {
+          await api.patch(`/bookings/${btn.dataset.cancel}/cancel`);
+          showToast('Booking cancelled.', 'ok');
+          await loadBookings();
+          await loadCourseSummary();
+        } catch (err) {
+          showToast(err.message || 'Failed to cancel booking.', 'danger');
+        }
+      }));
+
+      wrap.querySelectorAll('[data-view-sub]').forEach((btn) => btn.addEventListener('click', () => {
+        openTeacherSubmissionModal(btn.dataset.viewSub);
+      }));
+    } catch (err) {
+      showErrorCard(wrap, err, loadBookings);
     }
-
-    wrap.innerHTML = `
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left text-[#52525B] border-b border-[#E4E4E7] text-xs uppercase font-medium">
-            <th class="py-2.5 pr-4">Booking Info</th>
-            <th class="py-2.5 pr-4">Student &amp; Room</th>
-            <th class="py-2.5 pr-4">Topic &amp; Submission</th>
-            <th class="py-2.5 pr-4">Attendance</th>
-            <th class="py-2.5 pr-4 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-[#E4E4E7]/50">
-          ${filtered.map((b) => `
-            <tr class="hover:bg-[#FAFAFA]/60 transition">
-              <td class="py-3 pr-4">
-                <div class="flex items-center gap-2">
-                  <span class="font-medium text-[#09090B]">#${escapeHtml(b.token)}</span>
-                  <button type="button" data-copy-token="${b.token}" class="shrink-0 p-1.5 rounded-md border border-[#E4E4E7] text-[#71717A] hover:bg-[#F4F4F5] hover:text-[#09090B] transition leading-none" title="Copy token" aria-label="Copy token"><i class="ti ti-copy text-[11px]"></i></button>
-                </div>
-                <div class="mt-1.5 flex items-center gap-1.5 text-xs text-[#71717A]">
-                  <i class="ti ti-clock text-[11px] shrink-0"></i>
-                  <span class="text-[#09090B]">${escapeHtml(b.date)} · ${escapeHtml(b.startTime)}</span>
-                </div>
-                <span class="mt-1.5 inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border ${b.type === 'group' ? 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]' : 'bg-[#FFF7ED] text-[#92400E] border-[#FDE68A]'}">${b.type === 'group' ? 'Group' : 'Individual'}</span>
-                 ${b.semester || b.examType ? `<span class="mt-1.5 inline-block text-[10px] font-medium px-2 py-0.5 rounded-md border bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]">${escapeHtml([b.semester, b.examType].filter(Boolean).join(' · '))}</span>` : ''}
-                 ${b.mode ? `<span class="mt-1.5 inline-block text-[10px] font-medium px-2 py-0.5 rounded-md border bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]">${escapeHtml(b.mode === 'video' ? 'Video' : 'In-Person')}</span>` : ''}
-                 ${b.dueDate ? `<span class="mt-1.5 inline-block text-[10px] font-medium px-2 py-0.5 rounded-md border bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]">Due: ${escapeHtml(b.dueDate)}</span>` : ''}
-              </td>
-              <td class="py-3 pr-4">
-                <div class="font-medium text-[#09090B]">${escapeHtml(b.displayName)}</div>
-                <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-medium bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]"><i class="ti ti-door text-[10px] shrink-0"></i> Room ${escapeHtml(b.roomNumber)}</div>
-                <div class="mt-1 text-xs text-[#71717A]"><i class="ti ti-book-open text-[10px] shrink-0"></i> ${escapeHtml(b.courseName)}</div>
-              </td>
-              <td class="py-3 pr-4 max-w-[200px]">
-                <div class="text-[#09090B] font-medium truncate" title="${escapeHtml(b.topic)}">${escapeHtml(b.topic)}</div>
-                <span class="mt-1 inline-block badge ${SUB_BADGE[b.submissionStatus] || 'badge-neutral'}">${escapeHtml(b.submissionStatus)}</span>
-              </td>
-              <td class="py-3 pr-4">
-                <div class="flex flex-col gap-1 items-start">
-                  <span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'} capitalize">${escapeHtml(b.status === 'no_show' ? 'No-Show' : b.status)}</span>
-                  <span class="badge ${ATT_BADGE[b.attendanceStatus || 'pending'] || 'badge-neutral'} capitalize">${escapeHtml(b.attendanceStatus || 'pending')}</span>
-                </div>
-              </td>
-              <td class="py-3 pr-4 text-right">
-                <div class="flex items-center gap-2 justify-end">
-                  ${b.status !== 'cancelled' ? `
-                    <button data-view-sub="${b.id}" class="btn btn-secondary text-xs">Details</button>
-                  ` : ''}
-                  <div class="relative inline-block">
-                    <button data-act-menu="${b.id}" class="text-[#71717A] hover:text-[#09090B] p-1.5 rounded-md hover:bg-[#F4F4F5] transition leading-none" title="More actions" aria-label="More actions">⋮</button>
-                    <div data-act-dropdown="${b.id}" class="hidden absolute right-0 mt-2 w-48 bg-[#FFFFFF] border border-[#E4E4E7] rounded-lg shadow-lg p-1 z-20">
-                      ${(b.status === 'confirmed' || b.status === 'attended') ? `
-                        <button data-complete="${b.id}" class="w-full text-left text-xs px-3 py-2 text-[#09090B] hover:bg-[#F4F4F5] transition">Complete</button>
-                        <button data-cancel="${b.id}" class="w-full text-left text-xs px-3 py-2 text-[#DC2626] hover:bg-[#FEF2F2] transition">Cancel</button>
-                      ` : ''}
-                    </div>
-                  </div>
-                </div>
-              </td>
-            </tr>`).join('')}
-        </tbody>
-      </table>`;
-
-    wrap.querySelectorAll('[data-copy-token]').forEach((btn) => btn.addEventListener('click', async () => {
-      if (!confirm('Mark this student as No-Show?')) return;
-      await api.patch(`/bookings/${btn.dataset.noShow}/no-show`);
-      showToast('Booking marked as No-Show.', 'warn');
-      loadBookings();
-    }));
-
-    wrap.querySelectorAll('[data-copy-token]').forEach((btn) => btn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(btn.dataset.copyToken);
-        showToast('Token copied.', 'ok');
-      } catch (_) { showToast('Failed to copy token.', 'danger'); }
-    }));
-
-    wrap.querySelectorAll('[data-complete]').forEach((btn) => btn.addEventListener('click', async () => {
-      await api.patch(`/bookings/${btn.dataset.complete}/complete`);
-      showToast('Marked complete.', 'ok');
-      loadBookings();
-      loadCourseSummary();
-    }));
-
-    wrap.querySelectorAll('[data-cancel]').forEach((btn) => btn.addEventListener('click', async () => {
-      if (!confirm('Cancel this booking?')) return;
-      await api.patch(`/bookings/${btn.dataset.cancel}/cancel`);
-      showToast('Booking cancelled.', 'ok');
-      loadBookings();
-      loadCourseSummary();
-    }));
-
-    wrap.querySelectorAll('[data-view-sub]').forEach((btn) => btn.addEventListener('click', () => {
-      openTeacherSubmissionModal(btn.dataset.viewSub);
-    }));
-
-    wrap.querySelectorAll('[data-act-menu]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.querySelectorAll('[data-act-dropdown]').forEach((d) => d.classList.add('hidden'));
-        document.querySelector(`[data-act-dropdown="${btn.dataset.actMenu}"]`).classList.toggle('hidden');
-      });
-    });
   }
 
   // Teacher Submission Viewer Modal
@@ -358,6 +529,7 @@ if (user) {
       const b = data.booking;
       const s = data.submission;
       const st = data.status;
+      const [modalSubLabel, modalSubCls] = subLabelCls(st.submissionStatus);
 
       document.getElementById('t-modal-subtitle').textContent = `${b.courseName} (${b.courseCode}) · Token #${b.token}`;
 
@@ -370,7 +542,7 @@ if (user) {
            <div class="flex items-center justify-between p-3 border border-[#E4E4E7] rounded-md bg-white"><span class="text-[#52525B] font-medium">Topic</span><span class="text-[#09090B] font-medium">${escapeHtml(b.topic)}</span></div>
            <div class="flex items-center justify-between p-3 border border-[#E4E4E7] rounded-md bg-white"><span class="text-[#52525B] font-medium">Student / Leader</span>${b.studentId || b.leaderId ? `<a href="student-profile.html?id=${b.studentId || b.leaderId}" class="text-[#10B981] hover:underline font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</a>` : `<span class="text-[#09090B] font-medium">${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</span>`}</div>
            <div class="flex items-center justify-between p-3 border border-[#E4E4E7] rounded-md bg-white"><span class="text-[#52525B] font-medium">Booking Type</span><span class="text-[#09090B] font-medium capitalize">${escapeHtml(b.type)}</span></div>
-           <div class="flex items-center justify-between p-3 border border-[#E4E4E7] rounded-md bg-white"><span class="text-[#52525B] font-medium">Submission Status</span><span class="badge ${SUB_BADGE[st.submissionStatus]}">${escapeHtml(st.submissionStatus)}</span></div>
+           <div class="flex items-center justify-between p-3 border border-[#E4E4E7] rounded-md bg-white"><span class="text-[#52525B] font-medium">Submission Status</span><span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${modalSubCls}">${escapeHtml(modalSubLabel)}</span></div>
          </div>
        `;
 
@@ -454,6 +626,12 @@ if (user) {
         `;
       }
 
+      const gradingDiv = document.getElementById('t-grading');
+      if (gradingDiv) {
+        gradingDiv.innerHTML = '<p class="text-xs text-tx3">Loading marks...</p>';
+        loadTeacherGrading(b.id);
+      }
+
       document.getElementById('t-timestamps').textContent = s
   ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
         : '';
@@ -461,6 +639,65 @@ if (user) {
       subModal.classList.remove('hidden');
     } catch (err) {
       showToast(err.message || 'Failed to load submission details.', 'danger');
+    }
+  }
+
+  async function loadTeacherGrading(bookingId) {
+    const box = document.getElementById('t-grading');
+    if (!box) return;
+    try {
+      const data = await api.get(`/submissions/booking/${bookingId}/rubric-evaluation`);
+      if (!data || !data.hasRubric) {
+        box.innerHTML = `<div class="rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-3 text-xs text-[#52525B]">${escapeHtml((data && data.message) || 'No rubric defined for this course.')}</div>`;
+        return;
+      }
+      const criteria = Array.isArray(data.evaluation) ? data.evaluation : [];
+      const totalMarks = Number(data.rubric && data.rubric.totalMarks) || 20;
+      const currentTotal = criteria.reduce((sum, c) => sum + (Number(c.awardedScore) || 0), 0);
+
+      box.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-medium text-tx text-xs flex items-center gap-1.5"><i class="ti ti-edit text-accent2"></i> Marks Only</h4>
+            <span class="font-mono tabular-nums text-xs font-semibold text-[#09090B]">${currentTotal} / ${totalMarks}</span>
+          </div>
+          <div class="divide-y divide-[#E4E4E7] mt-2">
+            ${criteria.map((c) => `
+              <div class="flex items-center justify-between gap-3 py-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-tx">${escapeHtml(c.title)}</div>
+                  <div class="text-[11px] text-tx3">${escapeHtml(c.description || '')} · Max ${Number(c.maxScore)}</div>
+                </div>
+                <input type="number" min="0" max="${Number(c.maxScore)}" step="0.5" value="${c.awardedScore === null || c.awardedScore === undefined ? '' : c.awardedScore}" data-criterion="${escapeHtml(String(c.criterionId))}" class="w-20 rounded-lg border border-[#D4D4D8] bg-white px-2 py-1 text-xs text-right tabular-nums" />
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
+            <span class="text-[11px] text-[#52525B]">Marks only — no feedback.</span>
+            <div class="flex gap-2">
+              <button type="button" data-save-marks="draft" class="btn btn-secondary text-xs">Save Draft</button>
+              <button type="button" data-save-marks="published" class="btn btn-primary text-xs">Publish</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      box.querySelectorAll('[data-save-marks]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const scores = [...box.querySelectorAll('[data-criterion]')].map((inp) => ({
+            criterionId: Number(inp.dataset.criterion),
+            score: inp.value === '' ? 0 : Number(inp.value),
+          }));
+          api.post(`/submissions/booking/${bookingId}/rubric-evaluation`, { criteriaScores: scores, status: btn.dataset.saveMarks })
+            .then(() => {
+              showToast('Marks saved.', 'ok');
+              loadTeacherGrading(bookingId);
+            })
+            .catch((err) => showToast(err.message || 'Failed to save marks.', 'danger'));
+        });
+      });
+    } catch (err) {
+      box.innerHTML = `<p class="text-xs text-danger">${escapeHtml(err.message || 'Failed to load marks.')}</p>`;
     }
   }
 
@@ -512,13 +749,6 @@ if (user) {
     });
   });
   refreshPills();
-
-  // ⋮ action dropdowns (click outside closes)
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-act-menu], [data-act-dropdown]')) {
-      document.querySelectorAll('[data-act-dropdown]').forEach((d) => d.classList.add('hidden'));
-    }
-  });
 
   window.addEventListener('slothive:term-change', () => { loadBookings(); loadCourseSummary(); });
 

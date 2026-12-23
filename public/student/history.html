@@ -13,9 +13,9 @@
 </head>
 <body class="flex">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 min-w-0 p-6 space-y-6"></main>
   </div>
 
   <!-- Read-Only View Submission Modal -->
@@ -51,7 +51,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml } from '../shared/api.js';
+import { api, escapeHtml, appendTermParams } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { openTokenModal } from '../shared/modals.js';
 
@@ -63,42 +63,179 @@ if (user) {
 
   content.innerHTML = `
     <!-- Top Filter & Search Bar -->
-    <div class="card p-4 space-y-3">
+    <div class="card p-4 space-y-3 min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-semibold text-tx flex items-center gap-2">
+        <div class="min-w-0">
+          <h2 class="text-base font-semibold text-[#09090B] flex items-center gap-2">
             <i class="ti ti-history text-accent2"></i> Presentation History
           </h2>
           <p class="text-xs text-tx3">Ended presentations, completed bookings, and past-deadline submissions (read-only).</p>
         </div>
-        <div class="relative w-full sm:w-72">
+        <div class="relative w-full sm:w-72 min-w-0">
           <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-tx3">
             <i class="ti ti-search"></i>
           </span>
           <input type="text" id="history-search" placeholder="Search course, teacher, topic..."
+                 aria-label="Search presentation history"
                  class="w-full bg-s2 border border-bord rounded-lg pl-9 pr-3 py-1.5 text-xs text-tx focus:outline-none focus:border-accent2">
         </div>
       </div>
     </div>
 
     <!-- History Table -->
-    <div id="history-table" class="card overflow-x-auto">
-      <p class="text-center text-tx3 py-10">Loading presentation history...</p>
+    <div id="history-table" class="bg-white rounded-xl border border-[#D4D4D8] overflow-x-auto w-full min-w-0">
+      <p class="text-center text-[#52525B] py-10">Loading presentation history...</p>
     </div>
   `;
 
-  const STATUS_BADGE = {
-    confirmed: 'badge-ok',
-    completed: 'badge-neutral',
-    cancelled: 'badge-danger',
-    expired: 'badge-warn',
-  };
+  const COPY_ICON = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>`;
 
   const SUB_BADGES = {
     'Submitted': 'badge-ok',
     'Not Submitted': 'badge-warn',
     'Missed': 'badge-danger',
+    'Draft': 'badge-neutral',
+    'Late': 'badge-warn',
   };
+
+  function formatSlotTime(val) {
+    if (val === null || val === undefined || val === '') return '—';
+    const s = String(val).trim();
+    if (!s) return '—';
+
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      }
+      return '—';
+    }
+
+    const ampm = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)$/i);
+    if (ampm) {
+      const h = Number(ampm[1]);
+      const min = ampm[2];
+      const suffix = ampm[3].toUpperCase();
+      if (!Number.isFinite(h)) return '—';
+      const normalized = h === 0 ? 12 : (h > 12 ? ((h - 12) % 12) || 12 : h);
+      return `${normalized}:${min} ${suffix}`;
+    }
+
+    const military = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (military) {
+      const h = Number(military[1]);
+      const min = Number(military[2]);
+      if (!Number.isFinite(h) || !Number.isFinite(min) || h < 0 || h > 23 || min < 0 || min > 59) return '—';
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const hh = ((h + 11) % 12) + 1;
+      return `${hh}:${String(min).padStart(2, '0')} ${suffix}`;
+    }
+
+    return s;
+  }
+
+  function formatDate(val) {
+    if (val === null || val === undefined || val === '') return '—';
+    if (val instanceof Date) return isNaN(val.getTime()) ? '—' : val.toISOString().slice(0, 10);
+    const s = String(val).trim();
+    if (!s) return '—';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? '—' : d.toISOString().slice(0, 10);
+  }
+
+  function pill(text, variant) {
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap border ${variant}">${escapeHtml(text)}</span>`;
+  }
+
+  const STATUS_STYLES = {
+    attended: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]',
+    present: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]',
+    late: 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
+    absent: 'border-[#FECACA] bg-[#FFF1F2] text-[#BE123C]',
+    'no-show': 'border-[#FECACA] bg-[#FFF1F2] text-[#BE123C]',
+    pending: 'border-[#E4E4E7] bg-[#F4F4F5] text-[#52525B]',
+    completed: 'border-[#E4E4E7] bg-[#F4F4F5] text-[#3F3F46]',
+    cancelled: 'border-[#E4E4E7] bg-[#F4F4F5] text-[#52525B]',
+  };
+
+  function statusPill(b) {
+    const status = String(b.status || '').toLowerCase();
+    const att = String(b.attendanceStatus || b.attendance_status || '').toLowerCase();
+
+    if (status === 'no_show' || att === 'no_show' || att === 'no-show') return pill('No-Show', STATUS_STYLES['no-show']);
+    if (att === 'attended' || status === 'attended') return pill('Attended', STATUS_STYLES.attended);
+    if (att === 'present') return pill('Present', STATUS_STYLES.present);
+    if (att === 'late' || status === 'late') return pill('Late', STATUS_STYLES.late);
+    if (att === 'absent') return pill('Absent', STATUS_STYLES.absent);
+    if (att === 'pending' || status === 'pending') return pill('Pending', STATUS_STYLES.pending);
+    if (status === 'cancelled') return pill('Cancelled', STATUS_STYLES.cancelled);
+    if (status === 'completed') return pill('Completed', STATUS_STYLES.completed);
+    return pill('Pending', STATUS_STYLES.pending);
+  }
+
+  const SUBMISSION_STYLES = {
+    submitted: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]',
+    missed: 'border-[#FECACA] bg-[#FFF1F2] text-[#BE123C]',
+    late: 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
+    'not submitted': 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
+  };
+
+  function submissionPill(b) {
+    const raw = String(b.submissionStatus || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const hasSubmission = b.submissionId || b.submissionStatus === 'Submitted';
+
+    if (raw === 'submitted' || hasSubmission) return pill('Submitted', SUBMISSION_STYLES.submitted);
+    if (raw === 'late') return pill('Late', SUBMISSION_STYLES.late);
+    if (raw === 'missed') return pill('Missed', SUBMISSION_STYLES.missed);
+
+    if (raw === 'not submitted' || raw === 'notsubmitted' || raw === 'draft') {
+      const deadline = b.submissionDeadline || b.deadline;
+      const passed = deadline ? new Date(deadline).getTime() <= Date.now() : Boolean(b.isDeadlinePassed);
+      if (passed) return pill('Missed', SUBMISSION_STYLES.missed);
+      return pill('Not Submitted', SUBMISSION_STYLES['not submitted']);
+    }
+
+    if (b.isDeadlinePassed) return pill('Missed', SUBMISSION_STYLES.missed);
+    return pill('Not Submitted', SUBMISSION_STYLES['not submitted']);
+  }
+
+  function marksInfo(b) {
+    const raw = b.marks ?? b.marksObtained ?? b.score ?? b.totalScore ?? b.submissionMarks;
+    const totalRaw = b.totalMarks ?? b.maxMarks ?? b.maximumMarks ?? b.marksTotal;
+    const total = totalRaw === null || totalRaw === undefined ? 20 : Number(totalRaw);
+    const safeTotal = Number.isFinite(total) && total > 0 ? total : 20;
+    if (raw === null || raw === undefined || raw === '') return '—';
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return '—';
+    return `${n} / ${safeTotal}`;
+  }
+
+  function showErrorCard(wrap, err, retry) {
+    if (!wrap) return;
+    wrap.innerHTML = `
+      <div class="p-4 sm:p-6">
+        <div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-5 text-center">
+          <p class="text-sm font-semibold text-[#991B1B]">Unable to load presentation history.</p>
+          <p class="mt-1 text-xs text-[#991B1B]/80 break-words">${escapeHtml((err && err.message) || 'Something went wrong while loading.')}</p>
+          <button type="button" data-retry class="mt-4 inline-flex items-center justify-center h-8 px-3 text-xs font-medium text-[#09090B] bg-white border border-[#D4D4D8] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5]">Retry</button>
+        </div>
+      </div>
+    `;
+    const btn = wrap.querySelector('[data-retry]');
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Retrying...';
+        try {
+          await retry();
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Retry';
+        }
+      });
+    }
+  }
 
   const { profile } = await api.get('/profile/me').catch(() => ({ profile: {} }));
   const studentInfo = { fullName: profile.fullName, studentCode: profile.studentCode };
@@ -106,113 +243,154 @@ if (user) {
   let allHistory = [];
 
   async function loadHistory() {
+    const wrap = document.getElementById('history-table');
     try {
-      const { bookings } = await api.get('/bookings/mine?scope=history');
-      allHistory = bookings || [];
+      const { bookings } = await api.get(appendTermParams('/bookings/mine?scope=history'));
+      allHistory = Array.isArray(bookings) ? bookings : [];
       renderTable();
     } catch (err) {
-      document.getElementById('history-table').innerHTML = `
-        <div class="text-center py-10 text-danger">
-          <i class="ti ti-alert-triangle text-3xl mb-2"></i>
-          <p>${err.message || 'Failed to load history.'}</p>
-        </div>`;
+      showErrorCard(wrap, err, loadHistory);
     }
   }
 
   function renderTable() {
     const wrap = document.getElementById('history-table');
-    const q = document.getElementById('history-search').value.toLowerCase().trim();
+    if (!wrap) return;
 
-    const filtered = allHistory.filter((b) =>
-      !q ||
-      b.courseName.toLowerCase().includes(q) ||
-      b.courseCode.toLowerCase().includes(q) ||
-      b.teacherName.toLowerCase().includes(q) ||
-      b.topic.toLowerCase().includes(q) ||
-      b.token.toLowerCase().includes(q) ||
-      b.roomNumber.toLowerCase().includes(q)
-    );
+    try {
+      const q = (document.getElementById('history-search')?.value || '').toLowerCase().trim();
 
-    if (filtered.length === 0) {
-      wrap.innerHTML = `<p class="text-center text-tx3 py-10">${q ? 'No history matching your search.' : 'No ended or completed presentations yet.'}</p>`;
-      return;
-    }
-
-    wrap.innerHTML = `
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left text-tx3 border-b border-bord text-xs uppercase font-medium">
-            <th class="py-2.5 pr-4">Course</th>
-            <th class="py-2.5 pr-4">Teacher</th>
-            <th class="py-2.5 pr-4">Room & Date</th>
-            <th class="py-2.5 pr-4">Time</th>
-            <th class="py-2.5 pr-4">Topic & Token</th>
-            <th class="py-2.5 pr-4">Type</th>
-            <th class="py-2.5 pr-4">Booking</th>
-            <th class="py-2.5 pr-4">Submission</th>
-            <th class="py-2.5 pr-4 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-bord/50">
-          ${filtered.map((b) => {
-            const isGroup = b.type === 'group';
-            const hasSub = b.submissionStatus === 'Submitted' || b.submissionId;
-
-            return `
-              <tr class="hover:bg-s2/30 transition">
-                <td class="py-3 pr-4">
-                  <div class="font-medium text-tx">${escapeHtml(b.courseName)}</div>
-                  <div class="text-xs text-tx3 tabular-nums">${escapeHtml(b.courseCode)}</div>
-                </td>
-                <td class="py-3 pr-4 text-tx2 text-xs">${escapeHtml(b.teacherName)}</td>
-                <td class="py-3 pr-4 text-tx2 text-xs">
-                  <div>Room ${escapeHtml(b.roomNumber)}</div>
-                  <div class="text-tx3">${escapeHtml(b.date)}</div>
-                </td>
-                <td class="py-3 pr-4 text-tx2 tabular-nums text-xs">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</td>
-                <td class="py-3 pr-4 text-tx2 max-w-[180px] truncate" title="${escapeHtml(b.topic)}">
-                  <span class="text-tx font-medium">${escapeHtml(b.topic)}</span>
-                  <div class="text-xs tabular-nums text-accent2">#${escapeHtml(b.token)}</div>
-                </td>
-                <td class="py-3 pr-4 text-xs">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${isGroup ? 'bg-accent/15 text-accent2' : 'bg-s2 text-tx2'}">
-                    <i class="ti ${isGroup ? 'ti-users' : 'ti-user'}"></i> ${escapeHtml(b.type)}
-                  </span>
-                </td>
-                <td class="py-3 pr-4"><span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'}">${escapeHtml(b.status)}</span></td>
-                <td class="py-3 pr-4"><span class="badge ${SUB_BADGES[b.submissionStatus] || 'badge-neutral'}">${escapeHtml(b.submissionStatus)}</span></td>
-                <td class="py-3 pr-4 text-right">
-                  <div class="flex items-center justify-end gap-1.5">
-                    <button data-token="${b.id}" class="view-token btn btn-ghost text-xs py-1 px-2.5" title="View Booking Pass">
-                      <i class="ti ti-id"></i> Booking Pass
-                    </button>
-                    ${hasSub ? `
-                      <button data-view="${b.id}" class="btn btn-secondary text-xs py-1 px-2.5">
-                        <i class="ti ti-eye"></i> View
-                      </button>
-                    ` : ''}
-                  </div>
-                </td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-
-    wrap.querySelectorAll('.view-token').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const booking = allHistory.find((b) => String(b.id) === btn.dataset.token);
-        if (booking) openTokenModal(booking, studentInfo);
+      const filtered = allHistory.filter((b) => {
+        if (!q) return true;
+        const haystack = [
+          b.courseName,
+          b.courseCode,
+          b.teacherName,
+          b.topic,
+          b.token,
+          b.roomNumber,
+          b.date,
+          b.startTime,
+          b.endTime,
+          b.type,
+        ].map((v) => String(v ?? '')).join(' ').toLowerCase();
+        return haystack.includes(q);
       });
-    });
 
-    wrap.querySelectorAll('[data-view]').forEach((btn) => {
-      btn.addEventListener('click', () => openViewModal(btn.dataset.view));
-    });
+      if (filtered.length === 0) {
+        wrap.innerHTML = `
+          <div class="px-4 py-12 text-center">
+            <p class="text-sm font-medium text-[#09090B]">${q ? 'No results found' : 'No presentation history yet'}</p>
+            <p class="mt-1 text-xs text-[#52525B]">${q ? 'Try a different course, teacher, topic, token, or room.' : 'Ended or completed presentations will appear here.'}</p>
+          </div>
+        `;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table class="w-full min-w-[900px] text-[13px]">
+          <thead>
+            <tr class="bg-[#FAFAFA] border-b border-[#D4D4D8]">
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">SL</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Token</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Course</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Room &amp; Schedule</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Topic</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Status</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Marks</th>
+              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#E4E4E7]">
+            ${filtered.map((b, idx) => {
+              const isGroup = String(b.type || '').toLowerCase() === 'group';
+              const typeLabel = isGroup ? 'Group' : 'Individual';
+              const hasSubmission = b.submissionId || b.submissionStatus === 'Submitted';
+              const isVideo = String(b.presentationMode || '').toUpperCase() === 'VIDEO_ONLY' || (b.videoUrl && !b.roomNumber);
+              const roomLabel = isVideo ? 'Video Only' : (b.roomNumber ? `Room ${b.roomNumber}` : '—');
+              const date = formatDate(b.date || b.sessionDate || b.session_date);
+              const start = formatSlotTime(b.startTime || b.start_time);
+              const end = formatSlotTime(b.endTime || b.end_time);
+              const schedule = `${date} · ${start} – ${end}`;
+              const topic = b.topic || '—';
+              const courseCode = b.courseCode || '—';
+              const teacherName = b.teacherName || '—';
+
+              return `
+                <tr class="hover:bg-[#F4F4F5]/60 transition">
+                  <td class="px-4 py-3.5 align-middle text-center whitespace-nowrap w-12 font-mono text-xs text-[#71717A]">${String(idx + 1).padStart(2, '0')}</td>
+                  <td class="px-4 py-3.5 align-middle whitespace-nowrap text-[13px]">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="font-mono font-semibold text-[#09090B] whitespace-nowrap">#${escapeHtml(b.token || '—')}</span>
+                      <button type="button" data-copy-token="${escapeHtml(b.token || '')}" class="p-0.5 -m-0.5 text-[#71717A] hover:text-[#09090B] rounded-md hover:bg-[#F4F4F5] shrink-0" title="Copy token" aria-label="Copy token">${COPY_ICON}</button>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 align-middle min-w-[180px] text-[13px]">
+                    <div class="font-semibold text-[#09090B] break-words">${escapeHtml(b.courseName || '—')}</div>
+                    <div class="mt-1 text-[11px] text-[#52525B] break-words">${escapeHtml(courseCode)} · ${escapeHtml(teacherName)}</div>
+                  </td>
+                  <td class="px-4 py-3.5 align-middle whitespace-nowrap text-[13px]">
+                    <div class="font-semibold text-[#09090B]">${roomLabel}</div>
+                    <div class="mt-1 text-[11px] text-[#52525B] whitespace-nowrap">${schedule}</div>
+                  </td>
+                  <td class="px-4 py-3.5 align-middle text-[13px]">
+                    <div class="max-w-[200px] truncate font-medium text-[#09090B]" title="${escapeHtml(topic)}">${escapeHtml(topic)}</div>
+                    <div class="mt-1 text-[11px] text-[#52525B] capitalize">${typeLabel}</div>
+                  </td>
+                  <td class="px-4 py-3.5 align-middle text-[13px]">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${statusPill(b)}
+                      ${submissionPill(b)}
+                    </div>
+                  </td>
+                  <td class="px-4 py-3.5 align-middle whitespace-nowrap text-[13px]">
+                    <div class="font-mono tabular-nums font-semibold text-[#09090B]">${marksInfo(b)}</div>
+                  </td>
+                  <td class="px-4 py-3.5 align-middle text-right text-[13px]">
+                    <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      <button type="button" data-pass="${escapeHtml(String(b.id))}" class="inline-flex items-center h-8 px-3 text-xs font-medium text-[#09090B] bg-white border border-[#D4D4D8] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Pass</button>
+                      ${hasSubmission ? `<button type="button" data-view="${escapeHtml(String(b.id))}" class="inline-flex items-center h-8 px-3 text-xs font-medium text-[#09090B] bg-white border border-[#D4D4D8] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">View</button>` : ''}
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+
+      wrap.querySelectorAll('[data-copy-token]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(btn.dataset.copyToken);
+              showToast('Token copied.', 'ok');
+            } else {
+              showToast('Copy failed.', 'danger');
+            }
+          } catch {
+            showToast('Copy failed.', 'danger');
+          }
+        });
+      });
+
+      wrap.querySelectorAll('[data-pass]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const booking = allHistory.find((b) => String(b.id) === btn.dataset.pass);
+          if (booking) openTokenModal(booking, studentInfo);
+        });
+      });
+
+      wrap.querySelectorAll('[data-view]').forEach((btn) => {
+        btn.addEventListener('click', () => openViewModal(btn.dataset.view));
+      });
+    } catch (err) {
+      showErrorCard(wrap, err, () => renderTable());
+    }
   }
 
   document.getElementById('history-search').addEventListener('input', renderTable);
+  window.addEventListener('slothive:term-change', loadHistory);
 
   // Read-only View Modal
   const viewModal = document.getElementById('view-modal');
@@ -231,12 +409,12 @@ if (user) {
       const isGroup = b.type === 'group';
       document.getElementById('view-booking-info').innerHTML = `
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-          <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
+          <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.date || b.sessionDate || b.session_date || '—')}</span></div>
           <div><span class="text-tx3 block">Teacher:</span><span class="text-tx font-medium">${escapeHtml(b.teacherName)}</span></div>
           <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
           <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
           <div><span class="text-tx3 block">Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
-          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGES[st.submissionStatus]}">${escapeHtml(st.submissionStatus)}</span></div>
+          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGES[st.submissionStatus] || 'badge-neutral'}">${escapeHtml(st.submissionStatus)}</span></div>
         </div>
       `;
 

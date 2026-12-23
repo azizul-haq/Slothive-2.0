@@ -1291,20 +1291,25 @@ router.get('/api/teacher/bookings', handle(async (req, res) => {
   const status = req.query.status;
   const result = await withConnection(async (conn) => {
     const rows = await conn.execute(
-      `SELECT b.booking_id, b.booking_type, b.topic, b.token, b.status,
-              s.start_time, s.end_time, r.session_date, r.room_number, r.room_id, r.submission_deadline,
-              c.course_name, c.course_code, u.full_name AS student_name,
-              ps.submission_id, ps.is_draft, ps.video_link, ps.submitted_at,
-              att.status AS attendance_status, att.marked_at AS attendance_marked_at
-         FROM bookings b
-         JOIN slots s ON s.slot_id = b.slot_id
-         JOIN rooms r ON r.room_id = s.room_id
-         JOIN courses c ON c.course_id = r.course_id
-         JOIN users u ON u.user_id = b.student_id
-    LEFT JOIN presentation_submissions ps ON ps.booking_id = b.booking_id
-    LEFT JOIN attendance att ON att.booking_id = b.booking_id
-        WHERE r.teacher_id = :id AND (:status IS NULL OR b.status = :status)
-        ORDER BY r.session_date DESC, s.start_time DESC`,
+       `SELECT b.booking_id, b.booking_type, b.topic, b.token, b.status,
+               s.start_time, s.end_time, r.session_date, r.room_number, r.room_id, r.submission_deadline,
+               r.semester, r.exam_type, r.presentation_mode,
+               c.course_name, c.course_code, u.full_name AS student_name,
+               st.student_code AS student_code, st.batch AS student_batch,
+               ps.submission_id, ps.is_draft, ps.video_link, ps.submitted_at, ps.marks,
+               att.status AS attendance_status, att.marked_at AS attendance_marked_at
+          FROM bookings b
+          JOIN slots s ON s.slot_id = b.slot_id
+          JOIN rooms r ON r.room_id = s.room_id
+          JOIN courses c ON c.course_id = r.course_id
+          JOIN users u ON u.user_id = b.student_id
+          JOIN students st ON st.student_id = b.student_id
+     LEFT JOIN (SELECT ps1.* FROM presentation_submissions ps1
+                WHERE ps1.submission_id = (SELECT MAX(ps2.submission_id) FROM presentation_submissions ps2 WHERE ps2.booking_id = ps1.booking_id)) ps
+            ON ps.booking_id = b.booking_id
+     LEFT JOIN attendance att ON att.booking_id = b.booking_id
+         WHERE r.teacher_id = :id AND (:status IS NULL OR b.status = :status)
+         ORDER BY r.session_date DESC, s.start_time DESC`,
       { id: req.user.id, status: status || null }
     );
 
@@ -1348,8 +1353,16 @@ router.get('/api/teacher/bookings', handle(async (req, res) => {
         roomNumber: r.ROOM_NUMBER,
         courseName: r.COURSE_NAME,
         courseCode: r.COURSE_CODE,
-        studentName: r.STUDENT_NAME,
-        displayName,
+         studentName: r.STUDENT_NAME,
+         studentId: r.STUDENT_CODE || null,
+         batch: r.STUDENT_BATCH || null,
+         semester: r.SEMESTER || null,
+         examType: r.EXAM_TYPE || null,
+         presentationMode: r.PRESENTATION_MODE || null,
+         submissionDeadline: r.SUBMISSION_DEADLINE ? new Date(r.SUBMISSION_DEADLINE).toISOString() : null,
+         videoLink: r.VIDEO_LINK || null,
+         marks: r.MARKS != null ? Number(r.MARKS) : null,
+         displayName,
         submissionStatus: subStatus,
         submissionId: r.SUBMISSION_ID || null,
         isDeadlinePassed: isDeadlinePassed(r.SUBMISSION_DEADLINE),

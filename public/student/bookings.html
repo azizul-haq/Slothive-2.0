@@ -20,69 +20,60 @@
 
   <!-- Submit / Edit Presentation Modal -->
   <div id="submit-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-      <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-lg bg-accent/20 text-accent2 grid place-items-center">
-            <i class="ti ti-upload text-xl"></i>
-          </div>
-          <div>
-            <h3 id="modal-title" class="font-semibold text-tx">Submit Presentation</h3>
-            <p id="modal-subtitle" class="text-xs text-tx3">Upload your presentation slides and video link</p>
-          </div>
-        </div>
-        <button id="close-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+    <div class="bg-white border border-[#E4E4E7] rounded-xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between px-4 py-3.5 border-b border-[#E4E4E7] bg-[#FAFAFA]">
+        <h3 id="modal-title" class="text-base font-semibold text-[#09090B]">Submit Presentation</h3>
+        <button id="close-modal-btn" class="text-[#71717A] hover:text-[#09090B] p-1.5 rounded-lg hover:bg-[#F3F4F6]"><i class="ti ti-x"></i></button>
       </div>
 
-      <div class="p-6 overflow-y-auto space-y-5 text-sm">
-        <!-- Read-only Booking Info Banner -->
-        <div id="modal-booking-info" class="p-4 rounded-xl bg-s2/60 border border-bord/60 space-y-2"></div>
+      <div class="p-4 space-y-3 overflow-y-auto">
+        <!-- Compact single-line context strip -->
+        <div id="modal-context-strip" class="border border-[#E4E4E7] rounded-lg bg-[#FAFAFA] px-3 py-2 text-xs text-[#3F3F46]"></div>
 
-        <!-- Deadline Notice -->
-        <div id="modal-deadline-notice" class="flex items-center justify-between p-3 rounded-lg border text-xs"></div>
+        <!-- Auto-attendance / deadline bar -->
+        <div id="modal-deadline-notice" class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs font-medium"></div>
 
-        <!-- File Upload Section -->
+        <!-- Video Link -->
         <div>
-          <label class="block font-medium text-tx mb-1.5">Presentation Files <span class="text-tx3 font-normal">(PDF, PPT, PPTX, DOC, DOCX, TXT · Max 20MB · Up to 5 files)</span></label>
-          <div id="dropzone" class="border-2 border-dashed border-bord hover:border-accent2/60 rounded-xl p-6 text-center cursor-pointer transition bg-s2/20 hover:bg-s2/40">
-            <i class="ti ti-cloud-upload text-3xl text-accent2 mb-2 inline-block"></i>
-            <p class="text-tx font-medium">Drag & drop files here, or <span class="text-accent2 underline">browse</span></p>
-            <p class="text-xs text-tx3 mt-1">Supports presentation slides, documents and text notes</p>
-            <input type="file" id="file-input" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.txt" class="hidden">
+          <label class="block text-[12px] font-medium text-[#09090B] mb-1.5">Presentation Video Link <span class="text-[#52525B] font-normal">(YouTube, Google Drive, or Facebook)</span></label>
+          <div class="relative flex-1">
+            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#52525B]"><i class="ti ti-link text-lg" id="platform-icon"></i></span>
+            <input type="url" id="video-link-input" placeholder="https://www.youtube.com/watch?v=... or Google Drive link"
+                   class="w-full bg-white border border-[#E4E4E7] rounded-lg pl-10 pr-3 py-2 text-[#09090B] text-sm focus:outline-none focus:border-[#18181B]">
           </div>
-          <div id="file-list" class="mt-3 space-y-2"></div>
+          <button type="button" id="test-video-btn" class="mt-2 inline-flex items-center gap-1.5 border border-[#E4E4E7] bg-white px-2.5 py-2 text-[12px] font-medium text-[#09090B] rounded-lg hover:bg-[#F4F4F5] shrink-0">
+            <i class="ti ti-external-link"></i> Test Link
+          </button>
+          <p id="video-link-error" class="text-[#DC2626] text-[11px] mt-1 hidden"></p>
         </div>
 
-        <!-- Video Link Section -->
+        <!-- Slim horizontal file dropzone -->
         <div>
-          <label for="video-link-input" class="block font-medium text-tx mb-1.5">Presentation Video Link <span class="text-tx3 font-normal">(YouTube, Google Drive, or Facebook)</span></label>
-          <div class="flex gap-2">
-            <div class="relative flex-1">
-              <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-tx3">
-                <i class="ti ti-brand-youtube text-lg" id="platform-icon"></i>
-              </span>
-              <input type="url" id="video-link-input" placeholder="https://www.youtube.com/watch?v=... or Google Drive link"
-                     class="w-full bg-s2 border border-bord rounded-lg pl-10 pr-3 py-2 text-tx text-sm focus:outline-none focus:border-accent2">
+          <label class="block text-[12px] font-medium text-[#09090B] mb-1.5">Presentation Files <span class="text-[#52525B] font-normal">(PDF, PPTX, DOCX · Max 5 files, 20MB)</span></label>
+          <div id="dropzone" class="border border-dashed border-[#E4E4E7] rounded-lg px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#F4F4F5] transition">
+            <div class="flex items-center gap-2">
+              <i class="ti ti-cloud-upload text-[#71717A] shrink-0"></i>
+              <span class="text-[#09090B] text-[12px] font-medium shrink-0">Drop slides here or Browse</span>
             </div>
-            <button type="button" id="test-video-btn" class="btn btn-secondary text-xs shrink-0"><i class="ti ti-external-link"></i> Test Link</button>
+            <input type="file" id="file-input" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.txt" class="hidden">
           </div>
-          <p id="video-link-error" class="text-danger text-xs mt-1 hidden"></p>
+          <div id="file-list" class="mt-2 space-y-1.5"></div>
         </div>
 
         <!-- Additional Notes -->
         <div>
-          <label for="notes-input" class="block font-medium text-tx mb-1.5">Additional Notes <span class="text-tx3 font-normal">(Optional)</span></label>
-          <textarea id="notes-input" rows="3" placeholder="Add any notes or messages for your teacher..."
-                    class="w-full bg-s2 border border-bord rounded-lg p-3 text-tx text-sm focus:outline-none focus:border-accent2 resize-none"></textarea>
+          <label for="notes-input" class="block text-[12px] font-medium text-[#09090B] mb-1.5">Additional Notes <span class="text-[#52525B] font-normal">(Optional)</span></label>
+          <textarea id="notes-input" rows="2" placeholder="Add any notes or messages for your teacher..."
+                    class="w-full bg-white border border-[#E4E4E7] rounded-lg p-2.5 text-[#09090B] text-sm focus:outline-none focus:border-[#18181B] resize-none"></textarea>
         </div>
       </div>
 
       <!-- Footer Buttons -->
-      <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-between gap-3">
-        <button id="cancel-modal-btn" class="btn btn-secondary text-xs">Cancel</button>
-        <div class="flex items-center gap-2">
-          <button id="save-draft-btn" class="btn btn-secondary text-xs"><i class="ti ti-device-floppy"></i> Save as Draft</button>
-          <button id="submit-btn" class="btn btn-primary text-xs"><i class="ti ti-send"></i> Submit Presentation</button>
+      <div class="px-4 py-3.5 border-t border-[#E4E4E7] bg-[#FAFAFA] flex items-center justify-between gap-2">
+        <button id="cancel-modal-btn" class="border border-[#E4E4E7] bg-white h-8 px-2.5 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Cancel</button>
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button id="save-draft-btn" class="border border-[#E4E4E7] bg-white h-8 px-2.5 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0"><i class="ti ti-device-floppy"></i> Save Draft</button>
+          <button id="submit-btn" class="bg-[#10B981] hover:bg-[#059669] h-8 px-3 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap shrink-0"><i class="ti ti-send"></i> Submit Presentation</button>
         </div>
       </div>
     </div>
@@ -134,7 +125,7 @@ if (user) {
     <div id="waitlist-banner-slot"></div>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
       <div>
-        <h2 class="text-base font-semibold text-tx">Active Presentations & Bookings</h2>
+        <h2 class="text-base font-semibold text-[#09090B]">Active Presentations & Bookings</h2>
         <p class="text-xs text-tx3">Bookings stay here until submission deadline passes, then move to History.</p>
       </div>
       <a href="history.html" class="btn btn-secondary text-xs"><i class="ti ti-history"></i> View History</a>
@@ -142,48 +133,82 @@ if (user) {
     <div id="bookings-table" class="card overflow-x-auto"></div>
   `;
 
-  const STATUS_BADGE = {
-    confirmed: 'badge-ok',
-    attended: 'badge-ok',
-    no_show: 'badge-danger',
-    completed: 'badge-neutral',
-    cancelled: 'badge-danger',
-    expired: 'badge-warn',
+  const SUB_BADGE = {
+  'Submitted': 'badge-ok',
+  'Draft': 'badge-neutral',
+  'Not Submitted': 'badge-warn',
+  'Missed': 'badge-danger',
+};
+  const EXAM_LABEL = {
+    midterm: 'Midterm',
+    final: 'Final',
+    quiz: 'Quiz',
+    assignment: 'Assignment',
+    presentation: 'Presentation',
   };
-
-  const ATT_BADGE = {
-    present: 'badge-ok',
-    late: 'badge-warn',
-    absent: 'badge-rose',
-    excused: 'badge-neutral',
-  };
-
-  const SUB_BADGES = {
-    'Submitted': 'badge-ok',
-    'Not Submitted': 'badge-warn',
-    'Missed': 'badge-danger',
-  };
-
-  const EXAM_LABEL = { MID: 'Mid', FINAL: 'Final' };
-  function examLabel(v) { return v ? (EXAM_LABEL[v] || v) : '—'; }
+  function examLabel(v) {
+    if (!v) return '—';
+    return EXAM_LABEL[String(v).toLowerCase()] || EXAM_LABEL[v] || String(v);
+  }
+  function formatSlotTime(val) {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (/[AP]M/i.test(s)) {
+      const m = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+      if (m) {
+        let h = Number(m[1]); const min = m[2]; const ap = m[3].toUpperCase();
+        if (h === 0) h = 12;
+        return `${h}:${min} ${ap}`;
+      }
+      return s.replace(/\s+/g, ' ').toUpperCase();
+    }
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+    const parts = s.split(':');
+    const h = Number(parts[0]);
+    const m = Number(parts[1] || 0);
+    if (Number.isFinite(h)) {
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hh = ((h + 11) % 12) + 1;
+      return `${hh}:${String(m).padStart(2, '0')} ${ampm}`;
+    }
+    return s;
+  }
+  const fmtTime = formatSlotTime;
   function fmtDue(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
     return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ' · ');
   }
-  function dueChipHtml(b) {
-    if (!b.submissionDeadline) return `<span class="chip chip-neutral text-[10px]">Due: —</span>`;
-    const dl = new Date(b.submissionDeadline);
-    if (isNaN(dl.getTime())) return `<span class="chip chip-neutral text-[10px]">Due: —</span>`;
-    const left = dl.getTime() - Date.now();
-    const label = fmtDue(b.submissionDeadline);
-    let cls;
-    if (left <= 0) cls = 'chip-rose';
-    else if (left < 24 * 60 * 60 * 1000) cls = 'chip-warn';
-    else cls = 'chip-ok';
-    return `<span class="chip ${cls} text-[10px]">${escapeHtml(label)}</span>`;
+  function fmtDeadline(iso) {
+    if (!iso) return { date: '—', time: '—', cls: 'text-[#52525B]' };
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return { date: '—', time: '—', cls: 'text-[#52525B]' };
+    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const left = d.getTime() - Date.now();
+    const cls = left <= 0
+      ? 'text-[#BE123C]'
+      : left < 24 * 60 * 60 * 1000
+        ? 'text-[#92400E]'
+        : 'text-[#166534]';
+    return { date, time, cls };
   }
+  function svg(path, cls = 'w-3.5 h-3.5 text-[#71717A] shrink-0') {
+    return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  }
+  const ICON = {
+    book: svg('<path d="M2 6h20v12H2z"/><path d="M6 10l4 4 4-4"/><path d="M14 14l4 4 4-4"/>'),
+    copy: svg('<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 20v-4"/><path d="M16 16v-4"/>'),
+    calendar: svg('<path d="M3 4v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V4"/><path d="M16 2v4"/><path d="M8 2v4"/>'),
+    pin: svg('<path d="M9 11l3 5 3-5"/><path d="M12 2a4 4 0 1 0 4 4v1"/>'),
+    clock: svg('<path d="M12 6v6l4 2"/><path d="M5 12a7 7 0 1 0 7 0 7 7 0 0 0-7 0Z"/>'),
+    user: svg('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><path d="M3 3v2a6 6 0 0 0 6 6h10a6 6 0 0 0 6-6V3"/><path d="M16 17a2 2 0 1 0-4 0v2a2 2 0 1 0 4 0Z"/>'),
+  };
+  function pill(cls, text) { return `<span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${cls}">${escapeHtml(text)}</span>`; }
 
   const { profile } = await api.get('/profile/me').catch(() => ({ profile: {} }));
   const studentInfo = { fullName: profile.fullName, studentCode: profile.studentCode };
@@ -191,238 +216,293 @@ if (user) {
   let currentBookings = [];
   let offerTimer = null;
 
-  async function load() {
+async function load() {
     if (offerTimer) { clearInterval(offerTimer); offerTimer = null; }
 
-    const [{ bookings }, { waitlist }] = await Promise.all([
-      api.get(appendTermParams('/bookings/mine?scope=active')),
-      api.get('/waitlist/mine').catch(() => ({ waitlist: [] })),
-    ]);
-    const rawBookings = bookings || [];
-    const sel = getSelectedTerm();
-    currentBookings = (sel.semester || sel.examType)
-      ? rawBookings.filter((b) => (!sel.semester || b.semester === sel.semester) && (!sel.examType || b.examType === sel.examType))
-      : rawBookings;
+    const wrap = document.getElementById('bookings-table');
+    if (!wrap) return;
 
-    const marksMap = new Map();
     try {
-      const { presentations } = await api.get('/api/student/presentations').catch(() => ({ presentations: [] }));
-      for (const p of presentations || []) marksMap.set(p.bookingId, p);
-    } catch { /* non-fatal */ }
+      const [{ bookings }, { waitlist }] = await Promise.all([
+        api.get(appendTermParams('/bookings/mine?scope=active')),
+        api.get('/waitlist/mine').catch(() => ({ waitlist: [] })),
+      ]);
+      const rawBookings = Array.isArray(bookings) ? bookings : [];
+      const sel = getSelectedTerm();
+      currentBookings = (sel.semester || sel.examType)
+        ? rawBookings.filter((b) => (!sel.semester || b.semester === sel.semester) && (!sel.examType || b.examType === sel.examType))
+        : rawBookings;
 
-    function marksCell(b) {
-      const m = marksMap.get(b.id);
-      if (!m || m.marks == null) return '<span class="text-tx3 text-xs">—</span>';
-      return `<div class="font-semibold text-tx">${m.marks}${m.marks_status ? ` <span class="text-tx3 text-xs">· ${escapeHtml(m.marks_status)}</span>` : ''}</div>`;
-    }
+      const marksMap = new Map();
+      try {
+        const { presentations } = await api.get('/api/student/presentations').catch(() => ({ presentations: [] }));
+        for (const p of presentations || []) marksMap.set(String(p.bookingId), p);
+      } catch { /* non-fatal */ }
 
-    // Urgent offer banner
+      const countSubmitted = currentBookings.filter((b) => String(b.submissionStatus || '').toLowerCase() === 'submitted').length;
+      const countPending = currentBookings.filter((b) => {
+        const s = String(b.submissionStatus || '').toLowerCase();
+        return s !== 'submitted' && s !== 'missed';
+      }).length;
+      const countGraded = [...marksMap.values()].filter((p) => p.marks != null).length;
 
-    // Urgent offer banner
-    const bannerSlot = document.getElementById('waitlist-banner-slot');
-    const activeOffer = (waitlist || []).find((w) => w.status === 'offered' && w.expiresInMs > 0);
-    if (activeOffer) {
-      let remainingSec = Math.floor(activeOffer.expiresInMs / 1000);
-      const formatCountdown = (sec) => {
-        const m = Math.floor(sec / 60);
-        const s = sec % 60;
-        return `${m}:${s < 10 ? '0' : ''}${s}`;
-      };
-
-      bannerSlot.innerHTML = `
-        <div class="p-4 rounded-xl bg-accent2/10 border-2 border-accent2 mb-4 flex flex-wrap items-center justify-between gap-4 animate-in fade-in">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-accent2/20 text-accent2 grid place-items-center text-xl shrink-0 animate-pulse">
-              <i class="ti ti-bell-ringing"></i>
-            </div>
-            <div>
-              <p class="font-bold text-base text-accent2">Slot Offered from Waitlist!</p>
-              <p class="text-xs text-tx">
-                Room <strong>${activeOffer.roomNumber}</strong> · <strong>${activeOffer.courseName}</strong> (${activeOffer.startTime}-${activeOffer.endTime} on ${activeOffer.date})
-              </p>
-              <p class="text-xs tabular-nums text-warn mt-1">
-                <i class="ti ti-clock"></i> Offer expires in: <span id="offer-timer-text-b" class="font-bold">${formatCountdown(remainingSec)}</span>
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="b-accept-btn" class="btn btn-primary text-xs"><i class="ti ti-check"></i> Accept Offer</button>
-            <button id="b-decline-btn" class="btn btn-secondary text-xs text-danger hover:bg-danger/10"><i class="ti ti-x"></i> Decline</button>
-          </div>
+      const kpiCard = (label, value, valueCls = 'text-[#09090B]') => `
+        <div class="bg-white border border-[#E4E4E7] rounded-xl p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-[#52525B]">${escapeHtml(label)}</p>
+          <p class="mt-1 text-2xl font-bold tabular-nums ${valueCls}">${escapeHtml(value)}</p>
         </div>
       `;
 
-      offerTimer = setInterval(() => {
-        remainingSec--;
-        const timerEl = document.getElementById('offer-timer-text-b');
-        if (timerEl) {
-          if (remainingSec <= 0) {
-            timerEl.textContent = 'Expired';
-            clearInterval(offerTimer);
-            load();
-          } else {
-            timerEl.textContent = formatCountdown(remainingSec);
-          }
+      const kpi = `
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+          ${kpiCard('Active Bookings', currentBookings.length)}
+          ${kpiCard('Pending Submission', countPending, 'text-[#92400E]')}
+          ${kpiCard('Submitted', countSubmitted, 'text-[#166534]')}
+          ${kpiCard('Graded', countGraded, 'text-[#1D4ED8]')}
+        </div>
+      `;
+
+      // Urgent offer banner
+      const bannerSlot = document.getElementById('waitlist-banner-slot');
+      if (bannerSlot) {
+        const activeOffer = (waitlist || []).find((w) => w.status === 'offered' && w.expiresInMs > 0);
+        if (activeOffer) {
+          let remainingSec = Math.floor(activeOffer.expiresInMs / 1000);
+          const formatCountdown = (sec) => {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+          };
+
+          bannerSlot.innerHTML = `
+            <div class="p-4 rounded-xl bg-accent2/10 border-2 border-accent2 mb-4 flex flex-wrap items-center justify-between gap-4 animate-in fade-in">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-accent2/20 text-accent2 grid place-items-center text-xl shrink-0 animate-pulse">
+                  <i class="ti ti-bell-ringing"></i>
+                </div>
+                <div>
+                  <p class="font-bold text-base text-accent2">Slot Offered from Waitlist!</p>
+                  <p class="text-xs text-tx">
+                    Room <strong>${escapeHtml(activeOffer.roomNumber)}</strong> · <strong>${escapeHtml(activeOffer.courseName)}</strong> (${activeOffer.startTime}-${activeOffer.endTime} on ${activeOffer.date})
+                  </p>
+                  <p class="text-xs tabular-nums text-warn mt-1">
+                    <i class="ti ti-clock"></i> Offer expires in: <span id="offer-timer-text-b" class="font-bold">${formatCountdown(remainingSec)}</span>
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="b-accept-btn" class="btn btn-primary text-xs"><i class="ti ti-check"></i> Accept Offer</button>
+                <button id="b-decline-btn" class="btn btn-secondary text-xs text-danger hover:bg-danger/10"><i class="ti ti-x"></i> Decline</button>
+              </div>
+            </div>
+          `;
+
+          offerTimer = setInterval(() => {
+            remainingSec--;
+            const timerEl = document.getElementById('offer-timer-text-b');
+            if (timerEl) {
+              if (remainingSec <= 0) {
+                timerEl.textContent = 'Expired';
+                clearInterval(offerTimer);
+                load();
+              } else {
+                timerEl.textContent = formatCountdown(remainingSec);
+              }
+            }
+          }, 1000);
+
+          document.getElementById('b-accept-btn').addEventListener('click', async () => {
+            try {
+              const res = await api.post(`/waitlist/${activeOffer.id}/accept`, { topic: 'Waitlist Presentation' });
+              showToast(`Offer accepted! Token: ${res.token}`, 'ok');
+              load();
+            } catch (err) {
+              showToast(err.message, 'danger');
+            }
+          });
+
+          document.getElementById('b-decline-btn').addEventListener('click', async () => {
+            if (!confirm('Are you sure you want to decline this slot offer? It will be offered to the next student.')) return;
+            try {
+              await api.post(`/waitlist/${activeOffer.id}/decline`);
+              showToast('Offer declined.', 'neutral');
+              load();
+            } catch (err) {
+              showToast(err.message, 'danger');
+            }
+          });
+        } else {
+          bannerSlot.innerHTML = '';
         }
-      }, 1000);
+      }
 
-      document.getElementById('b-accept-btn').addEventListener('click', async () => {
-        try {
-          const res = await api.post(`/waitlist/${activeOffer.id}/accept`, { topic: 'Waitlist Presentation' });
-          showToast(`Offer accepted! Token: ${res.token}`, 'ok');
-          load();
-        } catch (err) {
-          showToast(err.message, 'danger');
-        }
-      });
+      if (currentBookings.length === 0) {
+        wrap.innerHTML = `${kpi}
+          <div class="bg-white rounded-xl border border-[#D4D4D8] p-10 text-center">
+            <p class="text-sm font-medium text-[#09090B]">No active bookings.</p>
+            <p class="text-xs text-[#52525B] mt-1">Browse open slots or check History for past submissions.</p>
+            <div class="mt-4 flex items-center justify-center gap-2">
+              <a href="browse.html" class="btn btn-secondary text-xs">Browse open slots</a>
+              <a href="history.html" class="btn btn-secondary text-xs">View History</a>
+            </div>
+          </div>`;
+        return;
+      }
 
-      document.getElementById('b-decline-btn').addEventListener('click', async () => {
-        if (!confirm('Are you sure you want to decline this slot offer? It will be offered to the next student.')) return;
-        try {
-          await api.post(`/waitlist/${activeOffer.id}/decline`);
-          showToast('Offer declined.', 'neutral');
-          load();
-        } catch (err) {
-          showToast(err.message, 'danger');
-        }
-      });
-    } else {
-      bannerSlot.innerHTML = '';
-    }
-
-    const wrap = document.getElementById('bookings-table');
-
-    if (currentBookings.length === 0) {
-      wrap.innerHTML = `<p class="text-center text-tx3 py-10">No active bookings. <a href="browse.html" class="text-accent2 hover:underline">Browse open slots</a> or <a href="history.html" class="text-accent2 hover:underline">check History</a>.</p>`;
-      return;
-    }
-
-    wrap.innerHTML = `
-      <table class="w-full text-sm">
-        <thead>
-          <tr class="text-left text-tx3 border-b border-bord text-xs uppercase font-medium">
-            <th class="py-2.5 pr-4">Course</th>
-            <th class="py-2.5 pr-4">Room & Time</th>
-            <th class="py-2.5 pr-4">Topic & Token</th>
-            <th class="py-2.5 pr-4">Type</th>
-            <th class="py-2.5 pr-4">Booking</th>
-            <th class="py-2.5 pr-4">Submission</th>
-            <th class="py-2.5 pr-4 text-right">Marks</th>
-            <th class="py-2.5 pr-4 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-bord/50">
-          ${currentBookings.map((b) => {
-            const isGroup = b.type === 'group';
-            const isSubmitted = b.submissionStatus === 'Submitted';
-
-            return `
-              <tr class="hover:bg-s2/30 transition">
-                <td class="py-3 pr-4">
-                  <div class="font-medium text-tx">${escapeHtml(b.courseName)}</div>
-                  <div class="text-xs text-tx3 tabular-nums">${escapeHtml(b.courseCode)} · ${escapeHtml(b.teacherName)}</div>
-                  <div class="flex flex-wrap items-center gap-2 mt-2">
-                    <span class="chip chip-neutral text-[10px]">${escapeHtml(b.semester || '—')} · ${escapeHtml(examLabel(b.examType))}</span>
-                    ${b.presentationMode === 'VIDEO_ONLY' ? '<span class="chip chip-accent text-[10px]">Video</span>' : '<span class="chip chip-ok text-[10px]">In-Person</span>'}
-                    ${dueChipHtml(b)}
-                  </div>
-                </td>
-                <td class="py-3 pr-4 text-tx2 text-xs">
-                  <div class="font-medium text-tx">Room ${escapeHtml(b.roomNumber)}</div>
-                  <div class="text-tx3">${escapeHtml(b.date)} · ${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</div>
-                </td>
-                <td class="py-3 pr-4 text-tx2 max-w-[180px] truncate" title="${escapeHtml(b.topic)}">
-                  <span class="text-tx font-medium">${escapeHtml(b.topic)}</span>
-                  <div class="text-xs tabular-nums text-accent2">#${escapeHtml(b.token)}</div>
-                </td>
-                <td class="py-3 pr-4 text-xs">
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${isGroup ? 'bg-accent/15 text-accent2' : 'bg-s2 text-tx2'}">
-                    <i class="ti ${isGroup ? 'ti-users' : 'ti-user'}"></i> ${escapeHtml(b.type)}
-                  </span>
-                  ${isGroup && !b.isLeader ? '<div class="text-[10px] text-accent2">Member</div>' : ''}
-                </td>
-                <td class="py-3 pr-4">
-                  <div class="flex flex-col gap-1 items-start">
-                    <span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'} capitalize">${escapeHtml(b.status === 'no_show' ? 'No-Show' : b.status)}</span>
-                    ${b.attendanceStatus ? `
-                      <span class="badge ${ATT_BADGE[b.attendanceStatus] || 'badge-neutral'} text-[10px] uppercase font-bold tracking-wider">
-                        <i class="ti ti-check text-xs"></i> ${escapeHtml(b.attendanceStatus)}
-                      </span>
-                    ` : `
-                      <span class="badge badge-neutral text-[10px] uppercase font-bold tracking-wider"><i class="ti ti-clock text-xs"></i> Pending</span>
-                    `}
-                  </div>
-                </td>
-                <td class="py-3 pr-4">
-                  <span class="badge ${SUB_BADGES[b.submissionStatus] || 'badge-neutral'}">${escapeHtml(b.submissionStatus)}</span>
-                  ${b.isDraft ? '<span class="badge badge-neutral ml-1 text-[10px]">Draft</span>' : ''}
-                </td>
-                <td class="py-3 pr-4 text-right">${marksCell(b)}</td>
-                <td class="py-3 pr-4 text-right">
-                  <div class="flex items-center justify-end gap-1.5">
-                    <button data-id="${b.id}" class="view-token btn btn-ghost text-xs py-1 px-2.5" title="View Booking Pass">
-                      <i class="ti ti-id"></i> Booking Pass
-                    </button>
-                    ${!b.isSlotEnded ? `
-                      ${b.status === 'confirmed' ? `<button data-cancel="${b.id}" class="btn btn-danger text-xs py-1 px-2.5">Cancel</button>` : ''}
-                    ` : `
-                      ${!isSubmitted && !b.isDeadlinePassed ? `
-                        <button data-submit="${b.id}" class="btn btn-primary text-xs py-1 px-2.5">
-                          <i class="ti ti-upload"></i> Submit Presentation
-                        </button>
-                      ` : ''}
-                      ${isSubmitted && !b.isDeadlinePassed ? `
-                        <button data-edit="${b.id}" class="btn btn-primary text-xs py-1 px-2.5">
-                          <i class="ti ti-edit"></i> Edit
-                        </button>
-                      ` : ''}
-                      ${isSubmitted ? `
-                        <button data-view="${b.id}" class="btn btn-secondary text-xs py-1 px-2.5">
-                          <i class="ti ti-eye"></i> View
-                        </button>
-                      ` : ''}
-                    `}
-                  </div>
-                </td>
+      wrap.innerHTML = `
+        ${kpi}
+        <div class="bg-white rounded-xl border border-[#D4D4D8] overflow-x-auto w-full min-w-0">
+          <table class="w-full min-w-[1180px] text-[13px] border-separate border-spacing-0">
+            <colgroup>
+              <col style="width:5%" />
+              <col style="width:14%" />
+              <col style="width:22%" />
+              <col style="width:18%" />
+              <col style="width:14%" />
+              <col style="width:14%" />
+              <col style="width:9%" />
+              <col style="width:24%" />
+            </colgroup>
+            <thead class="bg-[#FAFAFA] border-b border-[#D4D4D8]">
+              <tr>
+                <th class="px-4 py-3 text-center text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">SL</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Token</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Course</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Room &amp; Schedule</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Deadline</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Status</th>
+                <th class="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Marks</th>
+                <th class="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Actions</th>
               </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
+            </thead>
+            <tbody class="divide-y divide-[#E4E4E7]">
+              ${currentBookings.map((b, idx) => {
+                const isVideo = b.presentationMode === 'VIDEO_ONLY';
+                const isSubmitted = String(b.submissionStatus || '').toLowerCase() === 'submitted';
+                const subRaw = String(b.submissionStatus || '').toLowerCase();
+                const attRaw = String(b.attendanceStatus || '').toLowerCase();
+                const attLabel = attRaw === 'present' ? 'Present' : attRaw === 'late' ? 'Late' : attRaw === 'absent' ? 'Absent' : attRaw === 'excused' ? 'Excused' : 'Pending';
+                const attCls = attRaw === 'present' ? 'border border-[#BBF7D0]/60 bg-[#F0FDF4]/60 text-[#166534]' :
+                  attRaw === 'late' ? 'border border-[#FDE68A]/60 bg-[#FFFBEB]/60 text-[#92400E]' :
+                  attRaw === 'absent' ? 'border border-[#FECACA]/60 bg-[#FFF1F2]/60 text-[#BE123C]' : 'border border-[#E4E4E7] bg-[#F4F4F5] text-[#52525B]';
+                const subLabel = { submitted: 'Submitted', draft: 'Draft', 'not submitted': 'Not Submitted', missed: 'Missed' }[subRaw] || 'Not Submitted';
+                const subCls = subRaw === 'submitted' ? 'border border-[#BBF7D0]/60 bg-[#F0FDF4]/60 text-[#166534]' :
+                  subRaw === 'draft' ? 'border border-[#E4E4E7] bg-[#F4F4F5] text-[#52525B]' :
+                  subRaw === 'missed' ? 'border border-[#FECACA]/60 bg-[#FFF1F2]/60 text-[#BE123C]' : 'border border-[#FDE68A]/60 bg-[#FFFBEB]/60 text-[#92400E]';
+                const roomLabel = isVideo ? 'Video Only' : `Room ${b.roomNumber}`;
+                const m = marksMap.get(String(b.id));
+                const deadline = fmtDeadline(b.submissionDeadline);
+                const courseMeta = [b.courseCode, b.teacherName, b.semester, b.examType ? `(${examLabel(b.examType)})` : ''].filter(Boolean).join(' · ');
 
-    // Attach listeners
-    wrap.querySelectorAll('.view-token').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const booking = currentBookings.find((b) => String(b.id) === btn.dataset.id);
-        if (booking) openTokenModal(booking, studentInfo);
+                return `
+                  <tr class="hover:bg-[#F4F4F5]/60 transition">
+                    <td class="px-4 py-3.5 align-middle text-center whitespace-nowrap">
+                      <span class="font-mono text-xs text-[#71717A]">${String(idx + 1).padStart(2, '0')}</span>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle whitespace-nowrap">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-mono font-bold whitespace-nowrap text-[#09090B]">#${escapeHtml(b.token)}</span>
+                        <button data-copy="${escapeHtml(b.token)}" class="p-1 text-[#71717A] hover:text-[#09090B] rounded-md hover:bg-[#F4F4F5] shrink-0" title="Copy token">${ICON.copy}</button>
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle">
+                      <div class="font-semibold text-[#09090B] truncate" title="${escapeHtml(b.courseName)}">${escapeHtml(b.courseName)}</div>
+                      <div class="text-[#52525B] text-[11px] truncate mt-0.5" title="${escapeHtml(courseMeta)}">${escapeHtml(courseMeta)}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle">
+                      <div class="flex items-center gap-1.5 whitespace-nowrap">
+                        <span class="font-semibold text-[#09090B]">${escapeHtml(roomLabel)}</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-medium whitespace-nowrap ${isVideo ? 'border-[#E4E4E7] bg-[#F4F4F5] text-[#3F3F46]' : 'border-[#BBF7D0]/60 bg-[#F0FDF4]/60 text-[#166534]'}">${isVideo ? 'Video' : 'In-Person'}</span>
+                      </div>
+                      <div class="text-[#52525B] text-[11px] whitespace-nowrap mt-1">${escapeHtml(b.date || '—')} · ${fmtTime(b.startTime)} – ${fmtTime(b.endTime)}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle whitespace-nowrap">
+                      <div class="font-semibold ${deadline.cls}">${escapeHtml(deadline.date)}</div>
+                      <div class="text-[11px] mt-0.5 ${deadline.cls}">${escapeHtml(deadline.time)}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle whitespace-nowrap">
+                      <div class="space-y-1">
+                        ${pill(attCls, attLabel)}
+                        ${pill(subCls, subLabel)}
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle text-right whitespace-nowrap">
+                      <div class="font-mono tabular-nums font-semibold text-[#09090B]">${m && m.marks != null ? `${m.marks} / 20` : '—'}</div>
+                    </td>
+                    <td class="px-4 py-3.5 align-middle text-right">
+                      <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                        <button data-id="${b.id}" class="view-token border border-[#E4E4E7] bg-white h-8 px-2.5 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0" title="View Booking Pass"><i class="ti ti-id"></i> Pass</button>
+                        ${!b.isSlotEnded ? `
+                          ${b.status === 'confirmed' ? `<button data-cancel="${b.id}" class="border border-[#FECACA] bg-[#FEF2F2] h-8 px-2.5 text-xs font-medium text-[#DC2626] rounded-lg whitespace-nowrap hover:bg-[#FEF2F2]/80 shrink-0">Cancel</button>` : ''}
+                          ${!isSubmitted ? `<button data-submit="${b.id}" class="bg-[#10B981] hover:bg-[#059669] h-8 px-3 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap shrink-0"><i class="ti ti-upload"></i> ${b.submissionStatus === 'Draft' ? 'Edit Draft' : 'Submit Presentation'}</button>` : ''}
+                          ${isSubmitted && !b.isDeadlinePassed ? `<button data-edit="${b.id}" class="bg-[#10B981] hover:bg-[#059669] h-8 px-3 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap shrink-0"><i class="ti ti-edit"></i> Edit</button>` : ''}
+                          ${isSubmitted ? `<button data-view="${b.id}" class="border border-[#E4E4E7] bg-white h-8 px-2.5 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0"><i class="ti ti-eye"></i> View</button>` : ''}
+                        ` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      wrap.querySelectorAll('.view-token').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const booking = currentBookings.find((b) => String(b.id) === btn.dataset.id);
+          if (booking) openTokenModal(booking, studentInfo);
+        });
       });
-    });
 
-    wrap.querySelectorAll('[data-cancel]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        if (!confirm('Cancel this booking?')) return;
-        try {
-          await api.patch(`/bookings/${btn.dataset.cancel}/cancel`);
-          showToast('Booking cancelled.', 'ok');
-          load();
-        } catch (err) { showToast(err.message, 'danger'); }
+      wrap.querySelectorAll('[data-copy]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText('#' + btn.dataset.copy);
+            showToast('Token copied to clipboard', 'ok');
+          } catch { showToast('Copy failed.', 'danger'); }
+        });
       });
-    });
 
-    wrap.querySelectorAll('[data-submit]').forEach((btn) => {
-      btn.addEventListener('click', () => openSubmitModal(btn.dataset.submit, false));
-    });
+      wrap.querySelectorAll('[data-cancel]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Cancel this booking?')) return;
+          try {
+            await api.patch(`/bookings/${btn.dataset.cancel}/cancel`);
+            showToast('Booking cancelled.', 'ok');
+            load();
+          } catch (err) { showToast(err.message, 'danger'); }
+        });
+      });
 
-    wrap.querySelectorAll('[data-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => openSubmitModal(btn.dataset.edit, true));
-    });
+      wrap.querySelectorAll('[data-submit]').forEach((btn) => {
+        btn.addEventListener('click', () => openSubmitModal(btn.dataset.submit, false));
+      });
 
-    wrap.querySelectorAll('[data-view]').forEach((btn) => {
-      btn.addEventListener('click', () => openViewModal(btn.dataset.view));
-    });
+      wrap.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => openSubmitModal(btn.dataset.edit, true));
+      });
 
-    window.addEventListener('slothive:term-change', load);
+      wrap.querySelectorAll('[data-view]').forEach((btn) => {
+        btn.addEventListener('click', () => openViewModal(btn.dataset.view));
+      });
+
+      window.addEventListener('slothive:term-change', load);
+    } catch (err) {
+      console.error('[bookings] load failed:', err);
+      wrap.innerHTML = `
+        <div class="bg-white border border-[#FECACA] rounded-xl p-5">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-lg bg-[#FEF2F2] text-[#DC2626] grid place-items-center shrink-0"><i class="ti ti-alert-circle text-lg"></i></div>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-[#09090B]">Unable to load bookings</p>
+              <p class="text-xs text-[#52525B] mt-1">${escapeHtml(err && err.message ? err.message : 'Something went wrong while fetching your bookings.')}</p>
+              <button id="bookings-retry" class="mt-3 border border-[#E4E4E7] bg-white h-8 px-3 text-xs font-medium text-[#09090B] rounded-lg hover:bg-[#F4F4F5]">Retry</button>
+            </div>
+          </div>
+        </div>`;
+      wrap.querySelector('#bookings-retry')?.addEventListener('click', () => load());
+    }
   }
 
   // Submit Modal Logic
@@ -483,14 +563,11 @@ if (user) {
 
   function renderFileList() {
     fileListEl.innerHTML = selectedFiles.map((f, i) => `
-      <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
-        <div class="flex items-center gap-2.5 truncate">
-          <i class="ti ti-file-text text-accent2 text-base shrink-0"></i>
-          <span class="font-medium text-tx truncate">${f.name}</span>
-          <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
-        </div>
-        <button type="button" data-remove="${i}" class="text-tx3 hover:text-danger p-1 rounded transition"><i class="ti ti-trash"></i></button>
-      </div>
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#E4E4E7] bg-white text-[11px] font-medium text-[#09090B]">
+        <i class="ti ti-file-text text-[#71717A] shrink-0"></i>
+        <span class="truncate max-w-[170px]" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
+        <button type="button" data-remove="${i}" class="ml-1 p-1 text-[#52525B] hover:text-[#DC2626] rounded hover:bg-[#FEF2F2] shrink-0" title="Remove file"><i class="ti ti-x"></i></button>
+      </span>
     `).join('');
 
     fileListEl.querySelectorAll('[data-remove]').forEach((btn) => {
@@ -541,63 +618,46 @@ if (user) {
       currentSubmissionId = s ? s.submissionId : null;
 
       document.getElementById('modal-title').textContent = editMode ? 'Edit Presentation' : 'Submit Presentation';
-      document.getElementById('modal-subtitle').textContent = editMode ? 'Update your submitted slides, video link, or notes' : 'Upload your presentation slides and video link';
 
-      // Read-only booking info
-      const isGroup = b.type === 'group';
-      document.getElementById('modal-booking-info').innerHTML = `
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-          <div><span class="text-tx3 block">Course:</span><span class="text-tx font-medium">${escapeHtml(b.courseName)} (${escapeHtml(b.courseCode)})</span></div>
-          <div><span class="text-tx3 block">Teacher:</span><span class="text-tx font-medium">${escapeHtml(b.teacherName)}</span></div>
-          <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.sessionDate)}</span></div>
-          <div><span class="text-tx3 block">Scheduled Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
-          <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
-          <div><span class="text-tx3 block">Token:</span><span class="text-accent2 tabular-nums font-medium">#${escapeHtml(b.token)}</span></div>
-        </div>
-        ${isGroup ? `
-          <div class="mt-2 pt-2 border-t border-bord/50 text-xs">
-            <span class="text-tx3 block mb-1">Group Booking:</span>
-            <div class="flex flex-wrap gap-1.5">
-              <span class="px-2 py-0.5 rounded bg-accent/20 text-accent2 font-medium">Leader: ${escapeHtml(b.leaderName)} (${escapeHtml(b.leaderStudentCode)})</span>
-              ${b.groupMembers.map((m) => `<span class="px-2 py-0.5 rounded bg-s2 text-tx2">${escapeHtml(m.name)} (${escapeHtml(m.code)})</span>`).join('')}
-            </div>
-          </div>
-        ` : ''}
+      // Compact context strip (Course, Room, Time, Token — no Batch or Student ID)
+      const roomLabel = b.presentationMode === 'VIDEO_ONLY' ? 'Online Video Submission' : `Room ${escapeHtml(b.roomNumber)}`;
+      document.getElementById('modal-context-strip').innerHTML = `
+        ${escapeHtml(b.courseName)} (${escapeHtml(b.courseCode)}) · ${roomLabel} · ${fmtTime(b.startTime)}–${fmtTime(b.endTime)} · #${escapeHtml(b.token)}
       `;
 
-      // Deadline notice
-      const deadlineNotice = document.getElementById('modal-deadline-notice');
+      // Auto-attendance / deadline bar
+      const bar = document.getElementById('modal-deadline-notice');
       const isRevisionReq = s && s.status === 'revision_required';
+      const dl = b.deadline ? new Date(b.deadline) : null;
+      const left = dl && !isNaN(dl.getTime()) ? dl.getTime() - Date.now() : -1;
+      const dueText = b.deadline ? fmtDue(b.deadline) : '—';
 
       if (isRevisionReq) {
-        deadlineNotice.className = 'p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs space-y-1';
-        deadlineNotice.innerHTML = `
-          <div class="flex items-center gap-1.5 font-semibold text-amber-400">
-            <i class="ti ti-rotate-clockwise-2"></i> Revision Requested by Teacher
-          </div>
-          <p class="text-tx2 text-xs">${s.revisionInstructions ? `"${s.revisionInstructions}"` : 'Please review the revision instructions and resubmit your deliverables.'}</p>
-        `;
+        bar.className = 'flex items-center gap-1 px-3 py-2 rounded-lg border border-[#FCA5A5]/50 bg-[#FEF2F2]/40 text-[#991B1B] text-xs font-medium';
+        bar.innerHTML = `<i class="ti ti-rotate-clockwise-2 shrink-0"></i><span>Revision requested by teacher</span><span class="text-[#52525B] ml-auto">${s.revisionInstructions ? `"${escapeHtml(s.revisionInstructions)}"` : 'Please review the revision instructions and resubmit your deliverables.'}</span>`;
         document.getElementById('submit-btn').disabled = false;
         document.getElementById('submit-btn').textContent = 'Resubmit Deliverables';
         document.getElementById('save-draft-btn').disabled = false;
       } else if (st.isDeadlinePassed) {
-        deadlineNotice.className = 'flex items-center justify-between p-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-700 text-xs';
-        deadlineNotice.innerHTML = `<span class="flex items-center gap-1.5 font-medium"><i class="ti ti-alert-circle"></i> Deadline passed — submitting now will mark you Late</span><span class="text-tx3">Due: ${b.deadline ? fmtDue(b.deadline) : 'N/A'}</span>`;
+        bar.className = 'flex items-center gap-1 px-3 py-2 rounded-lg border border-[#FCA5A5]/50 bg-[#FFF1F2]/40 text-[#BE123C] text-xs font-medium';
+        bar.innerHTML = `<i class="ti ti-alert-circle shrink-0"></i><span>Deadline passed — submitting now marks you Late</span><span class="text-[#52525B] ml-auto">Due: ${dueText}</span>`;
+        document.getElementById('submit-btn').disabled = false;
+        document.getElementById('save-draft-btn').disabled = false;
+      } else if (left > 0 && left < 24 * 60 * 60 * 1000) {
+        bar.className = 'flex items-center gap-1 px-3 py-2 rounded-lg border border-[#FDE68A]/50 bg-[#FFFBEB]/40 text-[#92400E] text-xs font-medium';
+        bar.innerHTML = `<i class="ti ti-alert-triangle shrink-0"></i><span>Submitting now marks you Late</span><span class="text-[#52525B] ml-auto">Due: ${dueText}</span>`;
         document.getElementById('submit-btn').disabled = false;
         document.getElementById('save-draft-btn').disabled = false;
       } else {
-        deadlineNotice.className = 'flex items-center justify-between p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 text-xs';
-        deadlineNotice.innerHTML = `
-          <span class="flex items-center gap-1.5 font-medium"><i class="ti ti-check-circle"></i> Submitting now will mark you Present (On Time)</span>
-          <span class="text-tx3">Due: ${b.deadline ? fmtDue(b.deadline) : 'N/A'}</span>
-        `;
+        bar.className = 'flex items-center gap-1 px-3 py-2 rounded-lg border border-[#BBF7D0]/50 bg-[#F0FDF4]/40 text-[#166534] text-xs font-medium';
+        bar.innerHTML = `<i class="ti ti-check-circle shrink-0"></i><span>Submitting now marks you Present (On Time)</span><span class="text-[#52525B] ml-auto">Due: ${dueText}</span>`;
         document.getElementById('submit-btn').disabled = false;
         document.getElementById('save-draft-btn').disabled = false;
       }
 
       if (s && s.versionCount >= (st.maxRevisions || 3)) {
-        deadlineNotice.className = 'p-3 rounded-lg border border-danger/40 bg-danger/10 text-danger text-xs';
-        deadlineNotice.innerHTML = `<span><i class="ti ti-alert-triangle"></i> Maximum revisions reached (${s.versionCount}/${st.maxRevisions || 3}). Further edits are disabled.</span>`;
+        bar.className = 'flex items-center gap-1 px-3 py-2 rounded-lg border border-[#FCA5A5]/50 bg-[#FEF2F2]/40 text-[#991B1B] text-xs font-medium';
+        bar.innerHTML = `<i class="ti ti-alert-triangle shrink-0"></i><span>Maximum revisions reached (${s.versionCount}/${st.maxRevisions || 3}). Further edits are disabled.</span>`;
         document.getElementById('submit-btn').disabled = true;
         document.getElementById('save-draft-btn').disabled = true;
       }
@@ -705,7 +765,7 @@ if (user) {
           <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
           <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
           <div><span class="text-tx3 block">Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
-          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGES[st.submissionStatus]}">${escapeHtml(st.submissionStatus)}</span></div>
+          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGE[st.submissionStatus]}">${escapeHtml(st.submissionStatus)}</span></div>
         </div>
       `;
 

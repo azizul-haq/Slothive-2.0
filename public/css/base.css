@@ -2,7 +2,8 @@
    swap for the compiled output.css + input.css's @layer components in
    production). */
 body { background:#F8F9FA; font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color:#09090B; --tx:#09090B; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
-body .text-tx3 { color:#52525B; }
+h1,h2,h3,h4,h5,h6 { color:#09090B !important; }
+.text-tx3 { color:#71717A !important; }
 .text-tx { color: var(--tx); }
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-thumb{background:#D4D4D8;border-radius:8px}

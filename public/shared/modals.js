@@ -2,50 +2,293 @@
 
 import { api, escapeHtml } from './api.js';
 import { showToast } from './toast.js';
+import { drawQr } from './qr.js';
+
+const PASS_STYLES_ID = 'slothive-pass-styles';
+const PRINT_ROOT_ID = 'pass-print-root';
+
+function ensurePassStyles() {
+  if (document.getElementById(PASS_STYLES_ID)) return;
+  const style = document.createElement('style');
+  style.id = PASS_STYLES_ID;
+  style.textContent = `
+    @keyframes sh-pass-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes sh-pass-card-in {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .sh-pass-backdrop { animation: sh-pass-backdrop-in 180ms ease-out both; }
+    .sh-pass-card { animation: sh-pass-card-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+    @media print {
+      body.sh-pass-printing > *:not(#pass-print-root) { display: none !important; }
+      body.sh-pass-printing #pass-print-root { display: block !important; }
+      @page { margin: 10mm; }
+    }
+  `;
+  document.head.appendChild(style);
+}
 
 function overlay(contentHtml) {
+  ensurePassStyles();
+
   const el = document.createElement('div');
-  el.className = 'fixed inset-0 bg-[#1E293B]/40 z-40 grid place-items-center p-4 print:p-0 print:bg-white';
-  el.innerHTML = `<div class="card w-full max-w-lg print:shadow-none print:border-none">${contentHtml}</div>`;
-  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  el.className = 'sh-pass-backdrop fixed inset-0 z-50 grid place-items-center bg-[#09090B]/55 p-3 sm:p-4 print:hidden';
+  el.innerHTML = `<div class="sh-pass-card flex max-h-[calc(100vh-1.5rem)] w-full max-w-[520px] w-full overflow-x-hidden flex-col overflow-y-auto overscroll-contain rounded-xl bg-white border border-[#E4E4E7] shadow-2xl sm:max-h-[calc(100vh-2rem)]">${contentHtml}</div>`;
+
+  const close = () => {
+    document.removeEventListener('keydown', onKeydown);
+    el.remove();
+  };
+  const onKeydown = (e) => {
+    if (e.key === 'Escape') close();
+  };
+
+  el.addEventListener('click', (e) => { if (e.target === el) close(); });
+  document.addEventListener('keydown', onKeydown);
   document.body.appendChild(el);
+  el.close = close;
   return el;
+}
+
+function displayStatus(booking) {
+  const raw = String(booking.status || 'confirmed').toLowerCase();
+  if (['confirmed', 'attended', 'completed'].includes(raw)) return 'Confirmed';
+  if (raw === 'no_show') return 'No-Show';
+  if (raw === 'cancelled') return 'Cancelled';
+  if (raw === 'expired') return 'Expired';
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : 'Confirmed';
+}
+
+function statusIsAuthorized(booking) {
+  return ['confirmed', 'attended', 'completed'].includes(String(booking.status || 'confirmed').toLowerCase());
+}
+
+export function buildPassPayload(booking, student = {}) {
+  const rawStatus = String(booking.status || 'confirmed').toLowerCase();
+  const status = statusIsAuthorized(booking) ? 'AUTHORIZED' : String(booking.status || 'CONFIRMED').toUpperCase();
+  const ref = String(booking.token || '-');
+  const room = String(booking.roomNumber || '-');
+  const slot = booking.startTime && booking.endTime
+    ? `${booking.startTime} – ${booking.endTime}`
+    : (booking.startTime || booking.endTime || '-');
+  const studentId = student.studentCode || booking.studentCode || '-';
+  const studentName = student.fullName || booking.studentName || 'Student';
+  const course = booking.courseName || 'Course';
+  const courseCode = booking.courseCode ? ` (${booking.courseCode})` : '';
+  const teacher = booking.teacherName || 'Authorized Faculty';
+
+  return [
+    'SLOTHIVE OFFICIAL ROOM PASS',
+    `Status: ${status}`,
+    `Ref: ${ref}`,
+    `Room: ${room}`,
+    `Date: ${booking.date || '-'} | ${slot}`,
+    `Student: ${studentName} (ID: ${studentId})`,
+    `Course: ${course}${courseCode}`,
+    `Authorized By: ${teacher}`,
+  ].join('\n');
+}
+
+function makeQrCanvas(text, size = 360) {
+  const canvas = document.createElement('canvas');
+  return drawQr(canvas, text, { size, margin: 2, dark: '#09090B', light: '#ffffff', ecc: 'M' });
+}
+
+function canvasHasMarkings(canvas) {
+  if (!canvas || canvas.width === 0 || canvas.height === 0) return false;
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] < 128 && data[i + 1] < 128 && data[i + 2] < 128) dark += 1;
+    }
+    return dark > 100;
+  } catch {
+    return false;
+  }
+}
+
+function resolveQrCanvas(existing, payload) {
+  return canvasHasMarkings(existing) ? existing : makeQrCanvas(payload, 420);
+}
+
+function roundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function fitText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let end = text.length;
+  while (end > 0 && ctx.measureText(`${text.slice(0, end)}…`).width > maxWidth) end -= 1;
+  return `${text.slice(0, end)}…`;
+}
+
+function drawPassPrintCard(booking, student, qrDataUrl) {
+  const rawStatus = String(booking.status || 'confirmed').toLowerCase();
+  const authorized = statusIsAuthorized(booking);
+  const statusLabel = displayStatus(booking);
+  const studentId = student.studentCode || booking.studentCode || '-';
+  const studentName = student.fullName || booking.studentName || 'Student';
+  const course = booking.courseName || 'Course';
+  const courseCode = booking.courseCode ? ` (${booking.courseCode})` : '';
+  const room = booking.roomNumber ? `Room ${booking.roomNumber}` : 'Room -';
+  const slot = booking.startTime && booking.endTime ? `${booking.startTime} – ${booking.endTime}` : '-';
+  const teacher = booking.teacherName || 'Authorized Faculty';
+  const token = String(booking.token || '-');
+  const type = String(booking.type || 'individual');
+
+  return `
+    <style>
+      .pp-pass {
+        width: 460px;
+        max-width: 100%;
+        margin: 0 auto;
+        background: #ffffff;
+        border: 1px solid #e4e4e7;
+        border-radius: 12px;
+        color: #09090b;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .pp-head { padding: 16px 20px; border-bottom: 1px solid #e4e4e7; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .pp-head-left { display: flex; align-items: center; gap: 2px; }
+      .pp-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+      .pp-ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #71717a; white-space: nowrap; }
+      .pp-close { width: 24px; height: 24px; border-radius: 50%; border: 1px solid #e4e4e7; background: #ffffff; color: #71717a; font-size: 16px; line-height: 1; cursor: pointer; }
+      .pp-close:hover { background: #f3f4f6; }
+      .pp-schedule { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 20px; background: #fafafa; border-bottom: 1px solid #e4e4e7; }
+      .pp-schedule > div { min-width: 0; }
+      .pp-label { display: block; font-size: 11px; font-weight: 500; color: #71717a; }
+      .pp-value { font-size: 13px; font-weight: 600; color: #09090b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .pp-body { display: grid; grid-template-columns: 148px 1fr; gap: 16px; padding: 16px 20px; }
+      .pp-qr { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+      .pp-qr-frame { width: 148px; height: 148px; border: 1px solid #e4e4e7; border-radius: 6px; background: #ffffff; padding: 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+      .pp-qr-frame img { width: 132px; height: 132px; display: block; }
+      .pp-qr-caption { font-size: 11px; color: #71717a; text-align: center; }
+      .pp-details { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+      .pp-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .pp-row dt { font-size: 11px; font-weight: 500; color: #71717a; margin: 0; min-width: 0; }
+      .pp-row dd { margin: 0; font-size: 13px; font-weight: 600; color: #09090b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+      .pp-row dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .pp-status { display: inline-flex; align-items: center; gap: 6px; }
+      .pp-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex: none; }
+      .pp-auth { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: #fafafa; border-top: 1px dashed #d4d4d8; font-size: 11px; }
+      .pp-auth-left { display: flex; align-items: center; gap: 6px; }
+      .pp-auth-muted { color: #71717a; font-weight: 500; }
+      .pp-auth-teacher { color: #09090b; font-weight: 600; }
+      .pp-auth-right { color: #71717a; font-weight: 500; }
+      @media print {
+        body { background: #ffffff !important; }
+        .pp-pass { width: 100% !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+        .pp-close { display: none !important; }
+      }
+    </style>
+    <div class="pp-pass">
+      <div class="pp-head">
+        <div class="pp-head-left">
+          <div class="pp-title">Room Entry Pass</div>
+          <div class="pp-ref">#${token}</div>
+        </div>
+        <button class="pp-close" title="Close">×</button>
+      </div>
+      <div class="pp-schedule">
+        <div><span class="pp-label">Room</span><span class="pp-value">${room}</span></div>
+        <div><span class="pp-label">Date</span><span class="pp-value">${booking.date || '-'}</span></div>
+        <div><span class="pp-label">Time</span><span class="pp-value">${slot}</span></div>
+      </div>
+      <div class="pp-body">
+        <div class="pp-qr">
+          <div class="pp-qr-frame"><img src="${qrDataUrl}" alt="Verification QR code for ${token}" /></div>
+          <p class="pp-qr-caption">Scan to verify</p>
+        </div>
+        <dl class="pp-details">
+          <div class="pp-row"><dt>Student</dt><dd>${studentName}</dd></div>
+          <div class="pp-row"><dt>Student ID</dt><dd class="mono">${studentId}</dd></div>
+          <div class="pp-row"><dt>Course</dt><dd>${course}${courseCode}</dd></div>
+          <div class="pp-row"><dt>Type</dt><dd>${type}</dd></div>
+          <div class="pp-row"><dt>Status</dt><dd><span class="pp-status"><span class="pp-dot"></span><span>${statusLabel}</span></span></dd></div>
+        </dl>
+      </div>
+      <div class="pp-auth">
+        <div class="pp-auth-left"><span class="pp-auth-muted">Authorized by</span><span class="pp-auth-teacher">${teacher}</span></div>
+        <span class="pp-auth-right">Valid for direct room entry</span>
+      </div>
+    </div>`;
+}
+
+function printBookingPass(booking, student) {
+  ensurePassStyles();
+  const payload = buildPassPayload(booking, student);
+  const printQr = document.createElement('canvas');
+  drawQr(printQr, payload, { size: 700, margin: 2, dark: '#09090B', light: '#ffffff', ecc: 'M' });
+  const qrDataUrl = printQr.toDataURL('image/png');
+
+  let root = document.getElementById(PRINT_ROOT_ID);
+  if (!root) {
+    root = document.createElement('div');
+    root.id = PRINT_ROOT_ID;
+    root.style.display = 'none';
+    document.body.appendChild(root);
+  }
+  root.innerHTML = drawPassPrintCard(booking, student, qrDataUrl);
+
+  document.body.classList.add('sh-pass-printing');
+  const cleanup = () => {
+    document.body.classList.remove('sh-pass-printing');
+    root.remove();
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup);
+  const fallback = setTimeout(cleanup, 120000);
+  window.print();
 }
 
 export function openBookingModal(slot, room, onBooked) {
   const el = overlay(`
-    <div class="flex items-start justify-between gap-4 mb-5">
+    <div class="flex items-start justify-between gap-4 border-b border-neutral-200 px-4 pb-3.5 pt-4">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-wider text-tx3 mb-1">Book a slot</p>
-        <h2 class="text-lg font-semibold text-tx leading-tight">${escapeHtml(slot.start)}-${escapeHtml(slot.end)}</h2>
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-neutral-500 mb-1">Book a slot</p>
+        <h2 class="text-lg font-semibold text-neutral-900 leading-tight">${escapeHtml(slot.start)}-${escapeHtml(slot.end)}</h2>
       </div>
-      <button data-close class="shrink-0 w-9 h-9 grid place-items-center rounded-lg text-tx3 hover:text-tx hover:bg-s2 transition-colors" aria-label="Close"><i class="ti ti-x"></i></button>
+      <button data-close class="shrink-0 w-9 h-9 grid place-items-center rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors" aria-label="Close"><i class="ti ti-x"></i></button>
     </div>
 
-    <div class="rounded-xl bg-s2 border border-bord p-4 mb-5 space-y-2.5">
-      <div class="flex items-center gap-2.5 text-sm text-tx min-w-0">
-        <i class="ti ti-book text-tx3 shrink-0"></i>
+    <div class="mx-4 mt-4 rounded-xl bg-neutral-50 border border-neutral-200 p-4 space-y-2.5">
+      <div class="flex items-center gap-2.5 text-sm text-neutral-900 min-w-0">
+        <i class="ti ti-book text-neutral-400 shrink-0"></i>
         <span class="truncate">${escapeHtml(room.course.name)}</span>
-        <span class="text-tx3 whitespace-nowrap">${escapeHtml(room.course.code)}</span>
+        <span class="text-neutral-500 whitespace-nowrap">${escapeHtml(room.course.code)}</span>
       </div>
-      <div class="flex items-center gap-2.5 text-sm text-tx2">
-        <i class="ti ti-door text-tx3 shrink-0"></i>
+      <div class="flex items-center gap-2.5 text-sm text-neutral-600">
+        <i class="ti ti-door text-neutral-400 shrink-0"></i>
         <span>Room ${escapeHtml(room.roomNumber)}</span>
       </div>
-      <div class="flex items-center gap-2.5 text-sm text-tx2">
-        <i class="ti ti-calendar text-tx3 shrink-0"></i>
+      <div class="flex items-center gap-2.5 text-sm text-neutral-600">
+        <i class="ti ti-calendar text-neutral-400 shrink-0"></i>
         <span>${escapeHtml(room.date)} · ${escapeHtml(slot.start)}-${escapeHtml(slot.end)}</span>
       </div>
     </div>
 
-    <div class="space-y-5">
+    <div class="px-4 py-4 space-y-5">
       <div>
         <label class="label">Booking type</label>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" data-type="individual" class="type-btn active"><i class="ti ti-user"></i><span>Individual</span></button>
           <button type="button" data-type="group" class="type-btn"><i class="ti ti-users"></i><span>Group</span></button>
         </div>
-        <p id="type-hint" class="text-xs text-tx3 mt-2"></p>
+        <p id="type-hint" class="text-xs text-neutral-500 mt-2"></p>
       </div>
 
       <div>
@@ -62,7 +305,8 @@ export function openBookingModal(slot, room, onBooked) {
       </div>
 
       <button id="submit-booking" class="btn btn-primary w-full"><i class="ti ti-calendar-check"></i> Confirm booking</button>
-    </div>`);
+    </div>
+  `);
 
   let type = 'individual';
   const typeHint = el.querySelector('#type-hint');
@@ -77,7 +321,7 @@ export function openBookingModal(slot, room, onBooked) {
     if (typeHint) typeHint.textContent = TYPE_HINTS[type];
   }
 
-  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.remove()));
+  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.close()));
   el.querySelectorAll('.type-btn').forEach((b) => b.addEventListener('click', () => { type = b.dataset.type; renderType(); }));
   renderType();
 
@@ -86,7 +330,7 @@ export function openBookingModal(slot, room, onBooked) {
     row.className = 'flex gap-2';
     row.innerHTML = `<input class="input member-code" placeholder="Student ID" />
                       <input class="input member-name" placeholder="Full name" />
-                      <button type="button" class="remove-row shrink-0 w-10 h-10 grid place-items-center rounded-lg border border-bord text-tx3 hover:text-danger hover:border-danger/40 hover:bg-danger/10 transition-colors" title="Remove member"><i class="ti ti-trash"></i></button>`;
+                      <button type="button" class="remove-row shrink-0 w-10 h-10 grid place-items-center rounded-lg border border-neutral-200 text-neutral-500 hover:text-danger hover:border-danger/40 hover:bg-danger/10 transition-colors" title="Remove member"><i class="ti ti-trash"></i></button>`;
     row.querySelector('.remove-row').addEventListener('click', () => row.remove());
     el.querySelector('#members-list').appendChild(row);
   }
@@ -104,7 +348,7 @@ export function openBookingModal(slot, room, onBooked) {
     try {
       const result = await api.post('/bookings', { slotId: slot.id, type, topic, members: memberRows });
       showToast('Booking confirmed!', 'ok');
-      el.remove();
+      el.close();
       if (onBooked) onBooked(result);
       const { profile } = await api.get('/profile/me').catch(() => ({ profile: {} }));
       openTokenModal({
@@ -118,221 +362,164 @@ export function openBookingModal(slot, room, onBooked) {
   });
 }
 
-// QR library is loaded lazily from CDN so pages that never open the token
-// modal don't pay for it.
-let qrLibPromise = null;
-export function loadQrLib() {
-  if (window.QRCode) return Promise.resolve();
-  if (!qrLibPromise) {
-    qrLibPromise = new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';
-      script.onload = resolve;
-      script.onerror = () => reject(new Error('Could not load QR library.'));
-      document.head.appendChild(script);
-    });
-  }
-  return qrLibPromise;
-}
-
 export async function generateBookingPassPng(booking, student = {}, existingQrCanvas = null) {
-  let qrCanvas = existingQrCanvas;
-  if (!qrCanvas || qrCanvas.width === 0) {
-    qrCanvas = document.createElement('canvas');
-    try {
-      await loadQrLib();
-      if (window.QRCode) {
-        await window.QRCode.toCanvas(qrCanvas, String(booking.token || ''), {
-          width: 150,
-          margin: 1,
-          color: { dark: '#0f172a', light: '#ffffff' },
-        });
-      }
-    } catch (_) {
-      qrCanvas = null;
-    }
-  }
+  const payload = buildPassPayload(booking, student);
+  const authorized = statusIsAuthorized(booking);
+  const qrCanvas = resolveQrCanvas(existingQrCanvas, payload);
 
+  const W = 800;
+  const H = 480;
+  const scale = 2;
   const canvas = document.createElement('canvas');
-  // High-DPI setup (logical 800 x 460, scaled 2x)
-  canvas.width = 1600;
-  canvas.height = 920;
+  canvas.width = W * scale;
+  canvas.height = H * scale;
   const ctx = canvas.getContext('2d');
-  ctx.scale(2, 2);
+  ctx.scale(scale, scale);
 
-  // Background
-  const grad = ctx.createLinearGradient(0, 0, 800, 460);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.5, '#1e293b');
-  grad.addColorStop(1, '#0f172a');
-  ctx.fillStyle = '#F8FAFC';
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(0, 0, 800, 460, 20); else ctx.rect(0, 0, 800, 460);
+  const mono = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+  const statusLabel = displayStatus(booking);
+  const studentId = student.studentCode || booking.studentCode || '-';
+  const studentName = student.fullName || booking.studentName || 'Student';
+  const course = booking.courseName || 'Course';
+  const courseCode = booking.courseCode ? ` (${booking.courseCode})` : '';
+  const room = booking.roomNumber ? `Room ${booking.roomNumber}` : 'Room -';
+  const slot = booking.startTime && booking.endTime ? `${booking.startTime} – ${booking.endTime}` : '-';
+  const teacher = booking.teacherName || 'Authorized Faculty';
+  const token = String(booking.token || '-');
+  const type = String(booking.type || 'individual');
+
+  // Card
+  roundedRect(ctx, 0, 0, W, H, 16);
+  ctx.fillStyle = '#ffffff';
   ctx.fill();
-
-  // Outer Border
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#e4e4e7';
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Top Accent Stripe
-  ctx.fillStyle = '#6366f1';
+  // Header
+  ctx.fillStyle = '#09090b';
+  ctx.font = '600 15px system-ui, sans-serif';
+  ctx.fillText('Room Entry Pass', 36, 42);
+  ctx.fillStyle = '#71717a';
+  ctx.font = '400 12px ' + mono;
+  ctx.textAlign = 'right';
+  ctx.fillText('#' + token, 764, 42);
+  ctx.textAlign = 'left';
+  ctx.strokeStyle = '#e4e4e7';
   ctx.beginPath();
-  if (ctx.roundRect) {
-    ctx.roundRect(0, 0, 800, 8, [20, 20, 0, 0]);
-  } else {
-    ctx.rect(0, 0, 800, 8);
-  }
-  ctx.fill();
+  ctx.moveTo(36, 62);
+  ctx.lineTo(764, 62);
+  ctx.stroke();
 
-  // Header Brand
+  // Schedule strip
+  const stripTop = 74;
+  const stripH = 56;
+  ctx.fillStyle = '#fafafa';
+  ctx.fillRect(36, stripTop, 728, stripH);
+  ctx.strokeStyle = '#e4e4e7';
+  ctx.beginPath();
+  ctx.moveTo(36, stripTop + stripH);
+  ctx.lineTo(764, stripTop + stripH);
+  ctx.stroke();
+
+  ctx.fillStyle = '#71717a';
+  ctx.font = '500 11px system-ui, sans-serif';
+  ctx.fillText('Room', 36, stripTop + 20);
+  ctx.fillText('Date', 300, stripTop + 20);
+  ctx.fillText('Time', 564, stripTop + 20);
+
+  ctx.fillStyle = '#09090b';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(fitText(ctx, room, 220), 36, stripTop + 40);
+  ctx.fillText(fitText(ctx, booking.date || '-', 220), 300, stripTop + 40);
+  ctx.fillText(fitText(ctx, slot, 200), 564, stripTop + 40);
+
+  // Dashed slip divider
+  const dividerY = 146;
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = '#e4e4e7';
+  ctx.beginPath();
+  ctx.moveTo(36, dividerY);
+  ctx.lineTo(764, dividerY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Body: QR + details
+  const qrFrameX = 36;
+  const qrFrameY = 166;
+  const qrFrame = 148;
+  const qrSize = 132;
+  roundedRect(ctx, qrFrameX, qrFrameY, qrFrame, qrFrame, 6);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
-  ctx.fillText('ðŸ  SlotHive', 36, 48);
+  ctx.fill();
+  ctx.strokeStyle = '#e4e4e7';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  if (qrCanvas && qrCanvas.width > 0) {
+    ctx.drawImage(qrCanvas, qrFrameX + 8, qrFrameY + 8, qrSize, qrSize);
+  }
+  ctx.fillStyle = '#71717a';
+  ctx.font = '400 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Scan to verify', qrFrameX + qrFrame / 2, qrFrameY + qrFrame + 16);
+  ctx.textAlign = 'left';
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '600 11px system-ui, -apple-system, monospace';
-  ctx.fillText('PRESENTATION BOOKING PASS', 36, 68);
+  const colX = 210;
+  const label = (x, y, text) => {
+    ctx.fillStyle = '#71717a';
+    ctx.font = '500 11px system-ui, sans-serif';
+    ctx.fillText(text, x, y);
+  };
+  const value = (x, y, text, maxWidth, mono_) => {
+    ctx.fillStyle = '#09090b';
+    ctx.font = '600 13px ' + (mono_ ? mono : 'system-ui, sans-serif');
+    ctx.fillText(fitText(ctx, text, maxWidth), x, y);
+  };
+  label(colX, 170, 'Student');
+  value(colX, 184, studentName, 540);
+  label(colX, 204, 'Student ID');
+  value(colX, 218, studentId, 340, true);
+  label(colX, 238, 'Course');
+  value(colX, 252, course + courseCode, 540);
+  label(colX, 272, 'Type');
+  value(colX, 286, type, 300);
+  label(colX, 306, 'Status');
+  ctx.fillStyle = '#10b981';
+  ctx.beginPath();
+  ctx.arc(colX + 3, 320, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#09090b';
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.fillText(statusLabel, colX + 12, 320);
 
-  // Status Badge
-  const statusStr = (booking.status || 'CONFIRMED').toUpperCase();
-  const isOk = ['CONFIRMED', 'ATTENDED', 'COMPLETED'].includes(statusStr);
-  const badgeBg = isOk ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)';
-  const badgeBorder = isOk ? '#10b981' : '#ef4444';
-  const badgeText = isOk ? '#34d399' : '#f87171';
-
-  ctx.fillStyle = badgeBg;
-  ctx.strokeStyle = badgeBorder;
+  // Approval strip
+  const authY = 372;
+  ctx.fillStyle = '#fafafa';
+  ctx.fillRect(36, authY, 728, 56);
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = '#d4d4d8';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(640, 32, 124, 28, 14); else ctx.rect(640, 32, 124, 28);
-  ctx.fill();
+  ctx.moveTo(36, authY);
+  ctx.lineTo(764, authY);
   ctx.stroke();
+  ctx.setLineDash([]);
 
-  ctx.fillStyle = badgeText;
-  ctx.font = 'bold 11px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(statusStr, 702, 50);
+  ctx.fillStyle = '#71717a';
+  ctx.font = '500 11px system-ui, sans-serif';
+  ctx.fillText('Authorized by', 52, authY + 26);
+  const teacherX = 58 + ctx.measureText('Authorized by').width;
+  ctx.fillStyle = '#09090b';
+  ctx.font = '600 11px system-ui, sans-serif';
+  ctx.fillText(teacher, teacherX, authY + 26);
+  ctx.textAlign = 'right';
+  ctx.fillText('Valid for direct room entry', 764, authY + 26);
   ctx.textAlign = 'left';
-
-  // Divider
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
-  ctx.beginPath();
-  ctx.moveTo(36, 88);
-  ctx.lineTo(764, 88);
-  ctx.stroke();
-
-  // Left Column Details
-  const studentName = student.fullName || booking.studentName || 'N/A';
-  const studentCode = student.studentCode || booking.studentCode || 'N/A';
-  const courseStr = `${booking.courseName || 'N/A'}${booking.courseCode ? ' (' + booking.courseCode + ')' : ''}`;
-  const roomStr = booking.roomNumber ? `Room ${booking.roomNumber}` : 'N/A';
-  const slotTime = booking.startTime && booking.endTime ? `${booking.startTime} - ${booking.endTime}` : 'N/A';
-  const dateStr = booking.date || 'N/A';
-  const typeStr = (booking.type || 'Individual').toUpperCase();
-  const teacherStr = booking.teacherName || 'N/A';
-
-  // Token Box
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.3)';
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(36, 108, 480, 56, 10); else ctx.rect(36, 108, 480, 56);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 10px monospace';
-  ctx.fillText('BOOKING REFERENCE / TOKEN', 52, 126);
-
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 20px monospace';
-  ctx.fillText(`#${booking.token || 'N/A'}`, 52, 150);
-
-  // Field details grid
-  const drawField = (label, value, x, y, isBold = false) => {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.fillText(label.toUpperCase(), x, y);
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = `${isBold ? '600' : 'normal'} 13px system-ui, sans-serif`;
-    ctx.fillText(value, x, y + 18);
-  };
-
-  drawField('Student Name', studentName, 36, 190, true);
-  drawField('Student ID', studentCode, 280, 190, true);
-
-  drawField('Course', courseStr, 36, 244);
-  drawField('Presentation Room', roomStr, 280, 244, true);
-
-  drawField('Date', dateStr, 36, 298);
-  drawField('Slot Time', slotTime, 280, 298, true);
-
-  drawField('Booking Type', typeStr, 36, 352);
-  drawField('Instructor / Advisor', teacherStr, 280, 352);
-
-  // Right Column: QR Code Container Card
-  const qrBoxX = 544;
-  const qrBoxY = 108;
-  const qrBoxW = 220;
-  const qrBoxH = 290;
-
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.7)';
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(qrBoxX, qrBoxY, qrBoxW, qrBoxH, 12); else ctx.rect(qrBoxX, qrBoxY, qrBoxW, qrBoxH);
-  ctx.fill();
-  ctx.stroke();
-
-  // QR canvas inner white frame
-  const whiteFrameX = qrBoxX + 25;
-  const whiteFrameY = qrBoxY + 20;
-  const whiteFrameSize = 170;
-
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(whiteFrameX, whiteFrameY, whiteFrameSize, whiteFrameSize, 8); else ctx.rect(whiteFrameX, whiteFrameY, whiteFrameSize, whiteFrameSize);
-  ctx.fill();
-
-  if (qrCanvas && qrCanvas.width > 0) {
-    ctx.drawImage(qrCanvas, whiteFrameX + 10, whiteFrameY + 10, 150, 150);
-  } else {
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 12px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('VALIDATION', whiteFrameX + 85, whiteFrameY + 80);
-    ctx.font = '10px monospace';
-    ctx.fillText(studentCode, whiteFrameX + 85, whiteFrameY + 100);
-    ctx.textAlign = 'left';
-  }
-
-  // Verification instructions below QR
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 11px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('DIGITAL CHECK-IN', qrBoxX + qrBoxW / 2, qrBoxY + 215);
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText('Present this pass or your ID', qrBoxX + qrBoxW / 2, qrBoxY + 235);
-  ctx.fillText('to your instructor at session start.', qrBoxX + qrBoxW / 2, qrBoxY + 250);
-  ctx.textAlign = 'left';
-
-  // Bottom Footer
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
-  ctx.beginPath();
-  ctx.moveTo(36, 420);
-  ctx.lineTo(764, 420);
-  ctx.stroke();
-
-  ctx.fillStyle = '#64748b';
-  ctx.font = '10px system-ui, sans-serif';
-  ctx.fillText('SlotHive 2.0 - Automated Presentation Scheduling & Validation System - Keep this pass for your records', 36, 438);
 
   // Trigger Download
   const dataUrl = canvas.toDataURL('image/png');
   const a = document.createElement('a');
-  a.download = `SlotHive-Pass-${booking.token || 'booking'}.png`;
+  a.download = `SlotHive-Room-Pass-${booking.token || 'booking'}.png`;
   a.href = dataUrl;
   document.body.appendChild(a);
   a.click();
@@ -340,68 +527,82 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
 }
 
 export function openTokenModal(booking, student = {}) {
-  const STATUS_BADGE = { confirmed: 'badge-ok', attended: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn', no_show: 'badge-danger' };
-  const ATT_BADGE = { present: 'badge-ok', late: 'badge-warn', absent: 'badge-danger', excused: 'badge-neutral' };
-  const statusClass = STATUS_BADGE[booking.status] || 'badge-neutral';
+  const statusAuthorized = statusIsAuthorized(booking);
+  const statusLabel = displayStatus(booking);
   const studentId = student.studentCode || booking.studentCode || '-';
-  const studentName = student.fullName || booking.studentName || '-';
+  const studentName = student.fullName || booking.studentName || 'Student';
+  const course = booking.courseName || '-';
+  const courseCode = booking.courseCode ? ` (${escapeHtml(booking.courseCode)})` : '';
+  const room = booking.roomNumber ? `Room ${escapeHtml(booking.roomNumber)}` : 'Room -';
+  const slot = booking.startTime && booking.endTime
+    ? `${escapeHtml(booking.startTime)} – ${escapeHtml(booking.endTime)}`
+    : '-';
+  const date = escapeHtml(booking.date || '-');
+  const teacher = escapeHtml(booking.teacherName || 'Authorized Faculty');
+  const token = escapeHtml(booking.token || '-');
+  const type = escapeHtml(booking.type || 'individual');
+  const payload = buildPassPayload(booking, student);
 
   const el = overlay(`
-    <div class="flex items-center justify-between mb-3 border-b border-bord pb-2.5 print:hidden">
-      <h2 class="text-base font-semibold text-tx flex items-center gap-2">
-        <i class="ti ti-id text-accent2"></i> Presentation Booking Pass
-      </h2>
-      <button data-close class="text-tx3 hover:text-tx"><i class="ti ti-x"></i></button>
-    </div>
-    
-    <div class="rounded-xl bg-s2 border border-bord/80 p-4 mb-4 text-center">
-      <div class="flex justify-center mb-3">
-        <canvas id="modal-qr-canvas" width="140" height="140" class="rounded-xl bg-white p-2 border border-bord"></canvas>
+    <div class="px-5 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <h2 class="text-[15px] font-semibold text-[#09090B]">Room Entry Pass</h2>
+        <span class="font-mono text-xs text-[#71717A]">#${token}</span>
       </div>
-      <div class="text-[11px] uppercase tracking-wider text-tx3 font-semibold mb-1">Student ID Validation</div>
-      <div class="tabular-nums text-2xl font-bold text-accent2 tracking-wider">${escapeHtml(studentId)}</div>
-      <div class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent2/10 text-accent2 text-xs tabular-nums">
-        Ref: #${escapeHtml(booking.token || '-')}
-      </div>
+      <button data-close class="shrink-0 w-8 h-8 grid place-items-center rounded-full text-[#71717A] hover:bg-[#F3F4F6] hover:text-[#09090B] transition-colors" aria-label="Close pass"><i class="ti ti-x"></i></button>
     </div>
 
-    <dl class="space-y-2 text-sm mb-4">
-      <div class="flex justify-between"><dt class="text-tx2">Student</dt><dd class="text-tx font-medium">${escapeHtml(studentName)}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Teacher</dt><dd class="text-tx">${escapeHtml(booking.teacherName || '-')}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Course</dt><dd class="text-tx">${escapeHtml(booking.courseName || '-')}${booking.courseCode ? ` (${escapeHtml(booking.courseCode)})` : ''}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Room</dt><dd class="text-tx font-semibold">Room ${escapeHtml(booking.roomNumber || '-')}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Slot time</dt><dd class="text-tx tabular-nums">${booking.startTime && booking.endTime ? `${escapeHtml(booking.startTime)}-${escapeHtml(booking.endTime)}` : '-'}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Booking date</dt><dd class="text-tx">${escapeHtml(booking.date || '-')}</dd></div>
-      <div class="flex justify-between"><dt class="text-tx2">Booking type</dt><dd class="text-tx capitalize">${escapeHtml(booking.type || 'individual')}</dd></div>
-      <div class="flex justify-between items-center"><dt class="text-tx2">Status</dt><dd><span class="badge ${statusClass} capitalize">${booking.status === 'no_show' ? 'No-Show' : escapeHtml(booking.status || '-')}</span></dd></div>
-      ${booking.attendanceStatus ? `
-        <div class="flex justify-between items-center"><dt class="text-tx2">Attendance</dt><dd><span class="badge ${ATT_BADGE[booking.attendanceStatus] || 'badge-neutral'} uppercase font-bold text-[10px]">${escapeHtml(booking.attendanceStatus)}</span></dd></div>
-      ` : ''}
-    </dl>
-    <p class="text-xs text-tx3 text-center mb-4">Your registered Student ID validates your booking attendance.</p>
-    
-    <div class="flex items-center gap-2 print:hidden">
-      <button id="btn-modal-download-pass" class="btn btn-primary flex-1 text-xs py-2 flex items-center justify-center gap-1.5">
-        <i class="ti ti-download"></i> Download Pass (PNG)
-      </button>
-      <button id="btn-modal-print-pass" class="btn btn-secondary text-xs py-2 px-3 flex items-center justify-center gap-1.5" title="Print Pass">
-        <i class="ti ti-printer"></i> Print
-      </button>
-      <button data-close class="btn btn-secondary text-xs py-2 px-3">Close</button>
-    </div>`);
+    <div class="px-5 py-3 bg-[#FAFAFA] border-b border-[#E4E4E7] grid grid-cols-3 gap-4">
+      <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Room</p><p class="text-sm font-semibold text-[#09090B] truncate" title="${room}">${room}</p></div>
+      <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Date</p><p class="text-sm font-medium text-[#09090B] whitespace-nowrap truncate" title="${date}">${date}</p></div>
+      <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Time</p><p class="text-sm font-medium text-[#09090B] whitespace-nowrap truncate" title="${slot}">${slot}</p></div>
+    </div>
+
+    <div class="px-5 py-4 flex gap-4">
+      <div class="flex flex-col items-center gap-2 shrink-0">
+        <div class="p-2 bg-white border border-[#E4E4E7] rounded-lg">
+          <canvas id="modal-qr-canvas" class="h-[132px] w-[132px] block"></canvas>
+        </div>
+        <p class="text-[11px] text-[#71717A] text-center">Scan to verify</p>
+      </div>
+      <dl class="flex-1 min-w-0 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Student</p>
+          <p class="text-[13px] text-[#09090B] text-right break-words min-w-0" title="${studentName}">${studentName}</p>
+        </div>
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Student ID</p>
+          <p class="text-[13px] font-mono text-[#09090B] text-right break-words min-w-0" title="${escapeHtml(studentId)}">${escapeHtml(studentId)}</p>
+        </div>
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Course</p>
+          <p class="text-[13px] text-[#09090B] text-right break-words min-w-0" title="${course}${courseCode}">${course}${courseCode}</p>
+        </div>
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Type</p>
+          <p class="text-[13px] text-[#09090B] capitalize text-right break-words min-w-0">${type}</p>
+        </div>
+        <div class="flex items-start justify-between gap-3">
+          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Status</p>
+          <p class="text-[13px] flex items-center gap-1.5 text-right break-words min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span><span class="text-[#09090B]">${statusLabel}</span></p>
+        </div>
+      </dl>
+    </div>
+
+    <div class="px-5 py-3 bg-[#FAFAFA] border-t border-dashed border-[#D4D4D8] flex items-center justify-between text-xs">
+      <div class="flex items-center gap-1.5"><span class="text-[#71717A]">Authorized by</span> <span class="font-semibold text-[#09090B]">${teacher}</span></div>
+      <span class="text-[#71717A]">Valid for direct room entry</span>
+    </div>
+
+    <div class="px-5 py-3.5 border-t border-[#E4E4E7] flex items-center justify-end gap-2">
+      <button data-close class="text-xs font-medium text-[#71717A] px-3 py-2 rounded-lg hover:bg-[#F3F4F6] transition-colors">Close</button>
+      <button id="btn-modal-print-pass" class="text-xs font-medium text-[#18181B] border border-[#D4D4D8] px-3 py-2 rounded-lg hover:bg-[#F3F4F6] transition-colors" title="Print Pass">Print</button>
+      <button id="btn-modal-download-pass" class="bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-medium px-4 h-9 rounded-lg">Download PNG</button>
+    </div>
+  `);
 
   const qrCanvas = el.querySelector('#modal-qr-canvas');
-  if (qrCanvas) {
-    loadQrLib().then(() => {
-      if (window.QRCode) {
-        window.QRCode.toCanvas(qrCanvas, String(booking.token || studentId || ''), {
-          width: 140,
-          margin: 1,
-          color: { dark: '#0f172a', light: '#ffffff' },
-        });
-      }
-    }).catch(() => {});
-  }
+  if (qrCanvas) drawQr(qrCanvas, payload, { size: 360, margin: 2, dark: '#09090B', light: '#ffffff', ecc: 'M' });
 
   const downloadBtn = el.querySelector('#btn-modal-download-pass');
   if (downloadBtn) {
@@ -420,16 +621,8 @@ export function openTokenModal(booking, student = {}) {
 
   const printBtn = el.querySelector('#btn-modal-print-pass');
   if (printBtn) {
-    printBtn.addEventListener('click', () => {
-      window.print();
-    });
+    printBtn.addEventListener('click', () => printBookingPass(booking, student));
   }
 
-  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.remove()));
+  el.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => el.close()));
 }
-
-
-
-
-
-

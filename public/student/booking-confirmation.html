@@ -10,6 +10,18 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
+<style>
+  .pass-print-card { background: #ffffff; border: 1px solid #e4e4e7; border-radius: 1rem; overflow: hidden; }
+  .print-color-adjust { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print {
+    @page { margin: 10mm; }
+    body { background: #ffffff !important; }
+    #sidebar-slot, #topbar-slot, #page-breadcrumb, #page-success-banner, #page-actions { display: none !important; }
+    main { padding: 0 !important; max-width: none !important; }
+    #confirmation-container { display: block !important; }
+    .pass-print-card { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  }
+</style>
 </head>
 <body class="flex">
   <div id="sidebar-slot" class="print:hidden"></div>
@@ -18,7 +30,7 @@
     <main class="flex-1 p-6 space-y-6 max-w-3xl mx-auto w-full">
       
       <!-- Breadcrumb -->
-      <div class="flex items-center justify-between print:hidden">
+      <div id="page-breadcrumb" class="flex items-center justify-between print:hidden">
         <div class="flex items-center gap-2 text-xs text-tx3">
           <a href="dashboard.html" class="hover:text-tx">Dashboard</a>
           <span>/</span>
@@ -48,7 +60,8 @@ import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
 import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
-import { loadQrLib, generateBookingPassPng } from '../shared/modals.js';
+import { generateBookingPassPng, buildPassPayload } from '../shared/modals.js';
+import { drawQr } from '../shared/qr.js';
 
 (async () => {
 const user = await guard('student');
@@ -109,12 +122,14 @@ if (user) {
   function renderConfirmation(b, prof) {
     const STATUS_BADGE = { confirmed: 'badge-ok', attended: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn', no_show: 'badge-danger' };
     const statusClass = STATUS_BADGE[b.status] || 'badge-neutral';
+    const statusAuthorized = ['confirmed', 'attended', 'completed'].includes(String(b.status || '').toLowerCase());
+    const slot = b.startTime && b.endTime ? `${escapeHtml(b.startTime)} – ${escapeHtml(b.endTime)}` : '-';
     const studentCode = prof.studentCode || b.studentCode || user.studentCode || '-';
     const studentName = prof.fullName || b.studentName || user.fullName || 'Student';
 
     container.innerHTML = `
       <!-- Success Header Banner -->
-      <div class="p-4 rounded-2xl bg-ok/10 border border-ok/30 flex items-center justify-between gap-4 print:hidden">
+      <div id="page-success-banner" class="p-4 rounded-2xl bg-ok/10 border border-ok/30 flex items-center justify-between gap-4 print:hidden">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-ok/20 text-ok grid place-items-center text-xl shrink-0">
             <i class="ti ti-circle-check"></i>
@@ -135,81 +150,64 @@ if (user) {
       </div>
 
       <!-- Printable Pass Card -->
-      <div class="card p-6 space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-bord/60 pb-4">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="shrink-0">
-                <img src="/logo-light.svg" alt="SlotHive" class="h-8 w-auto mx-auto select-none" />
-              </div>
-              <p class="text-[11px] tabular-nums uppercase tracking-wider text-tx3">Official Presentation Booking Pass</p>
-            </div>
-            <span class="badge ${statusClass} capitalize text-xs px-3 py-1">${b.status === 'no_show' ? 'No-Show' : escapeHtml(b.status || 'Confirmed')}</span>
-          </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <!-- Left details (8 cols) -->
-          <div class="md:col-span-8 space-y-4">
-            <div class="p-3.5 rounded-xl bg-s2/60 border border-bord/60 flex items-center justify-between">
-              <div>
-                <span class="text-[10px] tabular-nums uppercase text-tx3 block">Booking Reference / Token</span>
-                <span class="tabular-nums text-xl font-bold text-accent2">#${escapeHtml(b.token || '-')}</span>
-              </div>
-              <div class="text-right">
-                <span class="text-[10px] tabular-nums uppercase text-tx3 block">Student ID Validation</span>
-                <span class="tabular-nums text-base font-semibold text-tx">${escapeHtml(studentCode)}</span>
-              </div>
-            </div>
-
-            <dl class="grid grid-cols-2 gap-3 text-xs">
-              <div class="space-y-0.5">
-                <dt class="text-tx3">Student Name</dt>
-                <dd class="text-tx font-semibold text-sm">${escapeHtml(studentName)}</dd>
-              </div>
-              <div class="space-y-0.5">
-                <dt class="text-tx3">Course</dt>
-                <dd class="text-tx font-medium">${escapeHtml(b.courseName || '-')}${b.courseCode ? ` (${escapeHtml(b.courseCode)})` : ''}</dd>
-              </div>
-              <div class="space-y-0.5">
-                <dt class="text-tx3">Presentation Room</dt>
-                <dd class="text-tx font-semibold">Room ${escapeHtml(b.roomNumber || '-')}</dd>
-              </div>
-              <div class="space-y-0.5">
-                <dt class="text-tx3">Slot Time</dt>
-                <dd class="text-tx tabular-nums font-medium">${b.startTime && b.endTime ? `${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}` : '-'}</dd>
-              </div>
-              <div class="space-y-0.5">
-                <dt class="text-tx3">Date</dt>
-                <dd class="text-tx font-medium">${escapeHtml(b.date || '-')}</dd>
-              </div>
-              <div class="space-y-0.5">
-                <dt class="text-tx3">Booking Type</dt>
-                <dd class="text-tx capitalize font-medium">${escapeHtml(b.type || 'individual')}</dd>
-              </div>
-              ${b.topic ? `
-                <div class="col-span-2 space-y-0.5 pt-1 border-t border-bord/40">
-                  <dt class="text-tx3">Presentation Topic</dt>
-                  <dd class="text-tx font-medium">${escapeHtml(b.topic)}</dd>
-                </div>
-              ` : ''}
-            </dl>
-          </div>
-
-          <!-- Right QR Code (4 cols) -->
-          <div class="md:col-span-4 flex flex-col items-center justify-center p-4 rounded-xl bg-s2/40 border border-bord/60 text-center space-y-2">
-            <canvas id="page-qr-canvas" width="150" height="150" class="rounded-xl bg-white p-2 border border-bord"></canvas>
-            <div class="text-[11px] font-semibold text-accent2 uppercase tracking-wider">Digital Check-In</div>
-            <p class="text-[10px] text-tx3 max-w-[180px]">Scan or present your Student ID to your instructor at the start of your session.</p>
+      <div id="pass-card" class="pass-print-card border border-[#E4E4E7] shadow-2xl rounded-xl">
+        <div class="px-5 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h2 class="text-[15px] font-semibold text-[#09090B]">Room Entry Pass</h2>
+            <span class="font-mono text-xs text-[#71717A]">#${escapeHtml(b.token || '-')}</span>
           </div>
         </div>
 
-        <div class="pt-4 border-t border-bord/40 text-[11px] text-tx3 flex items-center justify-between">
-          <span>SlotHive 2.0 Academic Pass</span>
-          <span>Attendance validates via registered Student ID</span>
+        <div class="px-5 py-3 bg-[#FAFAFA] border-b border-[#E4E4E7] grid grid-cols-3 gap-4">
+          <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Room</p><p class="text-sm font-semibold text-[#09090B] truncate" title="Room ${escapeHtml(b.roomNumber || '-')}" >Room ${escapeHtml(b.roomNumber || '-')}</p></div>
+          <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Date</p><p class="text-sm font-medium text-[#09090B] whitespace-nowrap truncate" title="${escapeHtml(b.date || '-')}">${escapeHtml(b.date || '-')}</p></div>
+          <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Time</p><p class="text-sm font-medium text-[#09090B] whitespace-nowrap truncate" title="${slot}">${slot}</p></div>
+        </div>
+
+        <div class="px-5 py-4 grid grid-cols-[148px_1fr] gap-4">
+          <div class="flex flex-col items-center gap-2">
+            <div class="p-2 bg-white border border-[#E4E4E7] rounded-lg">
+              <canvas id="page-qr-canvas" class="h-[132px] w-[132px] block"></canvas>
+            </div>
+            <p class="text-[11px] text-[#71717A] text-center">Scan to verify</p>
+          </div>
+          <dl class="space-y-3">
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="text-[11px] font-medium text-[#71717A]">Student</p>
+              <p class="text-[13px] text-[#09090B] truncate" title="${escapeHtml(studentName)}">${escapeHtml(studentName)}</p>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="text-[11px] font-medium text-[#71717A]">Student ID</p>
+              <p class="text-[13px] font-mono text-[#09090B] truncate" title="${escapeHtml(studentCode)}">${escapeHtml(studentCode)}</p>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="text-[11px] font-medium text-[#71717A]">Course</p>
+              <p class="text-[13px] text-[#09090B] truncate" title="${escapeHtml(b.courseName || '-')}${b.courseCode ? ` (${escapeHtml(b.courseCode)})` : ''}">${escapeHtml(b.courseName || '-')}${b.courseCode ? ` (${escapeHtml(b.courseCode)})` : ''}</p>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="text-[11px] font-medium text-[#71717A]">Type</p>
+              <p class="text-[13px] text-[#09090B] capitalize truncate">${escapeHtml(b.type || 'individual')}</p>
+            </div>
+            <div class="flex items-baseline justify-between gap-2">
+              <p class="text-[11px] font-medium text-[#71717A]">Status</p>
+              <p class="text-[13px] flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span><span class="text-[#09090B]">${statusAuthorized ? 'Confirmed' : (b.status === 'no_show' ? 'No-Show' : escapeHtml(b.status || 'Confirmed'))}</span></p>
+            </div>
+          </dl>
+        </div>
+
+        <div class="px-5 py-3 bg-[#FAFAFA] border-t border-dashed border-[#D4D4D8] flex items-center justify-between text-xs">
+          <div class="flex items-center gap-1.5"><span class="text-[#71717A]">Authorized by</span> <span class="font-semibold text-[#09090B]">${escapeHtml(b.teacherName || 'Authorized Faculty')}</span></div>
+          <span class="text-[#71717A]">Valid for direct room entry</span>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-[#E4E4E7] flex items-center justify-end gap-2">
+          <button id="btn-page-print" class="text-xs font-medium text-[#18181B] border border-[#D4D4D8] px-3 py-2 rounded-lg hover:bg-[#F3F4F6] transition-colors" title="Print Pass"><i class="ti ti-printer"></i> Print</button>
+          <button id="btn-page-download" class="bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-medium px-4 h-9 rounded-lg"><i class="ti ti-download"></i> Download PNG</button>
         </div>
       </div>
 
       <!-- Action Navigation -->
-      <div class="flex items-center justify-between pt-2 print:hidden">
+      <div id="page-actions" class="flex items-center justify-between pt-2 print:hidden">
         <a href="bookings.html" class="text-xs text-tx3 hover:text-tx flex items-center gap-1.5">
           <i class="ti ti-list"></i> Go to All Bookings
         </a>
@@ -221,15 +219,13 @@ if (user) {
 
     const qrCanvas = document.getElementById('page-qr-canvas');
     if (qrCanvas) {
-      loadQrLib().then(() => {
-        if (window.QRCode) {
-          window.QRCode.toCanvas(qrCanvas, String(b.token || studentCode || ''), {
-            width: 150,
-            margin: 1,
-            color: { dark: '#0f172a', light: '#ffffff' },
-          });
-        }
-      }).catch(() => {});
+      drawQr(qrCanvas, buildPassPayload(b, prof), {
+        size: 400,
+        margin: 2,
+        dark: '#09090B',
+        light: '#ffffff',
+        ecc: 'M',
+      });
     }
 
     const downloadBtn = document.getElementById('btn-page-download');
