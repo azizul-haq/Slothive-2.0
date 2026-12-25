@@ -115,6 +115,7 @@ router.get('/api/student/presentations', handle(async (req, res) => {
              lu.full_name AS leader_name,
               ps.submission_id, ps.is_draft, COALESCE(ps.video_url, ps.video_link) AS video_link, ps.video_platform, ps.submitted_at, ps.updated_at,
              ps.status AS sub_status, ps.revision_instructions, ps.marks, ps.marks_status,
+             (SELECT MAX(rb.total_marks) FROM rubrics rb WHERE rb.course_id = c.course_id AND rb.is_active = 1) AS rubric_total_marks,
              att.status AS attendance_status, att.marked_at AS attendance_marked_at
         FROM bookings b
         JOIN slots s ON s.slot_id = b.slot_id
@@ -230,6 +231,9 @@ router.get('/api/student/presentations', handle(async (req, res) => {
         isDraft: r.IS_DRAFT === 1,
         videoLink: r.VIDEO_LINK || '',
         videoPlatform: r.VIDEO_PLATFORM || '',
+        marks: r.MARKS !== null && r.MARKS !== undefined ? Number(r.MARKS) : null,
+        marksStatus: r.MARKS_STATUS || null,
+        totalMarks: r.RUBRIC_TOTAL_MARKS !== null && r.RUBRIC_TOTAL_MARKS !== undefined ? Number(r.RUBRIC_TOTAL_MARKS) : 100,
         submittedAt: fmtTimestamp(r.SUBMITTED_AT),
         updatedAt: fmtTimestamp(r.UPDATED_AT),
       });
@@ -2720,7 +2724,7 @@ router.get('/api/student/timeline', handle(async (req, res) => {
     throw httpError(403, 'Students can only access their own timeline.');
   }
 
-  const { from, to, type, page = 1, limit = 50, order = 'desc' } = req.query;
+  const { from, to, type, semester, exam_type, page = 1, limit = 50, order = 'desc' } = req.query;
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 50));
 
@@ -2733,9 +2737,20 @@ router.get('/api/student/timeline', handle(async (req, res) => {
     const myCode = stRow.rows[0]?.STUDENT_CODE;
 
     // 2. Fetch presentations & submission deadlines & published marks
+    const presFilters = [];
+    const presBinds = { myId: req.user.id, myCode: myCode || '' };
+    if (semester) {
+      presFilters.push(`AND r.semester = :semester`);
+      presBinds.semester = semester;
+    }
+    if (exam_type) {
+      presFilters.push(`AND r.exam_type = :exam_type`);
+      presBinds.exam_type = exam_type;
+    }
+
     const presQuery = `
       SELECT b.booking_id, b.token, b.topic, b.status AS booking_status, b.booking_type,
-             r.room_number, r.session_date, s.start_time, s.end_time,
+             r.room_number, r.session_date, r.semester, r.exam_type, s.start_time, s.end_time,
              c.course_name, c.course_code, tu.full_name AS teacher_name,
              r.submission_deadline, ps.submission_id, ps.status AS sub_header_status,
              ps.is_draft, ps.submitted_at, ps.updated_at,
@@ -2747,15 +2762,18 @@ router.get('/api/student/timeline', handle(async (req, res) => {
         JOIN teachers t ON t.teacher_id = r.teacher_id
         JOIN users tu ON tu.user_id = t.teacher_id
    LEFT JOIN presentation_submissions ps ON ps.booking_id = b.booking_id
-       WHERE b.student_id = :myId
+       WHERE (
+             b.student_id = :myId
           OR (
             :myCode IS NOT NULL AND b.booking_id IN (
               SELECT bm.booking_id FROM booking_members bm WHERE bm.student_code = :myCode
             )
           )
+       )
+       ${presFilters.join(' ')}
        ORDER BY r.session_date DESC, s.start_time DESC
     `;
-    const presRes = await conn.execute(presQuery, { myId: req.user.id, myCode: myCode || '' });
+    const presRes = await conn.execute(presQuery, presBinds);
 
     // 3. Fetch counselling sessions (Metadata only — note columns never selected)
     const counselQuery = `
@@ -2809,6 +2827,8 @@ router.get('/api/student/timeline', handle(async (req, res) => {
         datetime: presIso,
         timestamp: `${sDate} ${sStart}`,
         status: r.BOOKING_STATUS,
+        semester: r.SEMESTER || null,
+        examType: r.EXAM_TYPE || null,
         link_url: '/student/bookings.html',
         details: {
           token: r.TOKEN,
@@ -2865,6 +2885,8 @@ router.get('/api/student/timeline', handle(async (req, res) => {
           datetime: deadlineIso,
           timestamp: `${dDate} ${dTime}`,
           status: subStatus,
+          semester: r.SEMESTER || null,
+          examType: r.EXAM_TYPE || null,
           link_url: '/student/bookings.html',
           details: {
             token: r.TOKEN,
@@ -2892,7 +2914,9 @@ router.get('/api/student/timeline', handle(async (req, res) => {
           datetime: markIso,
           timestamp: `${markDate} ${markTime}`,
           status: 'Published',
-          link_url: '/student/bookings.html',
+          semester: r.SEMESTER || null,
+          examType: r.EXAM_TYPE || null,
+          link_url: '/student/history.html',
           details: {
             token: r.TOKEN,
             courseName: r.COURSE_NAME,

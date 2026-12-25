@@ -300,16 +300,16 @@ if (user) {
                 <td class="py-3.5 pr-4 text-right">
                   <div class="flex items-center justify-end gap-1.5">
                     ${hasSubmission ? `
-                      <button data-action="view" data-id="${p.bookingId}" class="btn btn-secondary text-xs py-1 px-2.5">
+                      <button data-action="view" data-id="${p.bookingId}" class="btn btn-sm btn-info">
                         <i class="ti ti-eye"></i> View
                       </button>
                     ` : ''}
                     ${canSubmit ? (hasSubmission ? `
-                      <button data-action="edit" data-id="${p.bookingId}" class="btn btn-primary text-xs py-1 px-2.5">
+                      <button data-action="edit" data-id="${p.bookingId}" class="btn btn-sm btn-warning">
                         <i class="ti ti-edit"></i> Edit
                       </button>
                     ` : `
-                      <button data-action="submit" data-id="${p.bookingId}" class="btn btn-primary text-xs py-1 px-2.5">
+                      <button data-action="submit" data-id="${p.bookingId}" class="btn btn-sm btn-success">
                         <i class="ti ti-upload"></i> Submit
                       </button>
                     `) : (!hasSubmission && !p.isPresentationStarted ? `
@@ -653,7 +653,7 @@ if (user) {
                       <span class="text-tx font-medium truncate">${escapeHtml(f.name)}</span>
                       <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
                     </div>
-                    <a href="/api/submissions/files/${f.fileId}/download" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" download>
+                    <a href="/api/submissions/files/${f.fileId}/download" class="btn btn-sm btn-primary shrink-0" download>
                       <i class="ti ti-download"></i> Download
                     </a>
                   </div>
@@ -668,7 +668,7 @@ if (user) {
               <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video</h4>
               <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
                 <span class="text-accent2 truncate max-w-[400px]">${escapeHtml(s.videoLink)}</span>
-                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">
+                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info shrink-0">
                   <i class="ti ti-external-link"></i> Open Link
                 </a>
               </div>

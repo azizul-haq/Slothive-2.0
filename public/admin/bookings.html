@@ -34,31 +34,48 @@ if (user) {
   content.innerHTML = `
     <div class="card flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-        <div class="relative w-full sm:w-auto min-w-0 sm:min-w-[200px]">
+        <div class="relative w-full sm:w-[275px] min-w-0">
           <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3"></i>
-          <input id="f-search" class="input pl-9 w-full min-w-0 box-border" placeholder="Search student, teacher, token, room" />
+          <input id="f-search" class="input pl-9 w-full min-w-0 box-border" placeholder="Search student, teacher, token..." />
         </div>
         <select id="f-status" class="input w-full sm:w-auto sm:max-w-[150px] min-w-0 box-border">
           <option value="">All statuses</option>
           <option value="confirmed">Confirmed</option>
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
+          <option value="no_show">No-Show</option>
           <option value="expired">Expired</option>
         </select>
         <input id="f-date" type="date" class="input w-full sm:w-auto sm:max-w-[150px] min-w-0 box-border" />
-        <button id="apply-filters" class="btn btn-secondary text-xs">Filter</button>
-        <button id="clear-filters" class="btn btn-ghost text-xs">Clear</button>
+        <button id="apply-filters" class="btn btn-secondary">Filter</button>
+        <button id="clear-filters" class="btn btn-secondary">Clear</button>
       </div>
       <div>
-        <a href="/api/admin/reports/student-history/export" download class="btn btn-secondary text-xs">
+        <a href="/api/admin/reports/student-history/export" download class="btn btn-primary">
           <i class="ti ti-download"></i> Export CSV
         </a>
       </div>
     </div>
     <div id="bookings-table" class="card overflow-x-auto"></div>`;
 
-  const STATUS_BADGE = { confirmed: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', expired: 'badge-warn' };
+  const STATUS_BADGE = { confirmed: 'badge-ok', completed: 'badge-neutral', cancelled: 'badge-danger', no_show: 'badge-danger', expired: 'badge-warn' };
   const esc = escapeHtml;
+
+  function fmtHumanDate(val) {
+    if (!val) return '—';
+    const s = String(val).trim();
+    const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d = ymd ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])) : new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function fmtStatusLabel(st) {
+    const raw = String(st || '').trim().toLowerCase();
+    if (raw === 'no_show' || raw === 'no-show') return 'No-Show';
+    if (!raw) return 'Pending';
+    return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  }
 
   async function load() {
     const search = document.getElementById('f-search').value.trim();
@@ -74,7 +91,7 @@ if (user) {
       <table class="w-full text-sm">
         <thead><tr class="text-left text-tx3 border-b border-bord">
           <th class="py-2 pr-4">Token</th><th class="py-2 pr-4">Student</th><th class="py-2 pr-4">Teacher</th>
-          <th class="py-2 pr-4">Course</th><th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Status</th><th class="py-2 pr-4"></th>
+          <th class="py-2 pr-4">Course</th><th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Status</th><th class="py-2 pr-4">Actions</th>
         </tr></thead>
         <tbody>
           ${bookings.map((b) => `
@@ -83,9 +100,9 @@ if (user) {
               <td class="py-3 pr-4 text-tx">${esc(b.studentName)}</td>
               <td class="py-3 pr-4 text-tx2">${esc(b.teacherName)}</td>
               <td class="py-3 pr-4 text-tx2">${esc(b.courseName)}</td>
-              <td class="py-3 pr-4 text-tx2">${esc(b.date)}</td>
-              <td class="py-3 pr-4"><span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'}">${esc(b.status)}</span></td>
-              <td class="py-3 pr-4">${b.status === 'confirmed' ? `<button data-cancel="${b.id}" class="btn btn-danger text-xs">Cancel</button>` : ''}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${esc(fmtHumanDate(b.date))}</td>
+              <td class="py-3 pr-4"><span class="badge ${STATUS_BADGE[b.status] || 'badge-neutral'}">${esc(fmtStatusLabel(b.status))}</span></td>
+              <td class="py-3 pr-4">${b.status === 'confirmed' ? `<button data-cancel="${b.id}" class="btn btn-sm btn-danger">Cancel</button>` : ''}</td>
             </tr>`).join('') || `<tr><td colspan="7" class="py-8 text-center text-tx3">No bookings match these filters.</td></tr>`}
         </tbody>
       </table>`;

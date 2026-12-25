@@ -28,12 +28,12 @@ function ensurePassStyles() {
   document.head.appendChild(style);
 }
 
-function overlay(contentHtml) {
+function overlay(contentHtml, cardClasses = 'max-w-[520px] rounded-xl') {
   ensurePassStyles();
 
   const el = document.createElement('div');
   el.className = 'sh-pass-backdrop fixed inset-0 z-50 grid place-items-center bg-[#09090B]/55 p-3 sm:p-4 print:hidden';
-  el.innerHTML = `<div class="sh-pass-card flex max-h-[calc(100vh-1.5rem)] w-full max-w-[520px] w-full overflow-x-hidden flex-col overflow-y-auto overscroll-contain rounded-xl bg-white border border-[#E4E4E7] shadow-2xl sm:max-h-[calc(100vh-2rem)]">${contentHtml}</div>`;
+  el.innerHTML = `<div class="sh-pass-card flex max-h-[calc(100vh-1.5rem)] w-full ${cardClasses} overflow-x-hidden flex-col overflow-y-auto overscroll-contain bg-white border border-[#E4E4E7] shadow-2xl sm:max-h-[calc(100vh-2rem)]">${contentHtml}</div>`;
 
   const close = () => {
     document.removeEventListener('keydown', onKeydown);
@@ -61,6 +61,30 @@ function displayStatus(booking) {
 
 function statusIsAuthorized(booking) {
   return ['confirmed', 'attended', 'completed'].includes(String(booking.status || 'confirmed').toLowerCase());
+}
+
+function formatPassDate(val) {
+  if (!val) return '-';
+  const s = String(val).trim();
+  const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const d = ymd ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])) : new Date(s);
+  if (isNaN(d.getTime())) return s;
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function statusPillMeta(booking) {
+  const label = displayStatus(booking);
+  const raw = String(booking.status || 'confirmed').toLowerCase();
+  if (['confirmed', 'attended', 'completed'].includes(raw)) {
+    return { label, dot: '#10B981', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200' };
+  }
+  if (raw === 'pending') {
+    return { label, dot: '#F59E0B', cls: 'bg-amber-50 text-amber-800 border border-amber-200' };
+  }
+  if (raw === 'cancelled' || raw === 'no_show') {
+    return { label, dot: '#EF4444', cls: 'bg-red-50 text-red-700 border border-red-200' };
+  }
+  return { label, dot: '#71717A', cls: 'bg-[#F4F4F5] text-[#3F3F46] border border-[#E4E4E7]' };
 }
 
 export function buildPassPayload(booking, student = {}) {
@@ -177,11 +201,13 @@ function drawPassPrintCard(booking, student, qrDataUrl) {
       .pp-qr-frame { width: 148px; height: 148px; border: 1px solid #e4e4e7; border-radius: 6px; background: #ffffff; padding: 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
       .pp-qr-frame img { width: 132px; height: 132px; display: block; }
       .pp-qr-caption { font-size: 11px; color: #71717a; text-align: center; }
-      .pp-details { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-      .pp-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-      .pp-row dt { font-size: 11px; font-weight: 500; color: #71717a; margin: 0; min-width: 0; }
-      .pp-row dd { margin: 0; font-size: 13px; font-weight: 600; color: #09090b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-      .pp-row dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .pp-details { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; text-align: left; }
+      .pp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+      .pp-field { min-width: 0; }
+      .pp-field dt { font-size: 10.5px; font-weight: 500; color: #52525b; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 2px; }
+      .pp-field dd { margin: 0; font-size: 13px; font-weight: 600; color: #09090b; overflow-wrap: break-word; }
+      .pp-field.student dd { font-size: 15px; }
+      .pp-field dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
       .pp-status { display: inline-flex; align-items: center; gap: 6px; }
       .pp-dot { width: 6px; height: 6px; border-radius: 50%; background: #10b981; flex: none; }
       .pp-auth { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: #fafafa; border-top: 1px dashed #d4d4d8; font-size: 11px; }
@@ -205,7 +231,7 @@ function drawPassPrintCard(booking, student, qrDataUrl) {
       </div>
       <div class="pp-schedule">
         <div><span class="pp-label">Room</span><span class="pp-value">${room}</span></div>
-        <div><span class="pp-label">Date</span><span class="pp-value">${booking.date || '-'}</span></div>
+        <div><span class="pp-label">Date</span><span class="pp-value">${formatPassDate(booking.date)}</span></div>
         <div><span class="pp-label">Time</span><span class="pp-value">${slot}</span></div>
       </div>
       <div class="pp-body">
@@ -214,11 +240,13 @@ function drawPassPrintCard(booking, student, qrDataUrl) {
           <p class="pp-qr-caption">Scan to verify</p>
         </div>
         <dl class="pp-details">
-          <div class="pp-row"><dt>Student</dt><dd>${studentName}</dd></div>
-          <div class="pp-row"><dt>Student ID</dt><dd class="mono">${studentId}</dd></div>
-          <div class="pp-row"><dt>Course</dt><dd>${course}${courseCode}</dd></div>
-          <div class="pp-row"><dt>Type</dt><dd>${type}</dd></div>
-          <div class="pp-row"><dt>Status</dt><dd><span class="pp-status"><span class="pp-dot"></span><span>${statusLabel}</span></span></dd></div>
+          <div class="pp-field student"><dt>Student</dt><dd>${studentName}</dd></div>
+          <div class="pp-grid">
+            <div class="pp-field"><dt>Student ID</dt><dd class="mono">${studentId}</dd></div>
+            <div class="pp-field"><dt>Course</dt><dd>${course}${courseCode}</dd></div>
+            <div class="pp-field"><dt>Type</dt><dd style="text-transform:capitalize">${type}</dd></div>
+            <div class="pp-field"><dt>Status</dt><dd><span class="pp-status"><span class="pp-dot"></span><span>${statusLabel}</span></span></dd></div>
+          </div>
         </dl>
       </div>
       <div class="pp-auth">
@@ -304,7 +332,7 @@ export function openBookingModal(slot, room, onBooked) {
         <button type="button" id="add-member" class="btn btn-ghost text-xs w-full"><i class="ti ti-plus"></i> Add member</button>
       </div>
 
-      <button id="submit-booking" class="btn btn-primary w-full"><i class="ti ti-calendar-check"></i> Confirm booking</button>
+      <button id="submit-booking" class="btn btn-success w-full"><i class="ti ti-calendar-check"></i> Confirm booking</button>
     </div>
   `);
 
@@ -431,7 +459,7 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
   ctx.fillStyle = '#09090b';
   ctx.font = '600 13px system-ui, sans-serif';
   ctx.fillText(fitText(ctx, room, 220), 36, stripTop + 40);
-  ctx.fillText(fitText(ctx, booking.date || '-', 220), 300, stripTop + 40);
+  ctx.fillText(fitText(ctx, formatPassDate(booking.date), 220), 300, stripTop + 40);
   ctx.fillText(fitText(ctx, slot, 200), 564, stripTop + 40);
 
   // Dashed slip divider
@@ -527,8 +555,7 @@ export async function generateBookingPassPng(booking, student = {}, existingQrCa
 }
 
 export function openTokenModal(booking, student = {}) {
-  const statusAuthorized = statusIsAuthorized(booking);
-  const statusLabel = displayStatus(booking);
+  const pillMeta = statusPillMeta(booking);
   const studentId = student.studentCode || booking.studentCode || '-';
   const studentName = student.fullName || booking.studentName || 'Student';
   const course = booking.courseName || '-';
@@ -537,69 +564,87 @@ export function openTokenModal(booking, student = {}) {
   const slot = booking.startTime && booking.endTime
     ? `${escapeHtml(booking.startTime)} – ${escapeHtml(booking.endTime)}`
     : '-';
-  const date = escapeHtml(booking.date || '-');
+  const date = escapeHtml(formatPassDate(booking.date));
   const teacher = escapeHtml(booking.teacherName || 'Authorized Faculty');
   const token = escapeHtml(booking.token || '-');
   const type = escapeHtml(booking.type || 'individual');
   const payload = buildPassPayload(booking, student);
 
   const el = overlay(`
-    <div class="px-5 py-4 border-b border-[#E4E4E7] flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <h2 class="text-[15px] font-semibold text-[#09090B]">Room Entry Pass</h2>
-        <span class="font-mono text-xs text-[#71717A]">#${token}</span>
+    <div class="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-[#059669] border border-emerald-200 inline-flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14v7"/><path d="M14 20h3"/></svg>
+        </span>
+        <h2 class="text-[16px] font-semibold text-[#09090B]">Room Entry Pass</h2>
+        <span class="bg-[#F4F4F5] border border-[#E4E4E7] text-[#18181B] font-mono text-[12px] font-semibold px-2 py-0.5 rounded-md">#${token}</span>
       </div>
-      <button data-close class="shrink-0 w-8 h-8 grid place-items-center rounded-full text-[#71717A] hover:bg-[#F3F4F6] hover:text-[#09090B] transition-colors" aria-label="Close pass"><i class="ti ti-x"></i></button>
+      <button data-close class="shrink-0 w-8 h-8 rounded-lg text-[#52525B] hover:text-[#09090B] hover:bg-[#F4F4F5] inline-flex items-center justify-center transition-colors" aria-label="Close pass"><i class="ti ti-x text-lg"></i></button>
     </div>
 
-    <div class="px-5 py-3 bg-[#FAFAFA] border-b border-[#E4E4E7] grid grid-cols-3 gap-4">
-      <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Room</p><p class="text-sm font-semibold text-[#09090B] truncate" title="${room}">${room}</p></div>
-      <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Date</p><p class="text-sm font-medium text-[#09090B] whitespace-nowrap truncate" title="${date}">${date}</p></div>
-      <div class="min-w-0"><p class="text-[11px] font-medium text-[#71717A]">Time</p><p class="text-sm font-medium text-[#09090B] whitespace-nowrap truncate" title="${slot}">${slot}</p></div>
+    <div class="grid grid-cols-3 gap-3 bg-[#F8FAFC] border-b border-[#E4E4E7] px-5 py-3 text-left">
+      <div class="min-w-0"><p class="text-[11px] font-medium text-[#52525B]">Room</p><p class="text-[13.5px] font-semibold text-[#09090B] truncate mt-0.5" title="${room}">${room}</p></div>
+      <div class="min-w-0"><p class="text-[11px] font-medium text-[#52525B]">Date</p><p class="text-[13.5px] font-semibold text-[#09090B] whitespace-nowrap truncate mt-0.5" title="${date}">${date}</p></div>
+      <div class="min-w-0"><p class="text-[11px] font-medium text-[#52525B]">Time</p><p class="text-[13.5px] font-semibold text-[#09090B] whitespace-nowrap truncate mt-0.5 tabular-nums" title="${slot}">${slot}</p></div>
     </div>
 
-    <div class="px-5 py-4 flex gap-4">
-      <div class="flex flex-col items-center gap-2 shrink-0">
-        <div class="p-2 bg-white border border-[#E4E4E7] rounded-lg">
+    <div class="px-5 py-4 flex items-start gap-5">
+      <div class="flex flex-col items-center gap-1.5 shrink-0">
+        <div class="border border-[#E4E4E7] rounded-xl p-2.5 bg-white shrink-0">
           <canvas id="modal-qr-canvas" class="h-[132px] w-[132px] block"></canvas>
         </div>
-        <p class="text-[11px] text-[#71717A] text-center">Scan to verify</p>
+        <p class="text-[12px] text-[#52525B] text-center">Scan to verify</p>
       </div>
-      <dl class="flex-1 min-w-0 space-y-3">
-        <div class="flex items-start justify-between gap-3">
-          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Student</p>
-          <p class="text-[13px] text-[#09090B] text-right break-words min-w-0" title="${studentName}">${studentName}</p>
+      <div class="flex-1 min-w-0 flex flex-col justify-center gap-3 text-left">
+        <div class="min-w-0">
+          <p class="text-[11.5px] font-medium text-[#52525B] uppercase tracking-wide">Student</p>
+          <p class="text-[16px] font-semibold text-[#09090B] leading-snug mt-0.5 break-words" title="${escapeHtml(studentName)}">${escapeHtml(studentName)}</p>
         </div>
-        <div class="flex items-start justify-between gap-3">
-          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Student ID</p>
-          <p class="text-[13px] font-mono text-[#09090B] text-right break-words min-w-0" title="${escapeHtml(studentId)}">${escapeHtml(studentId)}</p>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-3 text-left">
+          <div class="min-w-0">
+            <p class="text-[11.5px] font-medium text-[#52525B] uppercase tracking-wide">Student ID</p>
+            <p class="font-mono text-[14px] font-semibold text-[#09090B] mt-0.5 break-words" title="${escapeHtml(studentId)}">${escapeHtml(studentId)}</p>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11.5px] font-medium text-[#52525B] uppercase tracking-wide">Course</p>
+            <p class="text-[14px] font-semibold text-[#09090B] mt-0.5 break-words" title="${escapeHtml(course)}${courseCode}">${escapeHtml(course)}${courseCode}</p>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11.5px] font-medium text-[#52525B] uppercase tracking-wide">Type</p>
+            <p class="text-[13.5px] font-medium text-[#18181B] capitalize mt-0.5">${type}</p>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11.5px] font-medium text-[#52525B] uppercase tracking-wide">Status</p>
+            <div class="mt-1">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${pillMeta.cls}">
+                <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${pillMeta.dot}"></span>
+                <span>${escapeHtml(pillMeta.label)}</span>
+              </span>
+            </div>
+          </div>
         </div>
-        <div class="flex items-start justify-between gap-3">
-          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Course</p>
-          <p class="text-[13px] text-[#09090B] text-right break-words min-w-0" title="${course}${courseCode}">${course}${courseCode}</p>
-        </div>
-        <div class="flex items-start justify-between gap-3">
-          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Type</p>
-          <p class="text-[13px] text-[#09090B] capitalize text-right break-words min-w-0">${type}</p>
-        </div>
-        <div class="flex items-start justify-between gap-3">
-          <p class="text-[11px] font-medium text-[#71717A] shrink-0">Status</p>
-          <p class="text-[13px] flex items-center gap-1.5 text-right break-words min-w-0"><span class="w-1.5 h-1.5 rounded-full bg-[#10B981]"></span><span class="text-[#09090B]">${statusLabel}</span></p>
-        </div>
-      </dl>
+      </div>
     </div>
 
-    <div class="px-5 py-3 bg-[#FAFAFA] border-t border-dashed border-[#D4D4D8] flex items-center justify-between text-xs">
-      <div class="flex items-center gap-1.5"><span class="text-[#71717A]">Authorized by</span> <span class="font-semibold text-[#09090B]">${teacher}</span></div>
-      <span class="text-[#71717A]">Valid for direct room entry</span>
+    <div class="px-5 py-2.5 bg-[#FAFAFA] border-t border-dashed border-[#D4D4D8] flex items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-1.5"><span class="text-[#52525B]">Authorized by</span> <span class="font-semibold text-[#09090B]">${teacher}</span></div>
+      <span class="text-[#52525B]">Valid for direct room entry</span>
     </div>
 
-    <div class="px-5 py-3.5 border-t border-[#E4E4E7] flex items-center justify-end gap-2">
-      <button data-close class="text-xs font-medium text-[#71717A] px-3 py-2 rounded-lg hover:bg-[#F3F4F6] transition-colors">Close</button>
-      <button id="btn-modal-print-pass" class="text-xs font-medium text-[#18181B] border border-[#D4D4D8] px-3 py-2 rounded-lg hover:bg-[#F3F4F6] transition-colors" title="Print Pass">Print</button>
-      <button id="btn-modal-download-pass" class="bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-medium px-4 h-9 rounded-lg">Download PNG</button>
+    <div class="px-5 py-3 bg-[#F8FAFC] border-t border-[#E4E4E7] flex items-center justify-between gap-2">
+      <button data-close class="btn btn-sm btn-secondary">Close</button>
+      <div class="flex items-center gap-2">
+        <button id="btn-modal-print-pass" class="btn btn-sm btn-secondary" title="Print Pass">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print
+        </button>
+        <button id="btn-modal-download-pass" class="btn btn-sm btn-primary">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download PNG
+        </button>
+      </div>
     </div>
-  `);
+  `, 'max-w-[560px] rounded-2xl');
 
   const qrCanvas = el.querySelector('#modal-qr-canvas');
   if (qrCanvas) drawQr(qrCanvas, payload, { size: 360, margin: 2, dark: '#09090B', light: '#ffffff', ecc: 'M' });

@@ -13,9 +13,9 @@
 </head>
 <body class="flex bg-s0 text-tx">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full">
+    <main id="page-content" class="flex-1 p-6 space-y-5 max-w-7xl w-full mx-auto min-w-0">
       <div id="loading-spinner" class="flex items-center justify-center min-h-[350px]">
         <div class="flex flex-col items-center gap-3 text-tx3">
           <i class="ti ti-loader-2 animate-spin text-3xl text-accent"></i>
@@ -46,19 +46,13 @@ try {
     const pageLimit = 15;
 
     content.innerHTML = `
-      <!-- Top Header & Export -->
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 class="text-base font-semibold text-tx">Counseling</h2>
-          <p class="text-xs text-tx3">Overview of student counseling sessions and pending follow-ups.</p>
-        </div>
-        <div class="flex items-center gap-3">
-          <span class="text-xs text-tx3 italic hidden sm:inline">Note: Private session notes are hidden from admin view.</span>
-          <button id="btn-export-xlsx" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 text-emerald-500">
-            <i class="ti ti-file-spreadsheet text-sm"></i>
-            <span>Export Excel</span>
-          </button>
-        </div>
+      <!-- Top Utility Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <span class="text-xs text-tx3">Note: Private teacher counseling notes are hidden from admin view.</span>
+        <button id="btn-export-xlsx" class="btn btn-sm btn-success">
+          <i class="ti ti-file-spreadsheet text-xs"></i>
+          <span>Export Excel</span>
+        </button>
       </div>
 
       <!-- Summary Metrics Cards (4 clean cards in uniform SaaS style) -->
@@ -115,11 +109,11 @@ try {
             <table class="table-compact w-full text-left text-xs">
               <thead class="text-[10px] text-tx3 uppercase tracking-wider border-b border-bord bg-s2">
                 <tr>
-                  <th class="py-2 px-3">Teacher</th>
+                  <th class="py-2 px-2">Teacher</th>
                   <th class="py-2 px-2">Dept</th>
                   <th class="py-2 px-2 text-center">Sessions</th>
                   <th class="py-2 px-2 text-center">Hours</th>
-                  <th class="py-2 px-3 text-right">Open Follow-ups</th>
+                  <th class="py-2 px-2 text-right">Follow-ups</th>
                 </tr>
               </thead>
               <tbody id="teachers-tbody" class="divide-y divide-bord">
@@ -143,10 +137,10 @@ try {
 
           <!-- Filter tabs: All Open vs Overdue Only -->
           <div class="flex items-center gap-2">
-            <button id="btn-filter-all" class="px-3 py-1.5 rounded text-xs font-medium border transition-colors ${!overdueFilter ? 'bg-primary text-white border-primary' : 'bg-s2 border-bord text-tx2 hover:text-tx'}">
+            <button id="btn-filter-all" class="btn btn-sm ${!overdueFilter ? 'btn-primary' : 'btn-secondary'}">
               All Open
             </button>
-            <button id="btn-filter-overdue" class="px-3 py-1.5 rounded text-xs font-medium border transition-colors flex items-center gap-1.5 ${overdueFilter ? 'bg-danger text-white border-danger' : 'bg-s2 border-bord text-danger hover:bg-danger/10'}">
+            <button id="btn-filter-overdue" class="btn btn-sm ${overdueFilter ? 'btn-danger-solid' : 'btn-danger'}">
               <i class="ti ti-alert-triangle text-xs"></i>
               <span>Overdue (>7 Days)</span>
             </button>
@@ -233,11 +227,11 @@ try {
           } else {
             teachersTbody.innerHTML = sessionsPerTeacher.map((t) => `
               <tr class="hover:bg-s2/60 transition-colors">
-                <td class="py-2.5 px-3 font-medium text-tx">${escapeHtml(t.teacherName)}</td>
-                <td class="py-2.5 px-2 text-tx3 uppercase tabular-nums text-[10px]">${escapeHtml(t.department || 'GEN')}</td>
-                <td class="py-2.5 px-2 text-center tabular-nums font-semibold text-tx">${escapeHtml(t.sessionCount)}</td>
-                <td class="py-2.5 px-2 text-center tabular-nums text-primary font-semibold">${escapeHtml(t.contactHours)}h</td>
-                <td class="py-2.5 px-3 text-right">
+                <td class="py-2 px-2 font-medium text-tx text-[13px]">${escapeHtml(t.teacherName)}</td>
+                <td class="py-2 px-2 text-tx3 uppercase tabular-nums text-[10px]">${escapeHtml(t.department || 'GEN')}</td>
+                <td class="py-2 px-2 text-center tabular-nums font-semibold text-tx text-[13px]">${escapeHtml(t.sessionCount)}</td>
+                <td class="py-2 px-2 text-center tabular-nums text-primary font-semibold text-[13px]">${escapeHtml(t.contactHours)}h</td>
+                <td class="py-2 px-2 text-right">
                   ${t.openFollowUps > 0
  ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/25">${escapeHtml(t.openFollowUps)} open</span>`
                     : `<span class="text-tx3 text-[11px]">-</span>`}
@@ -354,16 +348,16 @@ try {
     btnAll?.addEventListener('click', () => {
       overdueFilter = false;
       currentFollowupsPage = 1;
-      btnAll.className = 'px-3 py-1.5 rounded text-xs font-medium border transition-colors bg-primary text-white border-primary';
-      btnOverdue.className = 'px-3 py-1.5 rounded text-xs font-medium border transition-colors flex items-center gap-1.5 bg-s2 border-bord text-danger hover:bg-danger/10';
+      btnAll.className = 'btn btn-sm btn-primary';
+      btnOverdue.className = 'btn btn-sm btn-danger';
       loadFollowups();
     });
 
     btnOverdue?.addEventListener('click', () => {
       overdueFilter = true;
       currentFollowupsPage = 1;
-      btnOverdue.className = 'px-3 py-1.5 rounded text-xs font-medium border transition-colors flex items-center gap-1.5 bg-danger text-white border-danger';
-      btnAll.className = 'px-3 py-1.5 rounded text-xs font-medium border transition-colors bg-s2 border-bord text-tx2 hover:text-tx';
+      btnOverdue.className = 'btn btn-sm btn-danger-solid';
+      btnAll.className = 'btn btn-sm btn-secondary';
       loadFollowups();
     });
 

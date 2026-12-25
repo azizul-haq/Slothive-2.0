@@ -1,0 +1,225 @@
+<mxfile host="app.diagrams.net" agent="Antigravity">
+  <diagram id="dfd-level1-04" name="DFD Level-1">
+    <mxGraphModel dx="1099" dy="431" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="ext_admin" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#000000;shadow=0;" value="&lt;b&gt;Admin&lt;/b&gt;" vertex="1">
+          <mxGeometry height="55" width="140" x="40" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_student" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#000000;shadow=0;" value="&lt;b&gt;Student&lt;/b&gt;" vertex="1">
+          <mxGeometry height="55" width="140" x="40" y="475" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_teacher" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontColor=#000000;shadow=0;" value="&lt;b&gt;Teacher&lt;/b&gt;" vertex="1">
+          <mxGeometry height="55" width="140" x="860" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" parent="1" style="swimlane;rounded=1;arcSize=12;startSize=24;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontStyle=1;fontColor=#000000;collapsible=0;shadow=0;" value="1" vertex="1">
+          <mxGeometry height="82" width="230" x="420" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p1_body" parent="p1" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Manage Accounts &amp;amp; Setup" vertex="1">
+          <mxGeometry height="58" width="230" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" parent="1" style="swimlane;rounded=1;arcSize=12;startSize=24;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontStyle=1;fontColor=#000000;collapsible=0;shadow=0;" value="2" vertex="1">
+          <mxGeometry height="82" width="230" x="420" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="p2_body" parent="p2" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Schedule Rooms &amp;amp; Slots" vertex="1">
+          <mxGeometry height="58" width="230" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p3" parent="1" style="swimlane;rounded=1;arcSize=12;startSize=24;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontStyle=1;fontColor=#000000;collapsible=0;shadow=0;" value="3" vertex="1">
+          <mxGeometry height="82" width="230" x="420" y="380" as="geometry" />
+        </mxCell>
+        <mxCell id="p3_body" parent="p3" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Handle Bookings &amp;amp; Waitlist" vertex="1">
+          <mxGeometry height="58" width="230" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p4" parent="1" style="swimlane;rounded=1;arcSize=12;startSize=24;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontStyle=1;fontColor=#000000;collapsible=0;shadow=0;" value="4" vertex="1">
+          <mxGeometry height="82" width="230" x="420" y="560" as="geometry" />
+        </mxCell>
+        <mxCell id="p4_body" parent="p4" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Process Submissions &amp;amp; Grading" vertex="1">
+          <mxGeometry height="58" width="230" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="p5" parent="1" style="swimlane;rounded=1;arcSize=12;startSize=24;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontStyle=1;fontColor=#000000;collapsible=0;shadow=0;" value="5" vertex="1">
+          <mxGeometry height="82" width="230" x="420" y="740" as="geometry" />
+        </mxCell>
+        <mxCell id="p5_body" parent="p5" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Manage Counseling" vertex="1">
+          <mxGeometry height="58" width="230" y="24" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="50" width="260" x="1230" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_box" parent="d1" style="shape=partialRectangle;top=1;bottom=1;left=1;right=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;shadow=0;" value="" vertex="1">
+          <mxGeometry height="50" width="260" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_id" parent="d1" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontStyle=1;fontColor=#000000;align=center;verticalAlign=middle;" value="D1" vertex="1">
+          <mxGeometry height="50" width="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d1_lbl" parent="d1" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=10;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Users &amp;amp; Courses" vertex="1">
+          <mxGeometry height="50" width="215" x="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="50" width="260" x="1230" y="236" as="geometry" />
+        </mxCell>
+        <mxCell id="d2_box" parent="d2" style="shape=partialRectangle;top=1;bottom=1;left=1;right=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;shadow=0;" value="" vertex="1">
+          <mxGeometry height="50" width="260" as="geometry" />
+        </mxCell>
+        <mxCell id="d2_id" parent="d2" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontStyle=1;fontColor=#000000;align=center;verticalAlign=middle;" value="D2" vertex="1">
+          <mxGeometry height="50" width="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d2_lbl" parent="d2" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=10;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Rooms &amp;amp; Slots" vertex="1">
+          <mxGeometry height="50" width="215" x="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="50" width="260" x="1230" y="396" as="geometry" />
+        </mxCell>
+        <mxCell id="d3_box" parent="d3" style="shape=partialRectangle;top=1;bottom=1;left=1;right=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;shadow=0;" value="" vertex="1">
+          <mxGeometry height="50" width="260" as="geometry" />
+        </mxCell>
+        <mxCell id="d3_id" parent="d3" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontStyle=1;fontColor=#000000;align=center;verticalAlign=middle;" value="D3" vertex="1">
+          <mxGeometry height="50" width="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d3_lbl" parent="d3" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=10;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Bookings &amp;amp; Waitlist" vertex="1">
+          <mxGeometry height="50" width="215" x="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" connectable="0" parent="1" style="group" value="" vertex="1">
+          <mxGeometry height="50" width="260" x="1230" y="640" as="geometry" />
+        </mxCell>
+        <mxCell id="d4_box" parent="d4" style="shape=partialRectangle;top=1;bottom=1;left=1;right=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;shadow=0;" value="" vertex="1">
+          <mxGeometry height="50" width="260" as="geometry" />
+        </mxCell>
+        <mxCell id="d4_id" parent="d4" style="shape=partialRectangle;top=0;bottom=0;left=0;right=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontStyle=1;fontColor=#000000;align=center;verticalAlign=middle;" value="D4" vertex="1">
+          <mxGeometry height="50" width="45" as="geometry" />
+        </mxCell>
+        <mxCell id="d4_lbl" parent="d4" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=10;fontFamily=Helvetica;fontSize=12;fontColor=#000000;strokeColor=none;fillColor=none;" value="Submissions &amp;amp; Counseling" vertex="1">
+          <mxGeometry height="50" width="215" x="45" as="geometry" />
+        </mxCell>
+        <mxCell id="f_adm_p1" edge="1" parent="1" source="ext_admin" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p1" value="User &amp;amp; Catalog Setup">
+          <mxGeometry relative="1" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="290" y="98" />
+              <mxPoint x="290" y="98" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p1_adm" edge="1" parent="1" source="p1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="ext_admin" value="Reports &amp;amp; Logs">
+          <mxGeometry relative="1" y="-14" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="290" y="126" />
+              <mxPoint x="290" y="126" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p1_d1" edge="1" parent="1" source="p1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="d1_box" value="Account &amp;amp; Course Data">
+          <mxGeometry relative="1" y="12" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_tea_p2" edge="1" parent="1" source="ext_teacher" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p2" value="Room &amp;amp; Mode Config">
+          <mxGeometry relative="1" x="-0.2" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="930" y="280" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p2_d2" edge="1" parent="1" source="p2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="d2_box" value="Rooms &amp;amp; Auto-Slots">
+          <mxGeometry relative="1" y="12" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_stu_p3" edge="1" parent="1" source="ext_student" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p3" value="Booking / Waitlist">
+          <mxGeometry relative="1" x="0.1" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="250" y="485" />
+              <mxPoint x="250" y="405" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p3_stu" edge="1" parent="1" source="p3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="ext_student" value="QR Pass / Offer">
+          <mxGeometry relative="1" x="-0.1" y="-12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="280" y="438" />
+              <mxPoint x="280" y="502" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p3_d3" edge="1" parent="1" source="p3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="d3_box" value="Booking Records">
+          <mxGeometry relative="1" y="12" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_stu_p4" edge="1" parent="1" source="ext_student" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p4" value="Slides / Video Link">
+          <mxGeometry relative="1" x="0.1" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="250" y="518" />
+              <mxPoint x="250" y="585" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p4_stu" edge="1" parent="1" source="p4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="ext_student" value="Marks &amp;amp; History">
+          <mxGeometry relative="1" x="-0.1" y="-12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="280" y="618" />
+              <mxPoint x="280" y="525" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_tea_p4" edge="1" parent="1" source="ext_teacher" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p4" value="Attendance &amp;amp; Marks">
+          <mxGeometry relative="1" x="-0.2" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="760" y="518" />
+              <mxPoint x="760" y="595" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p4_d4" edge="1" parent="1" source="p4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="d4_box" value="Files &amp;amp; Grades">
+          <mxGeometry relative="1" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="950" y="610" />
+              <mxPoint x="950" y="655" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_stu_p5" edge="1" parent="1" source="ext_student" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p5" value="Counseling Request">
+          <mxGeometry relative="1" x="0.2" y="-12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="110" y="768" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p5_stu" edge="1" parent="1" source="p5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="ext_student" value="Session Updates">
+          <mxGeometry relative="1" x="-0.2" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="150" y="800" />
+              <mxPoint x="150" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_tea_p5" edge="1" parent="1" source="ext_teacher" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="p5" value="Availability &amp;amp; Notes">
+          <mxGeometry relative="1" x="0.1" y="12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="930" y="781" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="f_p5_d4" edge="1" parent="1" source="p5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" target="d4_box" value="Session Records">
+          <mxGeometry relative="1" y="-12" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="1360" y="781" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,4 +1,4 @@
-import { api, getSelectedTerm, setSelectedTerm } from './api.js';
+import { api } from './api.js';
 
 function esc(str) {
   if (str == null) return '';
@@ -20,61 +20,37 @@ function initials(name) {
   return String(name || '?').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 }
 
-const SEMESTER_OPTIONS = [
-  { value: '', label: 'All Semesters' },
-  { value: 'Spring 2026', label: 'Spring 2026' },
-  { value: 'Fall 2026', label: 'Fall 2026' },
-  { value: 'Spring 2027', label: 'Spring 2027' },
-];
-
-const EXAM_OPTIONS = [
-  { value: '', label: 'All Exams' },
-  { value: 'MID', label: 'Mid' },
-  { value: 'FINAL', label: 'Final' },
-];
-
-function termSwitcher() {
-  const { semester, examType } = getSelectedTerm();
-  const semesterOptions = SEMESTER_OPTIONS
-    .map(({ value, label }) => `<option value="${esc(value)}"${value === semester ? ' selected' : ''}>${esc(label)}</option>`)
-    .join('');
-  const examOptions = EXAM_OPTIONS
-    .map(({ value, label }) => `<option value="${esc(value)}"${value === examType ? ' selected' : ''}>${esc(label)}</option>`)
-    .join('');
-  return `
-    <div class="flex items-center gap-2 shrink-0">
-      <select id="topbar-semester" aria-label="Semester" class="h-8 text-xs rounded-md border border-[#E4E4E7] bg-white px-2 text-[#09090B] focus:outline-none focus:border-[#10B981] shrink-0">${semesterOptions}</select>
-      <select id="topbar-exam" aria-label="Exam" class="h-8 text-xs rounded-md border border-[#E4E4E7] bg-white px-2 text-[#09090B] focus:outline-none focus:border-[#10B981] shrink-0">${examOptions}</select>
-    </div>`;
-}
-
 export async function mountTopbar(user, { title = '' } = {}) {
   const role = user.role || 'student';
   const search = SEARCH[role] || SEARCH.student;
 
   const el = document.createElement('header');
   el.id = 'app-topbar';
-  el.className = 'h-14 bg-white border-b border-[#E4E4E7] flex items-center gap-3 px-4 sm:px-6 sticky top-0 z-10';
+  el.className = 'h-14 bg-white border-b border-[#E4E4E7] flex items-center justify-between gap-3 px-4 sm:px-6 sticky top-0 z-10';
   el.innerHTML = `
-    <button id="mobile-sidebar-toggle" class="md:hidden p-1.5 text-[#52525B] hover:text-[#09090B] hover:bg-[#F4F4F5] rounded-lg -ml-1 shrink-0" aria-label="Toggle navigation">
-      <i class="ti ti-menu-2 text-xl"></i>
-    </button>
-    <button id="sidebar-collapse-btn" class="hidden lg:grid place-items-center w-8 h-8 text-[#52525B] hover:text-[#09090B] hover:bg-[#F4F4F5] rounded-lg shrink-0" aria-label="Collapse sidebar">
-      <i class="ti ti-layout-sidebar-left-collapse text-lg"></i>
-    </button>
-    <h1 class="text-sm font-medium text-[#09090B] shrink-0">${title}</h1>
-    ${termSwitcher()}
-    <div class="flex-1 min-w-0"></div>
-    <div class="flex items-center gap-3 shrink-0 relative">
-      <div class="relative">
-        <i class="ti ti-search absolute left-2.5 top-1/2 -translate-y-1/2 text-[#A1A1AA] text-sm"></i>
-        <input id="global-search" type="text" placeholder="${search.placeholder}"
-          class="w-40 sm:w-56 bg-[#F4F4F5] border border-[#E4E4E7] rounded-md pl-8 pr-3 py-1.5 text-sm text-[#09090B] placeholder-[#A1A1AA] focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]" />
+    <div class="flex items-center gap-2.5 shrink-0">
+      <button id="mobile-sidebar-toggle" class="md:hidden p-1.5 text-[#52525B] hover:text-[#09090B] hover:bg-[#F4F4F5] rounded-lg -ml-1 shrink-0" aria-label="Toggle navigation">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg>
+      </button>
+      <button id="sidebar-collapse-btn" class="hidden lg:grid place-items-center w-8 h-8 text-[#52525B] hover:text-[#09090B] hover:bg-[#F4F4F5] rounded-lg shrink-0" aria-label="Collapse sidebar">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m15 10-2 2 2 2"/></svg>
+      </button>
+      <h1 class="text-sm font-medium text-[#09090B] shrink-0 whitespace-nowrap">${esc(title)}</h1>
+    </div>
+
+    <div class="flex-1 flex items-center justify-center min-w-0 px-4">
+      <div class="group relative w-full max-w-[380px] min-w-0 flex items-center h-9 bg-[#F8FAFC] hover:bg-white focus-within:bg-white border border-[#E4E4E7] focus-within:border-[#10B981] focus-within:ring-2 focus-within:ring-emerald-500/15 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all">
+        <svg class="w-4 h-4 ml-3.5 text-[#64748B] group-focus-within:text-[#059669] transition-colors shrink-0 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="global-search" type="text" placeholder="${esc(search.placeholder)}"
+          class="w-full h-full bg-transparent border-0 pl-2.5 pr-4 text-[13.5px] text-[#09090B] placeholder:text-[#71717A] focus:outline-none focus:ring-0" />
       </div>
-      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-semibold text-[#18181B]">${role.toUpperCase()}</span>
-      <button id="notif-btn" class="relative w-8 h-8 grid place-items-center rounded-full hover:bg-[#F4F4F5] text-[#52525B]">
-        <i class="ti ti-bell text-lg"></i>
-        <span id="notif-dot" class="hidden absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-[9px] font-bold text-white grid place-items-center"></span>
+    </div>
+
+    <div class="shrink-0 flex items-center gap-3 relative">
+      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F4F4F5] border border-[#E4E4E7] text-[11px] font-semibold text-[#18181B]">${role.toUpperCase()}</span>
+      <button id="notif-btn" type="button" aria-label="Notifications" class="relative w-9 h-9 rounded-full bg-amber-50/90 hover:bg-amber-100 border border-amber-200/80 text-amber-600 inline-flex items-center justify-center transition-colors">
+        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span id="notif-dot" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white border-2 border-white text-[10.5px] font-bold leading-none grid place-items-center"></span>
       </button>
       <div id="notif-dropdown" class="hidden absolute right-0 top-12 w-80 bg-white border border-[#E4E4E7] rounded-lg shadow-lg p-0 overflow-hidden"></div>
     </div>`;
@@ -99,17 +75,6 @@ export async function mountTopbar(user, { title = '' } = {}) {
       window.location.href = search.url(e.target.value.trim());
     }
   });
-
-  const semSel = el.querySelector('#topbar-semester');
-  const exSel = el.querySelector('#topbar-exam');
-  if (semSel && exSel) {
-    const persistTerm = () => setSelectedTerm({
-      semester: semSel.value,
-      examType: exSel.value,
-    });
-    semSel.addEventListener('change', persistTerm);
-    exSel.addEventListener('change', persistTerm);
-  }
 
   const btn = el.querySelector('#notif-btn');
   const dropdown = el.querySelector('#notif-dropdown');
@@ -155,7 +120,7 @@ export async function mountTopbar(user, { title = '' } = {}) {
     if (!el.contains(e.target)) dropdown.classList.add('hidden');
   });
 
-  loadNotifications();
+  await loadNotifications();
   // Header bell polls every 15 s
   setInterval(loadNotifications, 15000);
 }

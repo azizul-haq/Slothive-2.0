@@ -2267,3 +2267,516 @@ router.get('/api/admin/counseling/feedback-summary', handle(async (req, res) => 
 
   sendJson(res, 200, { feedbackSummary: result });
 }, 'Failed to load feedback summary.'));
+
+// ---------------------------------------------------------------------------
+// 9. ID-Based Consultation Logbook (Teacher & Student Read-Only Notes)
+// ---------------------------------------------------------------------------
+
+let consultationSchemaReady = false;
+let consultationSchemaPromise = null;
+
+async function ensureConsultationSchema(conn) {
+  if (consultationSchemaReady) return;
+  if (!consultationSchemaPromise) {
+    consultationSchemaPromise = (async () => {
+      const statements = [
+        `ALTER TABLE counseling_sessions ADD (course_id NUMBER(10))`,
+        `ALTER TABLE counseling_sessions ADD (private_note CLOB)`,
+      ];
+      for (const ddl of statements) {
+        try {
+          await conn.execute(ddl);
+        } catch (err) {
+          // ORA-01430: column being added already exists in table
+          if (err && err.errorNum === 1430) continue;
+          throw err;
+        }
+      }
+      consultationSchemaReady = true;
+    })().catch((err) => {
+      consultationSchemaPromise = null;
+      throw err;
+    });
+  }
+  await consultationSchemaPromise;
+}
+
+function mapConsultationRow(r, { includePrivate = false } = {}) {
+  const followUpNeeded = Number(r.FOLLOW_UP_NEEDED) === 1;
+  const followUpDate = r.FOLLOW_UP_DUE_DATE ? fmtDate(r.FOLLOW_UP_DUE_DATE) : null;
+  const sessionDate = r.SESSION_DATE ? fmtDate(r.SESSION_DATE) : null;
+  const followUpStatus = followUpNeeded
+    ? computeFollowUpStatus(true, r.FOLLOW_UP_DUE_DATE, r.SESSION_DATE)
+    : (followUpDate ? 'completed' : 'none');
+
+  const row = {
+    id: r.SESSION_ID,
+    student_id: r.STUDENT_CODE || null,
+    student_user_id: r.STUDENT_USER_ID != null ? Number(r.STUDENT_USER_ID) : undefined,
+    student_name: r.STUDENT_NAME || undefined,
+    teacher_name: r.TEACHER_NAME || undefined,
+    course_id: r.COURSE_ID != null ? Number(r.COURSE_ID) : null,
+    course_name: r.COURSE_NAME || null,
+    course_code: r.COURSE_CODE || null,
+    topic: r.SUBJECT || r.TITLE || '',
+    shared_notes: r.NOTE || r.REASON || '',
+    follow_up_date: followUpDate,
+    follow_up_status: followUpStatus,
+    status: r.STATUS,
+    session_date: sessionDate,
+    created_at: r.CREATED_AT ? new Date(r.CREATED_AT).toISOString() : null,
+  };
+
+  if (includePrivate) {
+    row.private_notes = r.PRIVATE_NOTE || '';
+  }
+
+  return row;
+}
+
+async function findFreeConsultationTime(conn, teacherId, dateStr) {
+  const { nowTime } = require('../lib/deadline').getDhakaDateAndTime();
+  const baseMins = toMinutes(nowTime || '10:00');
+  const existing = await conn.execute(
+    `SELECT session_time
+       FROM counseling_sessions
+      WHERE teacher_id = :tid
+        AND session_date = TO_DATE(:dt, 'YYYY-MM-DD')
+        AND status NOT IN ('cancelled', 'declined')`,
+    { tid: teacherId, dt: dateStr }
+  );
+  const taken = new Set(existing.rows.map((r) => String(r.SESSION_TIME || '').trim()));
+  for (let offset = 0; offset < 1440; offset++) {
+    const candidate = toHHMM((baseMins + offset) % 1440);
+    if (!taken.has(candidate)) return candidate;
+  }
+  return nowTime || '10:00';
+}
+
+// GET /api/teacher/counseling/lookup?studentId=...&q=...
+router.get('/api/teacher/counseling/lookup', handle(async (req, res) => {
+  if (!requireRole(req, res, ['teacher'])) return;
+  const rawStudentId = String(req.query.studentId || '').trim();
+  const rawQuery = String(req.query.q || '').trim();
+
+  if (!rawStudentId && !rawQuery) {
+    return sendJson(res, 200, { student: null, sessions: [], pendingFollowUps: [], suggestions: [] });
+  }
+
+  const data = await withConnection(async (conn) => {
+    await ensureConsultationSchema(conn);
+
+    let studentRow = null;
+    if (rawStudentId) {
+      const numericId = /^\d+$/.test(rawStudentId) ? Number(rawStudentId) : -1;
+      const exactRes = await conn.execute(
+        `SELECT * FROM (
+           SELECT u.user_id, u.full_name, u.email, u.avatar_path,
+                  s.student_code, s.batch, s.department
+             FROM users u
+             JOIN students s ON s.student_id = u.user_id
+            WHERE u.role = 'student'
+              AND u.status = 'active'
+              AND (UPPER(TRIM(s.student_code)) = UPPER(:sid) OR u.user_id = :numSid)
+            ORDER BY CASE WHEN UPPER(TRIM(s.student_code)) = UPPER(:sid) THEN 0 ELSE 1 END
+         ) WHERE ROWNUM <= 1`,
+        { sid: rawStudentId, numSid: numericId }
+      );
+      studentRow = exactRes.rows[0] || null;
+    }
+
+    let suggestions = [];
+    const searchKey = rawQuery || (!studentRow ? rawStudentId : '');
+    if (searchKey) {
+      const sugRes = await conn.execute(
+        `SELECT * FROM (
+           SELECT u.user_id, u.full_name, u.email, u.avatar_path,
+                  s.student_code, s.batch, s.department
+             FROM users u
+             JOIN students s ON s.student_id = u.user_id
+            WHERE u.role = 'student'
+              AND u.status = 'active'
+              AND (LOWER(s.student_code) LIKE '%' || LOWER(:q) || '%' OR LOWER(u.full_name) LIKE '%' || LOWER(:q) || '%')
+            ORDER BY CASE WHEN UPPER(s.student_code) LIKE UPPER(:q) || '%' THEN 0 ELSE 1 END, u.full_name ASC
+         ) WHERE ROWNUM <= 10`,
+        { q: searchKey }
+      );
+      suggestions = sugRes.rows.map((r) => ({
+        id: r.USER_ID,
+        student_id: r.STUDENT_CODE,
+        name: r.FULL_NAME,
+        email: r.EMAIL,
+        batch: r.BATCH,
+        department: r.DEPARTMENT,
+        avatar: r.AVATAR_PATH || null,
+      }));
+    }
+
+    if (!studentRow) {
+      return { student: null, sessions: [], pendingFollowUps: [], suggestions };
+    }
+
+    const sessRes = await conn.execute(
+      `SELECT cs.session_id, cs.title, cs.subject, cs.note, cs.reason, cs.private_note,
+              cs.course_id, cs.session_date, cs.follow_up_needed, cs.follow_up_due_date,
+              cs.status, cs.created_at,
+              c.course_name, c.course_code,
+              s.student_code, u.user_id AS student_user_id, u.full_name AS student_name
+         FROM counseling_sessions cs
+         JOIN counseling_threads th ON th.thread_id = cs.thread_id
+         JOIN users u ON u.user_id = th.student_id
+         JOIN students s ON s.student_id = u.user_id
+    LEFT JOIN courses c ON c.course_id = cs.course_id
+        WHERE th.student_id = :studentUserId
+          AND cs.teacher_id = :teacherId
+          AND cs.status NOT IN ('cancelled', 'declined')
+        ORDER BY cs.session_date DESC, cs.created_at DESC, cs.session_id DESC`,
+      { studentUserId: studentRow.USER_ID, teacherId: req.user.id }
+    );
+
+    const sessions = sessRes.rows.map((r) => mapConsultationRow(r, { includePrivate: true }));
+    const pendingFollowUps = sessions.filter((s) => s.follow_up_status !== 'none' && s.follow_up_status !== 'completed');
+
+    return {
+      student: {
+        id: studentRow.USER_ID,
+        student_id: studentRow.STUDENT_CODE,
+        name: studentRow.FULL_NAME,
+        email: studentRow.EMAIL,
+        batch: studentRow.BATCH,
+        department: studentRow.DEPARTMENT,
+        avatar: studentRow.AVATAR_PATH || null,
+      },
+      sessions,
+      pendingFollowUps,
+      suggestions,
+    };
+  });
+
+  sendJson(res, 200, data);
+}, 'Failed to look up student consultation history.'));
+
+// POST /api/teacher/counseling/sessions
+router.post('/api/teacher/counseling/sessions', handle(async (req, res) => {
+  if (!requireRole(req, res, ['teacher'])) return;
+  const {
+    studentId,
+    courseId,
+    topic,
+    sharedNotes,
+    privateNotes,
+    followUpDate,
+    resolvePreviousFollowUpIds,
+  } = await readJsonBody(req);
+
+  const rawStudentId = String(studentId || '').trim();
+  const cleanTopic = String(topic || '').trim();
+  const cleanShared = String(sharedNotes || '').trim();
+  const cleanPrivate = String(privateNotes || '').trim();
+  const cleanFollowUpDate = followUpDate ? String(followUpDate).trim().substring(0, 10) : null;
+
+  if (!rawStudentId) return sendError(res, 400, 'studentId is required.');
+  if (!cleanTopic && !cleanShared) {
+    return sendError(res, 400, 'topic or sharedNotes is required.');
+  }
+  if (cleanFollowUpDate && !/^\d{4}-\d{2}-\d{2}$/.test(cleanFollowUpDate)) {
+    return sendError(res, 400, 'followUpDate must be in YYYY-MM-DD format.');
+  }
+
+  const saved = await withConnection(async (conn) => {
+    await ensureConsultationSchema(conn);
+
+    const numericId = /^\d+$/.test(rawStudentId) ? Number(rawStudentId) : -1;
+    const stuRes = await conn.execute(
+      `SELECT * FROM (
+         SELECT u.user_id, u.full_name, s.student_code
+           FROM users u
+           JOIN students s ON s.student_id = u.user_id
+          WHERE u.role = 'student'
+            AND u.status = 'active'
+            AND (UPPER(TRIM(s.student_code)) = UPPER(:sid) OR u.user_id = :numSid)
+       ) WHERE ROWNUM <= 1`,
+      { sid: rawStudentId, numSid: numericId }
+    );
+    if (stuRes.rows.length === 0) throw httpError(404, 'Active student not found for the provided Student ID.');
+    const student = stuRes.rows[0];
+
+    let resolvedCourseId = null;
+    if (courseId !== undefined && courseId !== null && String(courseId).trim() !== '') {
+      const cidNum = Number(courseId);
+      if (!Number.isFinite(cidNum) || cidNum <= 0) throw httpError(400, 'Invalid courseId.');
+      const cRes = await conn.execute(`SELECT course_id FROM courses WHERE course_id = :cid`, { cid: cidNum });
+      if (cRes.rows.length === 0) throw httpError(404, 'Course not found.');
+      resolvedCourseId = cidNum;
+    }
+
+    const threadRes = await conn.execute(
+      `SELECT thread_id FROM (
+         SELECT thread_id FROM counseling_threads
+          WHERE teacher_id = :tid AND student_id = :sid
+          ORDER BY created_at ASC
+       ) WHERE ROWNUM <= 1`,
+      { tid: req.user.id, sid: student.USER_ID }
+    );
+    let threadId = threadRes.rows[0]?.THREAD_ID;
+    if (!threadId) {
+      const threadIns = await conn.execute(
+        `INSERT INTO counseling_threads (student_id, teacher_id, title)
+         VALUES (:sid, :tid, :title)
+         RETURNING thread_id INTO :outId`,
+        {
+          sid: student.USER_ID,
+          tid: req.user.id,
+          title: cleanTopic || 'Consultation Logbook',
+          outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+        }
+      );
+      threadId = threadIns.outBinds.outId[0];
+    }
+
+    const { today } = require('../lib/deadline').getDhakaDateAndTime();
+    const freeTime = await findFreeConsultationTime(conn, req.user.id, today);
+    const titleVal = (cleanTopic || 'Consultation Note').substring(0, 150);
+    const subjectVal = (cleanTopic || 'Consultation Note').substring(0, 250);
+
+    const ins = await conn.execute(
+      `INSERT INTO counseling_sessions (
+         thread_id, teacher_id, course_id, title, subject, topic_category, category,
+         note, reason, private_note, session_date, appointment_date, session_time, start_time,
+         status, source, follow_up_needed, follow_up_due_date, requested_at
+       ) VALUES (
+         :thid, :tid, :cid, :title, :subj, 'General', 'General',
+         :note, :rsn, :pnote, TO_DATE(:dt, 'YYYY-MM-DD'), TO_DATE(:dt, 'YYYY-MM-DD'), :tm, :tm,
+         'completed', 'teacher_scheduled', :fNeeded,
+         ${cleanFollowUpDate ? `TO_DATE(:fDate, 'YYYY-MM-DD')` : 'NULL'},
+         SYSTIMESTAMP
+       ) RETURNING session_id INTO :outId`,
+      {
+        thid: threadId,
+        tid: req.user.id,
+        cid: resolvedCourseId,
+        title: titleVal,
+        subj: subjectVal,
+        note: cleanShared || null,
+        rsn: cleanShared ? cleanShared.substring(0, 1000) : null,
+        pnote: cleanPrivate || null,
+        dt: today,
+        tm: freeTime,
+        fNeeded: cleanFollowUpDate ? 1 : 0,
+        ...(cleanFollowUpDate ? { fDate: cleanFollowUpDate } : {}),
+        outId: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      }
+    );
+    const newSessionId = ins.outBinds.outId[0];
+
+    if (cleanFollowUpDate) {
+      await conn.execute(
+        `INSERT INTO follow_ups (session_id, student_id, teacher_id, subject, description, due_date, priority, status)
+         VALUES (:sid, :stId, :tId, :subj, :descr, TO_DATE(:due, 'YYYY-MM-DD'), 'medium', 'pending')`,
+        {
+          sid: newSessionId,
+          stId: student.USER_ID,
+          tId: req.user.id,
+          subj: subjectVal.substring(0, 255),
+          descr: cleanShared || null,
+          due: cleanFollowUpDate,
+        }
+      );
+    }
+
+    if (Array.isArray(resolvePreviousFollowUpIds) && resolvePreviousFollowUpIds.length > 0) {
+      const ids = resolvePreviousFollowUpIds.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+      if (ids.length > 0) {
+        const binds = { tid: req.user.id };
+        const placeholders = ids.map((id, idx) => {
+          binds[`rid${idx}`] = id;
+          return `:rid${idx}`;
+        }).join(',');
+
+        await conn.execute(
+          `UPDATE counseling_sessions
+              SET follow_up_needed = 0
+            WHERE teacher_id = :tid
+              AND session_id IN (${placeholders})`,
+          binds
+        );
+        await conn.execute(
+          `UPDATE follow_ups
+              SET status = 'completed', resolved_at = SYSTIMESTAMP, updated_at = SYSTIMESTAMP
+            WHERE teacher_id = :tid
+              AND status = 'pending'
+              AND session_id IN (${placeholders})`,
+          binds
+        );
+      }
+    }
+
+    const teacherName = req.user.name || 'your teacher';
+    await notifyUser(
+      conn,
+      student.USER_ID,
+      'counseling_note',
+      `New consultation note from ${teacherName}`,
+      '/student/counseling.html'
+    );
+
+    await logActivity(conn, {
+      actorUserId: req.user.id,
+      activityType: 'Consultation Logged',
+      action: `Logged consultation note for ${student.STUDENT_CODE} (${student.FULL_NAME})`,
+      entityType: 'counseling_session',
+      entityId: newSessionId,
+    });
+
+    await conn.commit();
+
+    const rowRes = await conn.execute(
+      `SELECT cs.session_id, cs.title, cs.subject, cs.note, cs.reason, cs.private_note,
+              cs.course_id, cs.session_date, cs.follow_up_needed, cs.follow_up_due_date,
+              cs.status, cs.created_at,
+              c.course_name, c.course_code,
+              s.student_code, u.user_id AS student_user_id, u.full_name AS student_name
+         FROM counseling_sessions cs
+         JOIN counseling_threads th ON th.thread_id = cs.thread_id
+         JOIN users u ON u.user_id = th.student_id
+         JOIN students s ON s.student_id = u.user_id
+    LEFT JOIN courses c ON c.course_id = cs.course_id
+        WHERE cs.session_id = :id`,
+      { id: newSessionId }
+    );
+    return { sessionId: newSessionId, session: mapConsultationRow(rowRes.rows[0], { includePrivate: true }) };
+  });
+
+  sendJson(res, 201, saved);
+}, 'Failed to save consultation session.'));
+
+// GET /api/teacher/counseling/sessions?filter=all|followup&search=...
+router.get('/api/teacher/counseling/sessions', handle(async (req, res) => {
+  if (!requireRole(req, res, ['teacher'])) return;
+  const filter = String(req.query.filter || 'all').trim().toLowerCase();
+  const search = String(req.query.search || '').trim();
+
+  const data = await withConnection(async (conn) => {
+    await ensureConsultationSchema(conn);
+
+    const binds = { tid: req.user.id };
+    let whereExtra = '';
+    if (filter === 'followup') {
+      whereExtra += ` AND cs.follow_up_needed = 1`;
+    }
+    if (search) {
+      whereExtra += ` AND (LOWER(s.student_code) LIKE '%' || LOWER(:q) || '%' OR LOWER(u.full_name) LIKE '%' || LOWER(:q) || '%' OR LOWER(NVL(cs.subject, cs.title)) LIKE '%' || LOWER(:q) || '%')`;
+      binds.q = search;
+    }
+
+    const rowsRes = await conn.execute(
+      `SELECT cs.session_id, cs.title, cs.subject, cs.note, cs.reason, cs.private_note,
+              cs.course_id, cs.session_date, cs.follow_up_needed, cs.follow_up_due_date,
+              cs.status, cs.created_at,
+              c.course_name, c.course_code,
+              s.student_code, u.user_id AS student_user_id, u.full_name AS student_name
+         FROM counseling_sessions cs
+         JOIN counseling_threads th ON th.thread_id = cs.thread_id
+         JOIN users u ON u.user_id = th.student_id
+         JOIN students s ON s.student_id = u.user_id
+    LEFT JOIN courses c ON c.course_id = cs.course_id
+        WHERE cs.teacher_id = :tid
+          AND cs.status NOT IN ('cancelled', 'declined')
+          ${whereExtra}
+        ORDER BY cs.session_date DESC, cs.created_at DESC, cs.session_id DESC`,
+      binds
+    );
+
+    const countsRes = await conn.execute(
+      `SELECT COUNT(*) AS total_sessions,
+              SUM(CASE WHEN cs.follow_up_needed = 1 THEN 1 ELSE 0 END) AS pending_follow_ups,
+              SUM(CASE WHEN TRUNC(cs.session_date, 'MM') = TRUNC(SYSDATE, 'MM') THEN 1 ELSE 0 END) AS this_month_sessions
+         FROM counseling_sessions cs
+        WHERE cs.teacher_id = :tid
+          AND cs.status NOT IN ('cancelled', 'declined')`,
+      { tid: req.user.id }
+    );
+    const cRow = countsRes.rows[0] || {};
+
+    return {
+      sessions: rowsRes.rows.map((r) => mapConsultationRow(r, { includePrivate: true })),
+      counts: {
+        totalSessions: Number(cRow.TOTAL_SESSIONS || 0),
+        pendingFollowUps: Number(cRow.PENDING_FOLLOW_UPS || 0),
+        thisMonthSessions: Number(cRow.THIS_MONTH_SESSIONS || 0),
+      },
+    };
+  });
+
+  sendJson(res, 200, data);
+}, 'Failed to load consultation sessions.'));
+
+// PATCH /api/teacher/counseling/sessions/:id/resolve
+router.patch('/api/teacher/counseling/sessions/:id/resolve', handle(async (req, res) => {
+  if (!requireRole(req, res, ['teacher'])) return;
+  const sid = Number(req.params.id);
+  if (!Number.isFinite(sid) || sid <= 0) return sendError(res, 400, 'Invalid session id.');
+
+  await withConnection(async (conn) => {
+    await ensureConsultationSchema(conn);
+
+    const upd = await conn.execute(
+      `UPDATE counseling_sessions
+          SET follow_up_needed = 0
+        WHERE session_id = :sid
+          AND teacher_id = :tid`,
+      { sid, tid: req.user.id }
+    );
+    if (upd.rowsAffected === 0) throw httpError(404, 'Consultation session not found.');
+
+    await conn.execute(
+      `UPDATE follow_ups
+          SET status = 'completed', resolved_at = SYSTIMESTAMP, updated_at = SYSTIMESTAMP
+        WHERE session_id = :sid
+          AND teacher_id = :tid
+          AND status = 'pending'`,
+      { sid, tid: req.user.id }
+    );
+
+    await logActivity(conn, {
+      actorUserId: req.user.id,
+      activityType: 'Counseling Follow-Up Resolved',
+      action: `Resolved follow-up for consultation session #${sid}`,
+      entityType: 'counseling_session',
+      entityId: sid,
+    });
+
+    await conn.commit();
+  });
+
+  sendJson(res, 200, { message: 'Follow-up marked as resolved.', sessionId: sid });
+}, 'Failed to resolve follow-up.'));
+
+// GET /api/student/counseling/notes (STRICTLY omits private_note)
+router.get('/api/student/counseling/notes', handle(async (req, res) => {
+  if (!requireRole(req, res, ['student'])) return;
+
+  const notes = await withConnection(async (conn) => {
+    await ensureConsultationSchema(conn);
+
+    const rowsRes = await conn.execute(
+      `SELECT cs.session_id, cs.title, cs.subject, cs.note, cs.reason,
+              cs.course_id, cs.session_date, cs.follow_up_needed, cs.follow_up_due_date,
+              cs.status, cs.created_at,
+              tu.full_name AS teacher_name,
+              c.course_name, c.course_code
+         FROM counseling_sessions cs
+         JOIN counseling_threads th ON th.thread_id = cs.thread_id
+         JOIN users tu ON tu.user_id = cs.teacher_id
+    LEFT JOIN courses c ON c.course_id = cs.course_id
+        WHERE th.student_id = :studentId
+          AND cs.status NOT IN ('cancelled', 'declined')
+        ORDER BY cs.session_date DESC, cs.created_at DESC, cs.session_id DESC`,
+      { studentId: req.user.id }
+    );
+
+    return rowsRes.rows.map((r) => mapConsultationRow(r, { includePrivate: false }));
+  });
+
+  sendJson(res, 200, { notes });
+}, 'Failed to load student consultation notes.'));

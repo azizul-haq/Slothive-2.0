@@ -15,7 +15,7 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-3xl"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-5xl w-full mx-auto min-w-0"></main>
   </div>
 
 <script type="module">
@@ -160,7 +160,8 @@ if (authUser) {
   const sqSelect = document.getElementById('sq-select');
   const sqCustom = document.getElementById('sq-custom');
   api.get('/security-questions').then(({ questions }) => {
-    sqSelect.innerHTML = (questions || []).map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question...</option>`;
+    const filtered = (questions || []).filter((q) => !/student\s*id/i.test(q.text));
+    sqSelect.innerHTML = filtered.map((q) => `<option value="${escapeHtml(q.id)}">${escapeHtml(q.text)}</option>`).join('') + `<option value="custom">Write my own question...</option>`;
   });
   sqSelect.addEventListener('change', () => sqCustom.classList.toggle('hidden', sqSelect.value !== 'custom'));
 

@@ -82,7 +82,6 @@ import { api, escapeHtml, appendTermParams, getSelectedTerm, setSelectedTerm } f
 import { showToast } from '../shared/toast.js';
 import { openBookingModal } from '../shared/modals.js';
 import { todayStr, dateStr } from '../shared/dates.js';
-import { renderTodayAvailability } from '../shared/today-availability.js';
 
 const user = await guard('student');
 if (user) {
@@ -93,32 +92,100 @@ if (user) {
   const qs = new URLSearchParams(window.location.search);
 
   content.innerHTML = `
-    <div id="today-availability"></div>
-    <div class="card space-y-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <input id="f-room" class="input max-w-[160px]" placeholder="Room number" value="${qs.get('room') || ''}" />
-        <select id="f-course" class="input max-w-[220px]"><option value="">All courses</option></select>
-        <select id="f-teacher" class="input max-w-[220px]"><option value="">All teachers</option></select>
-        <select id="f-dept" class="input max-w-[180px]"><option value="">All departments</option></select>
-        <button id="f-apply" class="btn btn-primary text-xs"><i class="ti ti-filter"></i> Apply</button>
-        <button id="f-clear" class="btn btn-ghost text-xs"><i class="ti ti-filter-off"></i> Clear</button>
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 mb-5 pb-3 border-b border-[#E4E4E7]">
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <input id="f-room" type="text" aria-label="Room number" class="w-32 h-9 px-3 text-xs text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B]" placeholder="Room no." value="${escapeHtml(qs.get('room') || '')}" />
+          <select id="f-course" aria-label="Course" class="h-9 px-2.5 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B] cursor-pointer max-w-[220px] min-w-0"><option value="">All courses</option></select>
+          <select id="f-teacher" aria-label="Teacher" class="h-9 px-2.5 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B] cursor-pointer max-w-[200px] min-w-0"><option value="">All teachers</option></select>
+          <select id="f-dept" aria-label="Department" class="h-9 px-2.5 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B] cursor-pointer max-w-[180px] min-w-0"><option value="">All departments</option></select>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+          <span id="open-rooms-count" class="text-xs text-[#4B5563] hidden"></span>
+          <button id="f-clear" type="button" class="btn btn-sm btn-secondary hidden">Clear</button>
+        </div>
       </div>
+      <div id="waitlist-banner-slot"></div>
+      <div id="rooms-list" class="space-y-4"></div>
     </div>
-    <div id="waitlist-banner-slot"></div>
-    <div id="rooms-list" class="space-y-4"></div>
   `;
 
+  const roomInput = document.getElementById('f-room');
   const courseSelect = document.getElementById('f-course');
   const teacherSelect = document.getElementById('f-teacher');
   const deptSelect = document.getElementById('f-dept');
+  const clearBtn = document.getElementById('f-clear');
+  const openCountEl = document.getElementById('open-rooms-count');
 
-  const [{ courses }, { teachers }] = await Promise.all([api.get('/courses'), api.get('/teachers')]);
+  const [{ courses = [] } = {}, { teachers = [] } = {}] = await Promise.all([
+    api.get('/courses').catch(() => ({ courses: [] })),
+    api.get('/teachers').catch(() => ({ teachers: [] })),
+  ]);
   courseSelect.innerHTML = `<option value="">All courses</option>` + courses.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
   teacherSelect.innerHTML = `<option value="">All teachers</option>` + teachers.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
   deptSelect.innerHTML = `<option value="">All departments</option>` + [...new Set(courses.map((c) => c.department).filter(Boolean))].sort().map((d) => `<option>${escapeHtml(d)}</option>`).join('');
   if (qs.get('course')) courseSelect.value = qs.get('course');
   if (qs.get('teacher')) teacherSelect.value = qs.get('teacher');
   if (qs.get('department')) deptSelect.value = qs.get('department');
+
+  // Room-number debounce state: cancelled on Enter / Clear so no stale or duplicate requests fire.
+  let roomDebounceTimer = null;
+  let lastLoadedRoom = null;
+  function cancelRoomDebounce() {
+    if (roomDebounceTimer) { clearTimeout(roomDebounceTimer); roomDebounceTimer = null; }
+  }
+
+  function anyFilterActive() {
+    return !!(roomInput.value.trim() || courseSelect.value || teacherSelect.value || deptSelect.value);
+  }
+  function updateFilterUI() {
+    clearBtn.classList.toggle('hidden', !anyFilterActive());
+  }
+  function setOpenCount(n) {
+    if (n > 0) {
+      openCountEl.textContent = `${n} open room${n === 1 ? '' : 's'}`;
+      openCountEl.classList.remove('hidden');
+    } else {
+      openCountEl.textContent = '';
+      openCountEl.classList.add('hidden');
+    }
+  }
+  function renderEmptyState(list) {
+    if (anyFilterActive()) {
+      list.innerHTML = `
+        <div class="card text-center py-10">
+          <p class="text-sm text-[#3F3F46]">No open rooms match your filters.</p>
+          <button id="empty-clear-filters" type="button" class="btn btn-sm btn-secondary mt-3">Clear filters</button>
+        </div>`;
+      document.getElementById('empty-clear-filters')?.addEventListener('click', clearAllFilters);
+    } else {
+      list.innerHTML = `
+        <div class="card text-center py-10">
+          <p class="text-sm text-[#3F3F46]">No open rooms available right now.</p>
+          <p class="text-xs text-[#71717A] mt-1">Check back later when faculty open new presentation slots.</p>
+        </div>`;
+    }
+  }
+  function renderErrorState(err) {
+    const list = document.getElementById('rooms-list');
+    if (!list) return;
+    setOpenCount(0);
+    list.innerHTML = `
+      <div class="card text-center py-10">
+        <p class="text-sm font-medium text-[#09090B]">Couldn't load rooms.</p>
+        <p class="text-xs text-[#71717A] mt-1">${escapeHtml((err && err.message) || 'Something went wrong. Please try again.')}</p>
+        <button id="rooms-retry" type="button" class="btn btn-sm btn-primary mt-3">Retry</button>
+      </div>`;
+    document.getElementById('rooms-retry')?.addEventListener('click', loadRooms);
+  }
+  function clearAllFilters() {
+    cancelRoomDebounce();
+    roomInput.value = '';
+    courseSelect.value = '';
+    teacherSelect.value = '';
+    deptSelect.value = '';
+    loadRooms();
+  }
 
   let currentRooms = [];
   let bookedCourseCodes = new Set();
@@ -184,7 +251,20 @@ if (user) {
     try { sessionStorage.setItem('sh_video_submitted', JSON.stringify([...submittedVideoRooms])); } catch { }
   }
 
+  let loadSeq = 0;
   async function loadRooms() {
+    updateFilterUI();
+    const seq = ++loadSeq;
+    try {
+      await loadRoomsInner(() => seq === loadSeq);
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      console.error('[browse] loadRooms failed', err);
+      renderErrorState(err);
+    }
+  }
+
+  async function loadRoomsInner(isCurrent) {
     if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
     if (slotStatusInterval) { clearInterval(slotStatusInterval); slotStatusInterval = null; }
 
@@ -192,7 +272,8 @@ if (user) {
     if (courseSelect.value) params.course = courseSelect.value;
     if (teacherSelect.value) params.teacher = teacherSelect.value;
     if (deptSelect.value) params.department = deptSelect.value;
-    const room = document.getElementById('f-room').value.trim();
+    const room = roomInput.value.trim();
+    lastLoadedRoom = room;
     if (room) params.room = room;
 
     const sel = getSelectedTerm();
@@ -203,18 +284,19 @@ if (user) {
       api.get(roomUrl),
       api.get('/waitlist/mine').catch(() => ({ waitlist: [] })),
     ]);
+    if (!isCurrent()) return;
     const bookings = bookingsRes.bookings || [];
-    currentRooms = rooms;
+    currentRooms = rooms || [];
     bookedCourseCodes = new Set(bookings.filter((b) => b.status === 'confirmed').map((b) => b.courseCode));
 
     // Safe client-side fallback filter if the server does not apply term params
     if (sel.semester || sel.examType) {
-      currentRooms = rooms.filter((r) => (!sel.semester || r.semester === sel.semester) && (!sel.examType || r.examType === sel.examType));
+      currentRooms = currentRooms.filter((r) => (!sel.semester || r.semester === sel.semester) && (!sel.examType || r.examType === sel.examType));
     }
 
     // Render urgent provisional offer banner if an offer is active
     const bannerSlot = document.getElementById('waitlist-banner-slot');
-    const activeOffer = waitlist.find((w) => w.status === 'offered' && w.expiresInMs > 0);
+    const activeOffer = (waitlist || []).find((w) => w.status === 'offered' && w.expiresInMs > 0);
     if (activeOffer) {
       let remainingSec = Math.floor(activeOffer.expiresInMs / 1000);
       const formatCountdown = (sec) => {
@@ -240,8 +322,8 @@ if (user) {
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button id="banner-accept-btn" class="btn btn-primary text-xs"><i class="ti ti-check"></i> Accept Offer</button>
-            <button id="banner-decline-btn" class="btn btn-secondary text-xs text-danger hover:bg-danger/10"><i class="ti ti-x"></i> Decline</button>
+            <button id="banner-accept-btn" class="btn btn-sm btn-success"><i class="ti ti-check"></i> Accept Offer</button>
+            <button id="banner-decline-btn" class="btn btn-sm btn-danger"><i class="ti ti-x"></i> Decline</button>
           </div>
         </div>
       `;
@@ -322,12 +404,19 @@ if (user) {
       });
     }
 
-    if (rooms.length === 0) {
-      list.innerHTML = `<div class="card text-center text-tx3 py-10">No open rooms match your filters.</div>`;
+    if (currentRooms.length === 0) {
+      setOpenCount(0);
+      renderEmptyState(list);
       return;
     }
 
-    list.innerHTML = rooms.map((r) => {
+    setOpenCount(currentRooms.filter((r) => {
+      if (r.isMaintenance || r.isBlackout || dateStr(r.date) < today) return false;
+      if (r.presentationMode === 'VIDEO_ONLY') return true;
+      return (r.slots || []).some((s) => s.status === 'open' && !isSlotStarted(r, s));
+    }).length);
+
+    list.innerHTML = currentRooms.map((r) => {
       const expired = dateStr(r.date) < today;
       const isVideoOnly = r.presentationMode === 'VIDEO_ONLY';
       const openCount = r.slots.filter((s) => s.status === 'open' && !isSlotStarted(r, s)).length;
@@ -369,7 +458,7 @@ if (user) {
         waitlistSection = `
           <div class="mt-3 flex items-center justify-between p-2.5 rounded-lg bg-s2/60 border border-bord text-xs">
             <span class="text-accent2 flex items-center gap-1.5 font-medium"><i class="ti ti-users"></i> You are <strong>#${escapeHtml(r.myWaitlist.position)}</strong> in waitlist queue</span>
-            <button data-leave-waitlist="${r.id}" class="btn btn-ghost text-xs text-danger hover:bg-danger/10"><i class="ti ti-x"></i> Leave waitlist</button>
+            <button data-leave-waitlist="${r.id}" class="btn btn-sm btn-danger"><i class="ti ti-x"></i> Leave waitlist</button>
           </div>
         `;
       } else if (r.myWaitlist && r.myWaitlist.status === 'offered') {
@@ -420,7 +509,7 @@ if (user) {
     });
     list.querySelectorAll('[data-video-submit]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const room = currentRooms.find((r) => r.id === Number(btn.dataset.room));
+        const room = currentRooms.find((r) => r.id === Number(btn.dataset.videoSubmit));
         if (room) openVideoSubmissionModal(room);
       });
     });
@@ -608,16 +697,28 @@ if (user) {
     }
   };
 
-  document.getElementById('f-apply').addEventListener('click', loadRooms);
-  document.getElementById('f-clear').addEventListener('click', () => {
-    document.getElementById('f-room').value = '';
-    courseSelect.value = '';
-    teacherSelect.value = '';
-    deptSelect.value = '';
-    loadRooms();
+  // Inline filter toolbar wiring (instant filtering)
+  roomInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      cancelRoomDebounce();
+      loadRooms();
+    }
   });
+  roomInput.addEventListener('input', () => {
+    updateFilterUI();
+    cancelRoomDebounce();
+    roomDebounceTimer = setTimeout(() => {
+      roomDebounceTimer = null;
+      // Skip if the room query hasn't actually changed since the last request.
+      if (roomInput.value.trim() === lastLoadedRoom) return;
+      loadRooms();
+    }, 250);
+  });
+  [courseSelect, teacherSelect, deptSelect].forEach((sel) => sel.addEventListener('change', loadRooms));
+  clearBtn.addEventListener('click', clearAllFilters);
 
-  renderTodayAvailability({ containerId: 'today-availability', endpoint: '/rooms' });
+  updateFilterUI();
   loadRooms();
 
   window.addEventListener('slothive:term-change', loadRooms);

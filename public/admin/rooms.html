@@ -15,7 +15,7 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-4 max-w-7xl w-full mx-auto min-w-0"></main>
   </div>
 
 <script type="module">
@@ -25,6 +25,7 @@ import { mountTopbar } from '../shared/topbar.js';
 import { api, escapeHtml } from '../shared/api.js';
 import { confirmDialog, showToast, openModal, renderPagination } from '../shared/ui.js';
 import { todayStr } from '../shared/dates.js';
+  function fmtHumanDate(val) { if (!val) return '—'; const m = String(val).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/); const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(val); return isNaN(d.getTime()) ? String(val) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
 import { renderTodayAvailability } from '../shared/today-availability.js';
 
 const user = await guard('admin');
@@ -42,79 +43,71 @@ if (user) {
   let cachedTeachers = [];
 
   content.innerHTML = `
-    <!-- Top Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-base font-semibold text-tx">Global Room Management & Blackout Dates</h2>
-        <p class="text-xs text-tx3">Monitor institutional presentation rooms, control maintenance states, resolve overrides, and enforce blackout periods.</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="add-catalog-room-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5 ${activeTab === 'catalog' ? '' : 'hidden'}">
-          <i class="ti ti-plus text-sm"></i>
-          <span>Add Physical Room</span>
-        </button>
-        <button id="add-blackout-btn" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 ${activeTab === 'blackouts' ? '' : 'hidden'}">
-          <i class="ti ti-calendar-plus text-sm"></i>
-          <span>Add Blackout Date</span>
-        </button>
-      </div>
-    </div>
-    <div id="today-availability"></div>
+    <section class="bg-white border border-[#E4E4E7] rounded-xl p-4 w-full">
+      <div id="today-availability"></div>
+    </section>
 
-    <!-- Main Navigation Tabs -->
-    <div class="card p-4 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-4 border-b border-bord pb-2">
-        <div class="flex flex-wrap items-center gap-3">
-          <button id="tab-rooms" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && !maintenanceFilter ? 'active' : ''}">
+    <!-- Main Navigation Tabs & Filters -->
+    <div class="bg-white border border-[#E4E4E7] rounded-xl p-4 w-full">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-[#E4E4E7]">
+        <div class="flex flex-wrap items-center gap-4">
+          <button id="tab-rooms" class="tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'rooms' && !maintenanceFilter ? 'active' : ''}">
             <i class="ti ti-door text-xs"></i>
             <span>All Sessions</span>
           </button>
-          <button id="tab-catalog" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'catalog' ? 'active' : ''}">
+          <button id="tab-catalog" class="tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'catalog' ? 'active' : ''}">
             <i class="ti ti-building text-xs"></i>
             <span>Rooms Catalog</span>
-            <span id="catalog-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-accent/20 text-accent2 border border-accent/30">0</span>
+            <span id="catalog-count-chip" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7]">0</span>
           </button>
-          <button id="tab-maintenance" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && maintenanceFilter ? 'active text-danger border-b-2 border-danger' : 'text-tx3 hover:text-tx'}">
+          <button id="tab-maintenance" class="tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'rooms' && maintenanceFilter ? 'active text-danger border-b-2 border-danger' : 'text-tx3 hover:text-tx'}">
             <i class="ti ti-tools text-xs"></i>
             <span>Under Maintenance</span>
-            <span id="maint-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-danger/20 text-danger border border-danger/30">0</span>
+            <span id="maint-count-chip" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">0</span>
           </button>
-          <button id="tab-blackouts" class="tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'blackouts' ? 'active' : ''}">
+          <button id="tab-blackouts" class="tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'blackouts' ? 'active' : ''}">
             <i class="ti ti-calendar-off text-xs"></i>
             <span>Blackout Dates</span>
-            <span id="blackouts-count-chip" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-warn/20 text-warn border border-warn/30">0</span>
+            <span id="blackouts-count-chip" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]">0</span>
           </button>
         </div>
 
-        <div id="rooms-search-wrap" class="relative w-full max-w-xs ${activeTab === 'blackouts' ? 'hidden' : ''}">
-          <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-tx3 text-xs"></i>
-          <input id="search-input" class="input pl-8 py-1.5 text-xs w-full" placeholder="Search room, teacher, or course..." value="${urlParams.get('q') || ''}" />
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="rooms-search-wrap" class="relative w-full sm:w-72 ${activeTab === 'blackouts' ? 'hidden' : ''}">
+            <i class="ti ti-search absolute left-3 top-1/2 -translate-y-1/2 text-[#71717A] text-xs"></i>
+            <input id="search-input" class="h-9 w-full bg-white border border-[#D4D4D8] rounded-md pl-8 pr-3 text-xs text-[#09090B] placeholder-[#71717A] focus:outline-none focus:border-[#18181B]" placeholder="Search room, teacher, or course..." value="${urlParams.get('q') || ''}" />
+          </div>
+          <button id="add-catalog-room-btn" class="btn btn-sm btn-primary ${activeTab === 'catalog' ? '' : 'hidden'}">
+            <i class="ti ti-plus text-xs"></i>
+            <span>Add Room</span>
+          </button>
+          <button id="add-blackout-btn" class="btn btn-sm btn-primary ${activeTab === 'blackouts' ? '' : 'hidden'}">
+            <i class="ti ti-calendar-plus text-xs"></i>
+            <span>Add Blackout</span>
+          </button>
         </div>
       </div>
 
-      <!-- Filters for Rooms Tab -->
-      <div id="rooms-filter-bar" class="flex flex-wrap items-center gap-3 text-xs ${activeTab === 'blackouts' ? 'hidden' : ''}">
-        <select id="status-select" class="input max-w-[150px] py-1 text-xs">
+      <!-- Single-Line Filters for Rooms Tab -->
+      <div id="rooms-filter-bar" class="flex flex-wrap items-center gap-2.5 text-xs ${activeTab === 'blackouts' || activeTab === 'catalog' || maintenanceFilter ? 'hidden' : ''}">
+        <select id="status-select" aria-label="Status" class="h-9 px-2.5 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md cursor-pointer focus:outline-none focus:border-[#18181B]">
           <option value="all">All statuses</option>
           <option value="active" selected>Active</option>
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
         </select>
-        <select id="teacher-select" class="input max-w-[200px] py-1 text-xs">
+        <select id="teacher-select" aria-label="Teacher" class="h-9 px-2.5 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md cursor-pointer max-w-[200px] focus:outline-none focus:border-[#18181B]">
           <option value="">All teachers</option>
         </select>
-        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span class="text-tx3 text-[11px]">Date:</span>
-          <input id="from-date" type="date" class="input py-1 text-xs min-w-0 box-border" title="From date" />
-          <span class="text-tx3 text-[11px]">to</span>
-          <input id="to-date" type="date" class="input py-1 text-xs min-w-0 box-border" title="To date" />
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="text-xs font-medium text-[#4B5563]">Date</span>
+          <input id="from-date" type="date" aria-label="From date" class="h-9 px-2.5 text-xs text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B]" title="From date" />
+          <span class="text-xs text-[#4B5563]">to</span>
+          <input id="to-date" type="date" aria-label="To date" class="h-9 px-2.5 text-xs text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B]" title="To date" />
         </div>
-        <button id="filter-clear-btn" class="btn btn-ghost text-xs text-tx3 hover:text-tx flex items-center gap-1 py-1">
-          <i class="ti ti-filter-off"></i> Clear
-        </button>
+        <button id="filter-clear-btn" type="button" class="btn btn-sm btn-secondary ml-auto">Clear</button>
       </div>
     </div>
-
     <!-- Rooms Table View -->
     <div id="rooms-view" class="space-y-4 ${activeTab === 'blackouts' ? 'hidden' : ''}">
       <div class="card p-0 overflow-hidden">
@@ -324,14 +317,14 @@ if (user) {
             <div class="text-[11px] text-tx3">${escapeHtml(r.course.department)}</div>
           </td>
           <td class="py-3 px-4 whitespace-nowrap">
-            <div class="font-medium text-tx">${escapeHtml(r.date)}</div>
+            <div class="font-medium text-tx">${escapeHtml(fmtHumanDate(r.date))}</div>
             <div class="text-[11px] text-tx3">${escapeHtml(r.startTime)}-${escapeHtml(r.endTime)}</div>
           </td>
           <td class="py-3 px-4">${utilHtml}</td>
           <td class="py-3 px-4 whitespace-nowrap space-y-1">${statusBadges.join(' ')}</td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
             <!-- Edit Room details -->
-            <button data-edit-room="${r.id}" data-num="${escapeHtml(r.roomNumber)}" class="btn btn-secondary text-xs px-2.5 py-1" title="Edit Room Details">
+            <button data-edit-room="${r.id}" data-num="${escapeHtml(r.roomNumber)}" class="btn btn-sm btn-warning" title="Edit Room Details">
               <i class="ti ti-edit text-xs"></i>
               <span>Edit</span>
             </button>
@@ -339,9 +332,9 @@ if (user) {
             <!-- Toggle Maintenance -->
             <button data-toggle-maint="${r.id}" data-num="${escapeHtml(r.roomNumber)}" data-maint="${r.isMaintenance ? '1' : '0'}"
               data-note="${escapeHtml(r.maintenanceNote || '')}" data-active-bookings="${r.bookedSlots}"
-              class="btn ${r.isMaintenance ? 'btn-secondary text-ok border-ok/30 hover:border-ok' : 'btn-secondary text-danger border-danger/30 hover:border-danger'} text-xs px-2.5 py-1">
+              class="btn btn-sm ${r.isMaintenance ? 'btn-success' : 'btn-danger'}">
               <i class="ti ti-tools text-xs"></i>
-              <span>${r.isMaintenance ? 'Clear Maint' : 'Set Maint'}</span>
+              <span>${r.isMaintenance ? 'Restore' : 'Maintenance'}</span>
             </button>
           </td>
         `;
@@ -531,7 +524,7 @@ if (user) {
         blackoutsTbody.innerHTML = `
           <tr>
             <td colspan="6" class="py-10 text-center text-tx3">
-              No blackout dates configured. Click "+ Add Blackout Date" to schedule university holidays or campus closures.
+              No blackout dates configured. Click "Add Blackout" to schedule university holidays or campus closures.
             </td>
           </tr>
         `;
@@ -544,8 +537,8 @@ if (user) {
         tr.className = 'hover:bg-card/40 transition-colors align-middle';
 
         tr.innerHTML = `
-          <td class="py-3 px-4 tabular-nums font-medium text-tx whitespace-nowrap">${escapeHtml(b.startDate)}</td>
-          <td class="py-3 px-4 tabular-nums font-medium text-tx whitespace-nowrap">${escapeHtml(b.endDate)}</td>
+          <td class="py-3 px-4 tabular-nums font-medium text-tx whitespace-nowrap">${escapeHtml(fmtHumanDate(b.startDate))}</td>
+          <td class="py-3 px-4 tabular-nums font-medium text-tx whitespace-nowrap">${escapeHtml(fmtHumanDate(b.endDate))}</td>
           <td class="py-3 px-4">
             <div class="font-medium text-tx">${escapeHtml(b.reason)}</div>
           </td>
@@ -557,7 +550,7 @@ if (user) {
           </td>
           <td class="py-3 px-4 text-tx2 whitespace-nowrap">${escapeHtml(b.createdByName || 'Administrator')}</td>
           <td class="py-3 px-4 text-right whitespace-nowrap">
-            <button data-del-blackout="${b.id}" data-reason="${escapeHtml(b.reason)}" class="btn btn-secondary text-xs px-2.5 py-1 text-danger border-danger/30 hover:border-danger" title="Remove Blackout Date">
+            <button data-del-blackout="${b.id}" data-reason="${escapeHtml(b.reason)}" class="btn btn-sm btn-danger" title="Remove Blackout Date">
               <i class="ti ti-trash text-xs"></i>
               <span>Delete</span>
             </button>
@@ -714,17 +707,17 @@ if (user) {
     window.history.replaceState({}, '', currentUrl.toString());
 
     // Update Tab UI classes
-    document.getElementById('tab-rooms').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && !maintenanceFilter ? 'active' : ''}`;
-    document.getElementById('tab-catalog').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'catalog' ? 'active' : ''}`;
-    document.getElementById('tab-maintenance').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'rooms' && maintenanceFilter ? 'active text-danger border-b-2 border-danger' : 'text-tx3 hover:text-tx'}`;
-    document.getElementById('tab-blackouts').className = `tab-btn font-medium text-xs flex items-center gap-1.5 ${activeTab === 'blackouts' ? 'active' : ''}`;
+    document.getElementById('tab-rooms').className = `tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'rooms' && !maintenanceFilter ? 'active' : ''}`;
+    document.getElementById('tab-catalog').className = `tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'catalog' ? 'active' : ''}`;
+    document.getElementById('tab-maintenance').className = `tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'rooms' && maintenanceFilter ? 'active text-danger border-b-2 border-danger' : 'text-tx3 hover:text-tx'}`;
+    document.getElementById('tab-blackouts').className = `tab-btn h-8 inline-flex items-center gap-1.5 font-medium text-xs leading-none ${activeTab === 'blackouts' ? 'active' : ''}`;
 
     const isCatalog = activeTab === 'catalog';
     const isBlackout = activeTab === 'blackouts';
     const isRooms = activeTab === 'rooms';
 
     document.getElementById('rooms-search-wrap').classList.toggle('hidden', isBlackout || isCatalog);
-    document.getElementById('rooms-filter-bar').classList.toggle('hidden', isBlackout || isCatalog);
+    document.getElementById('rooms-filter-bar').classList.toggle('hidden', isBlackout || isCatalog || maintenanceFilter);
     roomsView.classList.toggle('hidden', !isRooms);
     blackoutsView.classList.toggle('hidden', !isBlackout);
     catalogView.classList.toggle('hidden', !isCatalog);
@@ -793,14 +786,14 @@ if (user) {
           </td>
           <td class="py-3 px-4 whitespace-nowrap">${statusBadge}</td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-            <button data-edit-catalog="${r.id}" class="btn btn-secondary text-xs px-2.5 py-1" title="Edit Room">
+            <button data-edit-catalog="${r.id}" class="btn btn-sm btn-warning" title="Edit Room">
               <i class="ti ti-pencil text-xs"></i> Edit
             </button>
-            <button data-maint-catalog="${r.id}" data-maint="${r.isMaintenance ? '1' : '0'}" class="btn btn-secondary text-xs px-2.5 py-1 ${r.isMaintenance ? 'text-ok border-ok/30' : 'text-danger border-danger/30'}" title="${r.isMaintenance ? 'Clear Maintenance' : 'Set Under Maintenance'}">
-              <i class="ti ti-tools text-xs"></i> ${r.isMaintenance ? 'Re-open' : 'Maint'}
+            <button data-maint-catalog="${r.id}" data-maint="${r.isMaintenance ? '1' : '0'}" class="btn btn-sm ${r.isMaintenance ? 'btn-success' : 'btn-danger'}" title="${r.isMaintenance ? 'Restore Room' : 'Set Under Maintenance'}">
+              <i class="ti ti-tools text-xs"></i> ${r.isMaintenance ? 'Restore' : 'Maintenance'}
             </button>
             ${r.isActive ? `
-            <button data-archive-catalog="${r.id}" data-name="${escapeHtml(r.roomNumber)}" class="btn btn-secondary text-xs px-2.5 py-1 text-tx3 hover:text-danger" title="Archive Room">
+            <button data-archive-catalog="${r.id}" data-name="${escapeHtml(r.roomNumber)}" class="btn btn-sm btn-danger" title="Archive Room">
               <i class="ti ti-archive text-xs"></i>
             </button>` : ''}
           </td>
@@ -983,9 +976,16 @@ if (user) {
 
   // Initial load
   loadTeachers();
+  api.get('/admin/rooms-catalog?page=1&limit=1')
+    .then((d) => {
+      const el = document.getElementById('catalog-count-chip');
+      if (el) el.textContent = d.total || 0;
+    })
+    .catch(() => {});
   renderTodayAvailability({
     containerId: 'today-availability',
     endpoint: `/admin/rooms?from=${todayStr()}&to=${todayStr()}&limit=100`,
+    gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3',
   });
   if (urlParams.get('filter') === 'today' || urlParams.get('date') === 'today') {
     const todayStr = new Date().toISOString().split('T')[0];

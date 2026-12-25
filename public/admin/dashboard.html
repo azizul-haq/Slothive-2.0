@@ -41,25 +41,19 @@ try {
 
     content.innerHTML = `
       <!-- Quick actions header -->
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="min-w-0">
-          <h2 class="text-sm font-semibold text-[#09090B]">Dashboard overview</h2>
-          <p class="mt-0.5 text-xs text-[#52525B]">Manage rooms and courses, or refresh live data.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <a href="rooms.html" class="inline-flex items-center gap-1.5 rounded-md bg-[#18181B] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#27272A]">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 17V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2z"/><path d="M13 9h4a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4"/></svg>
-            Manage Rooms
-          </a>
-          <a href="courses.html" class="inline-flex items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-3 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#F4F4F5]">
-            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            Add Course
-          </a>
-          <button id="refresh-dashboard-btn" type="button" class="inline-flex items-center gap-1.5 rounded-md border border-[#E4E4E7] bg-white px-3 py-2 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#F4F4F5]">
-            <i id="refresh-icon" class="ti ti-refresh text-xs"></i>
-            Refresh
-          </button>
-        </div>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <a href="rooms.html" class="btn btn-sm btn-primary">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 17V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2z"/><path d="M13 9h4a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4"/></svg>
+          Manage Rooms
+        </a>
+        <a href="courses.html" class="btn btn-sm btn-primary">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Add Course
+        </a>
+        <button id="refresh-dashboard-btn" type="button" class="btn btn-sm btn-secondary">
+          <i id="refresh-icon" class="ti ti-refresh text-xs"></i>
+          Refresh
+        </button>
       </div>
 
       <!-- KPI row: 4 balanced cards -->
@@ -154,6 +148,15 @@ try {
     }
 
     // Load baseline summary counters and recent bookings
+    function fmtHumanDate(val) {
+      if (!val) return '—';
+      const s = String(val).trim();
+      const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const d = ymd ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3])) : new Date(s);
+      if (isNaN(d.getTime())) return s;
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
     async function loadBaselineDashboard() {
       try {
         const [statsData, bookingsRes] = await Promise.all([
@@ -190,7 +193,7 @@ try {
                 <td class="py-3 pr-4 text-[#09090B] font-medium">${escapeHtml(b.studentName)}</td>
                 <td class="py-3 pr-4 text-[#3F3F46]">${escapeHtml(b.teacherName)}</td>
                 <td class="py-3 pr-4 text-[#3F3F46]">${escapeHtml(b.courseName)}</td>
-                <td class="py-3 pr-4 text-[#3F3F46] tabular-nums text-xs">${escapeHtml(b.date)}</td>
+                <td class="py-3 pr-4 text-[#3F3F46] tabular-nums text-xs">${escapeHtml(fmtHumanDate(b.date))}</td>
                 <td class="py-3 pr-4">${statusBadge(b.status)}</td>
               </tr>
             `).join('');
@@ -211,6 +214,7 @@ try {
             containerId: 'today-availability',
             endpoint: '/admin/rooms?from=today&to=today',
             title: "Today's Room Availability",
+            gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3',
           }),
         ]);
       } finally {
@@ -226,6 +230,7 @@ try {
       containerId: 'today-availability',
       endpoint: '/admin/rooms?from=today&to=today',
       title: "Today's Room Availability",
+      gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3',
     });
   }
 } catch (err) {

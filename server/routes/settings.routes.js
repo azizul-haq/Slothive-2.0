@@ -80,7 +80,9 @@ router.patch('/api/admin/settings', handle(async (req, res) => {
     }
 
     const currentVal = getSetting(key);
-    logChanges.push(`${key}: ${currentVal} -> ${parsedVal}`);
+    if (String(currentVal) !== String(parsedVal)) {
+      logChanges.push(`${key}: ${currentVal} -> ${parsedVal}`);
+    }
     validatedEntries.push({ key, storedString, type, parsedVal });
   }
 
@@ -112,10 +114,15 @@ router.patch('/api/admin/settings', handle(async (req, res) => {
       }
     }
 
+    const rawAction = logChanges.length > 0
+      ? `Updated settings: ${logChanges.join(', ')}`
+      : 'Saved system settings (no value changes)';
+    const safeAction = rawAction.length > 295 ? `${rawAction.slice(0, 292)}...` : rawAction;
+
     await logActivity(conn, {
       actorUserId: req.user.id,
       activityType: 'Settings Updated',
-      action: `Updated settings: ${logChanges.join(', ')}`,
+      action: safeAction,
       entityType: 'system_settings',
     });
 

@@ -1,0 +1,204 @@
+<mxfile host="app.diagrams.net" modified="2026-12-25T00:49:00.000Z" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="system-flow-05" name="System Flow">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- ROW 1: LEFT TO RIGHT -->
+        <mxCell id="sf_start" value="&lt;b&gt;Start&lt;/b&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="30" y="130" width="90" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_admin" value="Admin Adds Room&lt;br/&gt;Catalog &amp;amp; Courses" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="160" y="120" width="165" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_teacher_room" value="Teacher Schedules&lt;br/&gt;In-Person or Video Room" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="365" y="120" width="175" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_mode" value="In-Person&lt;br/&gt;Mode?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="580" y="110" width="120" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_autoslots" value="System Auto-Generates&lt;br/&gt;Time Slots" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="750" y="120" width="165" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_avail" value="Slot&lt;br/&gt;Available?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="965" y="110" width="120" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_waitlist" value="Student Joins&lt;br/&gt;Waitlist" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1145" y="120" width="145" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_offer" value="Auto-Offer Slot&lt;br/&gt;on Cancellation" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="120" width="160" height="70" as="geometry"/>
+        </mxCell>
+
+        <!-- VIDEO BRANCH -->
+        <mxCell id="sf_video_open" value="Open Direct Video&lt;br/&gt;Submission (No Slots)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="555" y="305" width="170" height="65" as="geometry"/>
+        </mxCell>
+
+        <!-- ROW 2: RIGHT TO LEFT -->
+        <mxCell id="sf_book_qr" value="Book Slot &amp;amp;&lt;br/&gt;Get QR Entry Pass" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;size=20;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="545" width="200" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_submit" value="Submit Slides /&lt;br/&gt;Video Link" style="shape=parallelogram;perimeter=parallelogramPerimeter;whiteSpace=wrap;html=1;fixedSize=1;size=20;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="875" y="545" width="195" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_deadline" value="Before&lt;br/&gt;Deadline?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=11;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="690" y="535" width="120" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_ontime" value="Mark On Time" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="480" y="485" width="140" height="55" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_late" value="Mark Late" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="480" y="620" width="140" height="55" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_grade" value="Teacher Reviews &amp;amp;&lt;br/&gt;Assigns Rubric Marks" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="250" y="545" width="175" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_history" value="Student Views&lt;br/&gt;Marks &amp;amp; History" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="35" y="545" width="160" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="sf_end" value="&lt;b&gt;End&lt;/b&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="70" y="700" width="90" height="50" as="geometry"/>
+        </mxCell>
+
+        <!-- CONNECTORS -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_start" target="sf_admin">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_admin" target="sf_teacher_room">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_teacher_room" target="sf_mode">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- In-Person Mode? -> Yes / No -->
+        <mxCell id="e4_yes" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" edge="1" parent="1" source="sf_mode" target="sf_autoslots">
+          <mxGeometry y="12" relative="1" as="geometry">
+            <mxPoint as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4_no" value="No (Video)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" edge="1" parent="1" source="sf_mode" target="sf_video_open">
+          <mxGeometry x="-0.1" y="34" relative="1" as="geometry">
+            <mxPoint as="offset"/>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Video branch -> Submit -->
+        <mxCell id="e5_vid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_video_open" target="sf_submit">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="640" y="425"/>
+              <mxPoint x="972" y="425"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Auto-slots -> Slot Available? -->
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_autoslots" target="sf_avail">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Slot Available? -> No (Full) -> Waitlist -> Auto-Offer -> Book Slot -->
+        <mxCell id="e7_no" value="No (Full)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" edge="1" parent="1" source="sf_avail" target="sf_waitlist">
+          <mxGeometry y="12" relative="1" as="geometry">
+            <mxPoint as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_waitlist" target="sf_offer">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_offer" target="sf_book_qr">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1420" y="580"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Slot Available? -> Yes -> Book Slot -->
+        <mxCell id="e7_yes" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" edge="1" parent="1" source="sf_avail" target="sf_book_qr">
+          <mxGeometry x="-0.65" y="18" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1025" y="425"/>
+              <mxPoint x="1250" y="425"/>
+            </Array>
+            <mxPoint as="offset"/>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Book Slot -> Submit Slides / Video Link -->
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_book_qr" target="sf_submit">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Submit -> Before Deadline? -->
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_submit" target="sf_deadline">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Before Deadline? -> Yes / No -->
+        <mxCell id="e12_yes" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" edge="1" parent="1" source="sf_deadline" target="sf_ontime">
+          <mxGeometry x="0.1" y="-12" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="655" y="580"/>
+              <mxPoint x="655" y="512"/>
+            </Array>
+            <mxPoint as="offset"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e12_no" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#000000;" edge="1" parent="1" source="sf_deadline" target="sf_late">
+          <mxGeometry x="0.1" y="12" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="655" y="580"/>
+              <mxPoint x="655" y="647"/>
+            </Array>
+            <mxPoint as="offset"/>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- On Time / Late -> Teacher Reviews & Assigns Marks -->
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_ontime" target="sf_grade">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="512"/>
+              <mxPoint x="450" y="580"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_late" target="sf_grade">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="647"/>
+              <mxPoint x="450" y="580"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Teacher Grades -> Student Views Marks -> End -->
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_grade" target="sf_history">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=classic;endFill=1;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="sf_history" target="sf_end">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

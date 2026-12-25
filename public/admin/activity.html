@@ -39,21 +39,15 @@ if (user) {
 
   content.innerHTML = `
     <!-- Top Action Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-base font-semibold text-tx">System Audit & Activity Log</h2>
-        <p class="text-xs text-tx3">Tamper-evident activity trail with cryptographic SHA-256 hash-chain verification.</p>
-      </div>
-      <div class="flex items-center gap-2.5">
-        <button id="verify-btn" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 border border-bord hover:border-accent">
-          <i class="ti ti-shield-check text-sm text-ok"></i>
-          <span>Verify Integrity</span>
-        </button>
-        <button id="export-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5">
-          <i class="ti ti-download text-sm"></i>
-          <span>Export CSV</span>
-        </button>
-      </div>
+    <div class="flex flex-wrap items-center justify-end gap-2.5">
+      <button id="verify-btn" class="btn btn-sm btn-secondary">
+        <i class="ti ti-shield-check text-sm text-ok"></i>
+        <span>Verify Integrity</span>
+      </button>
+      <button id="export-btn" class="btn btn-sm btn-success">
+        <i class="ti ti-download text-sm"></i>
+        <span>Export CSV</span>
+      </button>
     </div>
 
     <!-- Integrity Verification Banner -->
@@ -340,7 +334,8 @@ if (user) {
         const targetTd = document.createElement('td');
         targetTd.className = 'py-3 px-4 whitespace-nowrap';
         if (item.target) {
-          targetTd.innerHTML = `<span class="tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-bord/40 text-tx2">${escapeHtml(item.target)}</span>`;
+          const formattedTarget = String(item.target).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+          targetTd.innerHTML = `<span class="tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-bord/40 text-tx2 whitespace-nowrap">${escapeHtml(formattedTarget)}</span>`;
         } else {
           targetTd.textContent = '—';
           targetTd.className += ' text-tx3';
@@ -348,11 +343,11 @@ if (user) {
         tr.appendChild(targetTd);
 
         const hashTd = document.createElement('td');
-        hashTd.className = 'py-3 px-4 tabular-nums text-[11px] whitespace-nowrap';
+        hashTd.className = 'py-2.5 px-3 tabular-nums text-[11px] whitespace-nowrap';
         if (item.rowHash) {
           const shortHash = item.rowHash.slice(0, 8) + '...' + item.rowHash.slice(-6);
           hashTd.innerHTML = `
-            <span class="cursor-pointer text-tx3 hover:text-accent2 hover:underline" title="Full SHA-256 Hash:\n${escapeHtml(item.rowHash)}\n\nPrevious Hash:\n${escapeHtml(item.prevHash || 'Genesis')}">
+            <span class="max-w-[110px] inline-block truncate align-middle font-mono text-xs cursor-pointer text-tx3 hover:text-accent2 hover:underline" title="Full SHA-256 Hash:\n${escapeHtml(item.rowHash)}\n\nPrevious Hash:\n${escapeHtml(item.prevHash || 'Genesis')}">
               ${escapeHtml(shortHash)}
             </span>
           `;

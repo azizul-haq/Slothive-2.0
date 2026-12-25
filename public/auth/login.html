@@ -40,16 +40,16 @@
       </div>
       <form id="login-form" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-[#52525B] mb-1">Email</label>
+          <label for="email" class="block text-sm font-medium text-[#52525B] mb-1">Email</label>
           <input id="email" type="email" class="w-full border border-[#E4E4E7] rounded-md px-3 py-2 text-sm" placeholder="Enter your email" required />
         </div>
         <div>
-          <label class="block text-sm font-medium text-[#52525B] mb-1">Password</label>
+          <label for="password" class="block text-sm font-medium text-[#52525B] mb-1">Password</label>
           <input id="password" type="password" class="w-full border border-[#E4E4E7] rounded-md px-3 py-2 text-sm" placeholder="Enter your password" required />
         </div>
         <p id="error-msg" class="text-sm text-red-600 hidden"></p>
         <p id="success-msg" class="text-sm text-emerald-600 hidden"></p>
-        <button type="submit" class="w-full bg-[#10B981] hover:bg-[#059669] text-white rounded-md py-2 text-sm font-medium">Log in</button>
+        <button type="submit" class="btn btn-primary w-full">Log in</button>
       </form>
       <div class="flex items-center justify-between mt-4 text-sm">
         <a href="/auth/forgot-password.html" class="text-[#52525B] hover:text-[#09090B]">Forgot password?</a>

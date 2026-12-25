@@ -69,7 +69,7 @@ if (user) {
         <div class="space-y-2">
           ${summary.byStatus.map((s) => `
             <div>
-              <div class="flex justify-between text-xs text-tx2 mb-1"><span class="capitalize">${escapeHtml(s.status)}</span><span>${escapeHtml(s.count)}</span></div>
+              <div class="flex justify-between text-xs text-tx2 mb-1"><span>${escapeHtml(String(s.status || '').toLowerCase() === 'no_show' ? 'No-Show' : String(s.status || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()))}</span><span>${escapeHtml(s.count)}</span></div>
               <div class="h-2 bg-s2 rounded-full overflow-hidden"><div class="h-full bg-accent2" style="width:${(s.count / maxStatusCount) * 100}%"></div></div>
             </div>`).join('') || '<p class="text-sm text-tx3">No bookings yet.</p>'}
         </div>

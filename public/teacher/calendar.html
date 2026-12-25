@@ -13,9 +13,9 @@
 </head>
 <body class="flex">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
+  <div class="flex-1 flex flex-col min-h-screen min-w-0 w-full">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-5 max-w-7xl w-full mx-auto min-w-0"></main>
   </div>
 
 <script type="module">
@@ -31,23 +31,76 @@ if (user) {
   await mountTopbar(user, { title: 'Schedule' });
   const content = document.getElementById('page-content');
 
-  const { rooms } = await api.get('/rooms');
+  const data = await api.get('/rooms?scope=all');
+  const rooms = Array.isArray(data?.rooms) ? data.rooms : [];
   const byDate = new Map();
   rooms.forEach((r) => {
     if (!byDate.has(r.date)) byDate.set(r.date, []);
     byDate.get(r.date).push(r);
   });
 
+  function fmtHumanDate(val) {
+    if (!val) return '—';
+    const m = String(val).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function sessionPillCls(r, today) {
+    if (r.isMaintenance || r.status === 'cancelled' || r.status === 'maintenance') {
+      return 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100/70';
+    }
+    if (r.presentationMode === 'VIDEO_ONLY') {
+      return 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100/70';
+    }
+    if ((r.date && r.date < today) || r.status === 'completed' || r.isEnded) {
+      return 'bg-[#F4F4F5] text-[#3F3F46] border-[#E4E4E7] hover:bg-[#E4E4E7]/70';
+    }
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100/70';
+  }
+
+  function renderEventPill(r, today) {
+    const isVideo = r.presentationMode === 'VIDEO_ONLY';
+    const roomShort = isVideo ? 'Video' : `Rm ${r.roomNumber}`;
+    const label = `${roomShort} · ${r.startTime || ''}`.trim();
+    const courseName = r.course?.name || '';
+    const courseCode = r.course?.code ? ` (${r.course.code})` : '';
+    const tooltip = `${courseName}${courseCode} — ${isVideo ? 'Video Presentation' : `Room ${r.roomNumber}`} · ${r.startTime || ''}–${r.endTime || ''}`;
+    return `<a href="rooms.html" class="block w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium border transition-colors ${sessionPillCls(r, today)}" title="${escapeHtml(tooltip)}">${escapeHtml(label)}</a>`;
+  }
+
+  let activeView = 'day';
+  let cursorDate = new Date();
+
   content.innerHTML = `
-    <div class="flex gap-2">
-      <button data-view="month" class="view-btn btn btn-secondary text-xs">Month</button>
-      <button data-view="week" class="view-btn btn btn-secondary text-xs">Week</button>
-      <button data-view="day" class="view-btn btn btn-secondary text-xs">Day</button>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <button data-view="day" aria-pressed="true" class="view-btn btn btn-sm btn-primary">Day</button>
+        <button data-view="week" aria-pressed="false" class="view-btn btn btn-sm btn-secondary">Week</button>
+        <button data-view="month" aria-pressed="false" class="view-btn btn btn-sm btn-secondary">Month</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-[11.5px] font-medium">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Upcoming
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F4F4F5] text-[#3F3F46] border border-[#E4E4E7]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#71717A]"></span> Past
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span> Video
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Maintenance
+        </span>
+      </div>
     </div>
     <div id="calendar-body"></div>
     <div class="card overflow-x-auto">
       <h2 class="text-sm font-semibold text-tx mb-3">All sessions</h2>
-      <table class="w-full text-sm">
+      ${rooms.length === 0
+        ? `<p class="py-6 text-center text-xs text-tx3">No presentation rooms scheduled yet.</p>`
+        : `<table class="w-full text-sm">
         <thead><tr class="text-left text-tx3 border-b border-bord">
           <th class="py-2 pr-4">Room</th><th class="py-2 pr-4">Course</th><th class="py-2 pr-4">Date</th>
           <th class="py-2 pr-4">Start</th><th class="py-2 pr-4">End</th><th class="py-2 pr-4">Duration</th>
@@ -56,75 +109,151 @@ if (user) {
         <tbody>
           ${rooms.map((r) => `
             <tr class="border-b border-bord last:border-0">
-              <td class="py-3 pr-4 text-tx">${r.roomNumber}</td>
-              <td class="py-3 pr-4 text-tx2">${r.course.name}</td>
-              <td class="py-3 pr-4 text-tx2">${r.date}</td>
-              <td class="py-3 pr-4 text-tx2">${r.startTime}</td>
-              <td class="py-3 pr-4 text-tx2">${r.endTime}</td>
-              <td class="py-3 pr-4 text-tx2">${r.slotDurationMin}m</td>
-              <td class="py-3 pr-4 text-tx2">${r.slots.length}</td>
-              <td class="py-3 pr-4"><span class="badge ${r.status === 'active' ? 'badge-ok' : 'badge-neutral'}">${r.status}</span></td>
+              <td class="py-3 pr-4 text-tx font-medium">${escapeHtml(r.presentationMode === 'VIDEO_ONLY' ? 'Video Only' : `Room ${r.roomNumber}`)}</td>
+              <td class="py-3 pr-4 text-tx2">${escapeHtml(r.course?.name || '—')}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${escapeHtml(fmtHumanDate(r.date))}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${escapeHtml(r.startTime)}</td>
+              <td class="py-3 pr-4 text-tx2 whitespace-nowrap">${escapeHtml(r.endTime)}</td>
+              <td class="py-3 pr-4 text-tx2">${escapeHtml(r.slotDurationMin)}m</td>
+              <td class="py-3 pr-4 text-tx2">${(r.slots || []).length}</td>
+              <td class="py-3 pr-4"><span class="badge ${r.status === 'active' ? 'badge-ok' : 'badge-neutral'} capitalize">${escapeHtml(r.status || 'active')}</span></td>
             </tr>`).join('')}
         </tbody>
-      </table>
+      </table>`}
     </div>`;
 
+  function bindNav(renderFn) {
+    document.getElementById('cal-prev')?.addEventListener('click', () => {
+      if (activeView === 'month') cursorDate.setMonth(cursorDate.getMonth() - 1);
+      else if (activeView === 'week') cursorDate.setDate(cursorDate.getDate() - 7);
+      else cursorDate.setDate(cursorDate.getDate() - 1);
+      renderFn();
+    });
+    document.getElementById('cal-today')?.addEventListener('click', () => {
+      cursorDate = new Date();
+      renderFn();
+    });
+    document.getElementById('cal-next')?.addEventListener('click', () => {
+      if (activeView === 'month') cursorDate.setMonth(cursorDate.getMonth() + 1);
+      else if (activeView === 'week') cursorDate.setDate(cursorDate.getDate() + 7);
+      else cursorDate.setDate(cursorDate.getDate() + 1);
+      renderFn();
+    });
+  }
+
+  function navHeaderHtml(titleText) {
+    return `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-sm font-semibold text-[#09090B]">${escapeHtml(titleText)}</h3>
+        <div class="flex items-center gap-1.5">
+          <button id="cal-prev" type="button" class="btn btn-sm btn-secondary">Prev</button>
+          <button id="cal-today" type="button" class="btn btn-sm btn-secondary">Today</button>
+          <button id="cal-next" type="button" class="btn btn-sm btn-secondary">Next</button>
+        </div>
+      </div>`;
+  }
+
   function renderMonth() {
-    const now = new Date();
-    const year = now.getFullYear(), month = now.getMonth();
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = todayStr();
+    const viewMonth = cursorDate.getMonth();
+    const viewYear = cursorDate.getFullYear();
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      .map((w) => `<div class="text-[11px] font-semibold uppercase tracking-wider text-tx3 text-center py-1">${w}</div>`)
+      .join('');
+
     let cells = '';
-    for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+    for (let i = 0; i < firstDay; i++) cells += `<div class="min-h-[68px]"></div>`;
     for (let d = 1; d <= daysInMonth; d++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      const hasSessions = byDate.has(dateStr);
-      cells += `<div class="border border-bord rounded-lg p-2 min-h-[64px] text-xs ${hasSessions ? 'bg-accent/5' : ''}">
-        <p class="text-tx2 mb-1">${d}</p>
-        ${hasSessions ? `<span class="badge badge-ok">${byDate.get(dateStr).length} session(s)</span>` : ''}
+      const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const isToday = dateStr === today;
+      const sessions = byDate.get(dateStr) || [];
+      cells += `<div class="min-w-0 border border-bord rounded-lg p-2 min-h-[78px] text-xs ${isToday ? 'ring-2 ring-[#18181B] bg-[#F4F4F5]/70' : sessions.length > 0 ? 'bg-white' : 'bg-[#FAFAFA]/50'}">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="${isToday ? 'font-bold text-[#09090B]' : 'text-tx2 font-medium'}">${d}</span>
+          ${isToday ? '<span class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-[#18181B] text-white">Today</span>' : ''}
+        </div>
+        <div class="space-y-1 min-w-0">
+          ${sessions.map((s) => renderEventPill(s, today)).join('')}
+        </div>
       </div>`;
     }
-    document.getElementById('calendar-body').innerHTML = `<div class="card grid grid-cols-7 gap-2">${cells}</div>`;
+
+    document.getElementById('calendar-body').innerHTML = `
+      <div class="card space-y-3">
+        ${navHeaderHtml(monthLabel)}
+        <div class="grid grid-cols-7 gap-2">${weekdays}</div>
+        <div class="grid grid-cols-7 gap-2">${cells}</div>
+      </div>`;
+    bindNav(renderMonth);
   }
 
   function renderWeek() {
-    const now = new Date();
-    let html = '<div class="card grid grid-cols-7 gap-2 text-xs">';
+    const today = todayStr();
+    const start = new Date(cursorDate);
+    start.setDate(cursorDate.getDate() - cursorDate.getDay());
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const weekLabel = `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+
+    let cols = '';
     for (let i = 0; i < 7; i++) {
-      const d = new Date(now); d.setDate(now.getDate() - now.getDay() + i);
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
       const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const isToday = dateStr === today;
       const sessions = byDate.get(dateStr) || [];
-      html += `<div class="border border-bord rounded-lg p-2 min-h-[100px]">
-        <p class="text-tx2 mb-1">${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</p>
-        ${sessions.map((s) => `<p class="text-tx3">${escapeHtml(s.startTime)} Rm ${escapeHtml(s.roomNumber)}</p>`).join('')}
+      cols += `<div class="min-w-0 border border-bord rounded-lg p-2 min-h-[110px] ${isToday ? 'ring-2 ring-[#18181B] bg-[#F4F4F5]/70' : ''}">
+        <p class="font-medium ${isToday ? 'text-[#09090B]' : 'text-tx2'} mb-1.5">${d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })}</p>
+        <div class="space-y-1 min-w-0">
+          ${sessions.map((s) => renderEventPill(s, today)).join('')}
+        </div>
       </div>`;
     }
-    document.getElementById('calendar-body').innerHTML = html + '</div>';
+    document.getElementById('calendar-body').innerHTML = `
+      <div class="card space-y-3">
+        ${navHeaderHtml(weekLabel)}
+        <div class="grid grid-cols-7 gap-2 text-xs">${cols}</div>
+      </div>`;
+    bindNav(renderWeek);
   }
 
   function renderDay() {
     const today = todayStr();
-    const sessions = byDate.get(today) || [];
+    const dateStr = `${cursorDate.getFullYear()}-${String(cursorDate.getMonth() + 1).padStart(2, '0')}-${String(cursorDate.getDate()).padStart(2, '0')}`;
+    const dayLabel = cursorDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    const sessions = byDate.get(dateStr) || [];
     document.getElementById('calendar-body').innerHTML = `
-      <div class="card">
-        <h3 class="text-sm font-semibold text-tx mb-3">Today — ${escapeHtml(today)}</h3>
-        ${sessions.length === 0 ? '<p class="text-sm text-tx3">No sessions today.</p>' : sessions.map((s) => `
-          <div class="flex justify-between border-b border-bord py-2 last:border-0 text-sm">
-            <span class="text-tx">${escapeHtml(s.startTime)}-${escapeHtml(s.endTime)}</span><span class="text-tx2">Room ${escapeHtml(s.roomNumber)} · ${escapeHtml(s.course.name || '')}</span>
+      <div class="card space-y-3">
+        ${navHeaderHtml(dateStr === today ? `Today — ${dayLabel}` : dayLabel)}
+        ${sessions.length === 0 ? '<p class="text-sm text-tx3 py-2">No sessions scheduled for this day.</p>' : sessions.map((s) => `
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-bord py-2.5 last:border-0 text-sm">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="font-medium text-tx tabular-nums">${escapeHtml(s.startTime)} – ${escapeHtml(s.endTime)}</span>
+              <span class="text-tx2 truncate">${escapeHtml(s.presentationMode === 'VIDEO_ONLY' ? 'Video Only' : `Room ${s.roomNumber}`)} · ${escapeHtml(s.course?.name || '')}</span>
+            </div>
+            <a href="rooms.html" class="btn btn-sm btn-info shrink-0">View in Rooms</a>
           </div>`).join('')}
       </div>`;
+    bindNav(renderDay);
   }
 
-  const views = { month: renderMonth, week: renderWeek, day: renderDay };
+  const views = { day: renderDay, week: renderWeek, month: renderMonth };
   document.querySelectorAll('.view-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.view-btn').forEach((b) => b.classList.remove('bg-accent', 'text-white'));
-      btn.classList.add('bg-accent', 'text-white');
-      views[btn.dataset.view]();
+      activeView = btn.dataset.view;
+      document.querySelectorAll('.view-btn').forEach((b) => {
+        b.className = 'view-btn btn btn-sm btn-secondary';
+        b.setAttribute('aria-pressed', 'false');
+      });
+      btn.className = 'view-btn btn btn-sm btn-primary';
+      btn.setAttribute('aria-pressed', 'true');
+      views[activeView]();
     });
   });
-  document.querySelector('[data-view="month"]').classList.add('bg-accent', 'text-white');
-  renderMonth();
+  views[activeView]();
 }
 </script>
 </body>

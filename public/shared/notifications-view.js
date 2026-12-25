@@ -3,6 +3,14 @@ import { toast } from './toast.js';
 
 const esc = (s) => (s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
 
+function formatNotificationMessage(msg) {
+  return String(msg || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (full, y, m, d) => {
+    const dt = new Date(Number(y), Number(m) - 1, Number(d));
+    if (isNaN(dt.getTime())) return full;
+    return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  });
+}
+
 function getTypeIcon(type) {
   const t = String(type || '').toLowerCase();
   if (t.includes('presentation') || t.includes('booking')) return 'ti-calendar-event text-accent';
@@ -49,7 +57,7 @@ export async function mountNotificationCenter(container, role) {
             </div>
             <h3 class="text-base font-semibold text-tx">Failed to load notifications</h3>
             <p class="text-xs text-tx3 mt-1 max-w-sm mx-auto">${esc(err.message)}</p>
-            <button id="btn-retry-notif" class="btn btn-secondary text-xs mt-4">
+            <button id="btn-retry-notif" class="btn btn-sm btn-primary mt-4">
               <i class="ti ti-refresh mr-1"></i> Retry
             </button>
           </div>
@@ -107,18 +115,15 @@ export async function mountNotificationCenter(container, role) {
       <div class="space-y-4 max-w-4xl mx-auto">
         <!-- Header & Top Actions -->
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 class="text-xl font-bold text-tx flex items-center gap-2">
-              <i class="ti ti-bell-ringing text-accent"></i> Notification Center
-              ${unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-accent text-white text-xs font-semibold">${unreadCount} Unread</span>` : ''}
-            </h1>
-            <p class="text-xs text-tx3 mt-1">Manage presentation reminders, counselling updates, deadline warnings, and alerts.</p>
+          <div class="flex items-center gap-2.5">
+            ${unreadCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-accent text-white text-xs font-semibold">${unreadCount} Unread</span>` : ''}
+            <p class="text-xs text-tx3">Manage presentation reminders, counseling updates, deadline warnings, and alerts.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btn-mark-all-read" class="btn btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5" ${unreadCount === 0 ? 'disabled' : ''}>
+            <button id="btn-mark-all-read" class="btn btn-sm btn-secondary flex items-center gap-1.5" ${unreadCount === 0 ? 'disabled' : ''}>
               <i class="ti ti-checks text-sm"></i> Mark All as Read
             </button>
-            <button id="btn-clear-read" class="btn btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5 text-tx3 hover:text-danger">
+            <button id="btn-clear-read" class="btn btn-sm btn-secondary flex items-center gap-1.5">
               <i class="ti ti-trash text-sm"></i> Clear Read
             </button>
           </div>
@@ -162,7 +167,7 @@ export async function mountNotificationCenter(container, role) {
                       <span class="text-xs font-semibold uppercase tracking-wider text-tx3">${esc(String(n.type || 'alert').replace(/_/g, ' '))}</span>
                       ${!n.isRead ? `<span class="px-2 py-0.2 rounded-full bg-accent/15 text-accent text-[10px] font-bold">New</span>` : ''}
                     </div>
-                    <p class="text-sm text-tx leading-relaxed ${n.isRead ? '' : 'font-medium'}">${esc(n.message)}</p>
+                    <p class="text-sm text-tx leading-relaxed ${n.isRead ? '' : 'font-medium'}">${esc(formatNotificationMessage(n.message))}</p>
                     <div class="flex items-center gap-4 mt-2.5 text-xs text-tx3">
                       <span class="flex items-center gap-1">
                         <i class="ti ti-clock text-xs"></i> ${n.createdAt ? new Date(n.createdAt).toLocaleString(undefined, { hour12: true }) : ''}
@@ -178,11 +183,11 @@ export async function mountNotificationCenter(container, role) {
                   <!-- Row Actions -->
                   <div class="flex items-center gap-1 flex-shrink-0 ml-2">
                     ${!n.isRead ? `
-                      <button class="btn-read-one p-1.5 rounded-md hover:bg-s2 text-tx3 hover:text-accent transition-colors" title="Mark as Read" data-id="${n.id}">
+                      <button class="btn-read-one p-1.5 rounded-md text-[#52525B] hover:text-[#09090B] hover:bg-[#F4F4F5] transition-colors" title="Mark as Read" aria-label="Mark as Read" data-id="${n.id}">
                         <i class="ti ti-check text-base"></i>
                       </button>
                     ` : ''}
-                    <button class="btn-del-one p-1.5 rounded-md hover:bg-s2 text-tx3 hover:text-danger transition-colors" title="Delete Notification" data-id="${n.id}">
+                    <button class="btn-del-one p-1.5 rounded-md text-[#52525B] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors" title="Delete Notification" aria-label="Delete Notification" data-id="${n.id}">
                       <i class="ti ti-trash text-base"></i>
                     </button>
                   </div>

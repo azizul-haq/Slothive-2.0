@@ -7,7 +7,7 @@ const NAV = {
       ['timeline.html', 'ti-timeline', 'Timeline'],
       ['browse.html', 'ti-search', 'Browse & Book'],
       ['bookings.html', 'ti-calendar-event', 'My Bookings'],
-      ['counseling.html', 'ti-message-2', 'Office Hours'],
+      ['counseling.html', 'ti-message-2', 'Counseling'],
       ['history.html', 'ti-history', 'History'],
     ]},
     { label: 'ACCOUNT', items: [
@@ -22,7 +22,7 @@ const NAV = {
       ['create-room.html', 'ti-square-plus', 'Create Room'],
       ['bookings.html', 'ti-calendar-event', 'Bookings'],
       ['calendar.html', 'ti-calendar', 'Schedule'],
-      ['counseling.html', 'ti-message-2', 'Office Hours'],
+      ['counseling.html', 'ti-message-2', 'Counseling'],
       ['history.html', 'ti-history', 'History'],
     ]},
     { label: 'ACCOUNT', items: [
@@ -36,8 +36,14 @@ const NAV = {
       ['rooms.html', 'ti-door', 'Rooms'],
       ['bookings.html', 'ti-calendar-event', 'Bookings'],
       ['submissions.html', 'ti-file-certificate', 'Submissions'],
+      ['counseling.html', 'ti-message-2', 'Counseling'],
       ['courses.html', 'ti-book', 'Courses'],
       ['users.html', 'ti-users', 'Users'],
+    ]},
+    { label: 'REPORTS & SYSTEM', items: [
+      ['reports.html', 'ti-report', 'Reports'],
+      ['activity.html', 'ti-activity', 'Activity Log'],
+      ['settings.html', 'ti-settings', 'Settings'],
     ]},
     { label: 'ACCOUNT', items: [
       ['notifications.html', 'ti-bell', 'Notifications'],
@@ -46,18 +52,43 @@ const NAV = {
   ],
 };
 
+const ICON_COLORS = {
+  'Dashboard': 'text-emerald-400',
+  'Timeline': 'text-sky-400',
+  'Analytics': 'text-sky-400',
+  'Reports': 'text-sky-400',
+  'Browse & Book': 'text-cyan-400',
+  'Rooms': 'text-cyan-400',
+  'My Rooms': 'text-cyan-400',
+  'My Bookings': 'text-emerald-400',
+  'Bookings': 'text-emerald-400',
+  'Schedule': 'text-sky-400',
+  'Counseling': 'text-violet-400',
+  'Counseling': 'text-violet-400',
+  'Courses': 'text-teal-400',
+  'Create Room': 'text-teal-400',
+  'Submissions': 'text-orange-400',
+  'Users': 'text-sky-400',
+  'History': 'text-indigo-400',
+  'Activity Log': 'text-indigo-400',
+  'Settings': 'text-zinc-300',
+  'Notifications': 'text-amber-400',
+  'Profile': 'text-sky-300',
+};
+
 export function mountSidebar(role) {
   if (localStorage.getItem('sh_sidebar_collapsed') === '1') {
     document.documentElement.classList.add('sidebar-collapsed');
   }
   const sections = NAV[role] || [];
   const current = window.location.pathname.split('/').pop();
+  const isAdmin = role === 'admin';
 
   const el = document.createElement('aside');
   el.id = 'app-sidebar';
   el.className = 'w-64 shrink-0 bg-[#18181B] border-r border-[#27272A] h-screen sticky top-0 flex flex-col max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:-translate-x-full transition-transform duration-200 ease-in-out md:translate-x-0';
   el.innerHTML = `
-    <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#27272A] shrink-0 w-full">
+    <div class="flex items-center justify-between gap-3 px-4 ${isAdmin ? 'py-2' : 'py-3'} border-b border-[#27272A] shrink-0 w-full">
       <div class="sidebar-brand flex flex-1 items-center gap-2 min-w-0">
         <img src="/logo-dark.svg" alt="SlotHive" class="sidebar-logo-full h-9 w-auto shrink-0 select-none" />
         <img src="/favicon.svg" alt="SlotHive" class="sidebar-logo-mini hidden h-8 w-8 shrink-0 select-none" />
@@ -66,31 +97,35 @@ export function mountSidebar(role) {
         <i class="ti ti-x text-lg"></i>
       </button>
     </div>
-    <div class="px-3 py-3 shrink-0">
+    <div class="px-3 ${isAdmin ? 'py-2' : 'py-3'} shrink-0">
       <div class="sidebar-search-wrap relative">
         <i class="ti ti-search absolute left-2.5 top-1/2 -translate-y-1/2 text-[#A1A1AA] text-sm"></i>
         <input id="sidebar-search" type="text" placeholder="Search pages..." class="w-full bg-[#27272A] border border-[#3F3F46] rounded-md pl-8 pr-8 py-1.5 text-sm text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#10B981]" />
         <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-[#A1A1AA] border border-[#3F3F46] rounded px-1">/</span>
       </div>
     </div>
-    <nav id="sidebar-nav" class="flex-1 overflow-y-auto py-2 space-y-4">
+    <nav id="sidebar-nav" class="flex-1 overflow-y-auto ${isAdmin ? 'py-1 space-y-2' : 'py-2 space-y-4'}">
       ${sections.map(({ label, items }) => `
         <div data-group>
-          <div class="sidebar-group-label px-5 mb-1 text-[11px] font-semibold uppercase text-[#71717A]">${label}</div>
-          ${items.map(([href, icon, itemLabel]) => `
-            <a href="${href}" data-navlink data-label="${itemLabel.toLowerCase()}" title="${itemLabel}" class="navlink ${href === current ? 'active' : ''}">
-              <i class="ti ${icon} text-lg"></i><span class="sidebar-label truncate">${itemLabel}</span>
-            </a>`).join('')}
+          <div class="sidebar-group-label px-5 ${isAdmin ? 'mb-0.5 text-[10px]' : 'mb-1 text-[11px]'} font-semibold uppercase text-[#71717A]">${label}</div>
+          ${items.map(([href, icon, itemLabel]) => {
+            const isActive = href === current;
+            const iconCls = isActive ? '' : (ICON_COLORS[itemLabel] || 'text-[#D4D4D8]');
+            return `
+            <a href="${href}" data-navlink data-label="${itemLabel.toLowerCase()}" title="${itemLabel}" class="navlink ${isAdmin ? '!py-1.5 text-[13px]' : ''} ${isActive ? 'active' : ''}">
+              <i class="ti ${icon} text-lg ${iconCls}"></i><span class="sidebar-label truncate">${itemLabel}</span>
+            </a>`;
+          }).join('')}
         </div>`).join('')}
     </nav>
-    <div id="sidebar-footer" class="p-3 border-t border-[#27272A] shrink-0">
+    <div id="sidebar-footer" class="${isAdmin ? 'p-2.5' : 'p-3'} border-t border-[#27272A] shrink-0">
       <div class="flex items-center gap-2">
         <div id="sidebar-avatar" class="w-8 h-8 rounded-full bg-[#27272A] grid place-items-center text-white text-xs font-semibold overflow-hidden shrink-0"></div>
         <div class="min-w-0 flex-1 sidebar-user-meta">
           <div id="sidebar-name" class="text-sm font-medium text-white truncate">User</div>
           <div id="sidebar-email" class="text-xs text-[#A1A1AA] truncate"></div>
         </div>
-        <button id="logout-btn" class="p-1.5 text-[#A1A1AA] hover:text-white hover:bg-[#27272A] rounded-md shrink-0" aria-label="Log out" title="Log out">
+        <button id="logout-btn" class="p-1.5 text-rose-400 hover:text-rose-300 hover:bg-[#27272A] rounded-md shrink-0 transition-colors" aria-label="Log out" title="Log out">
           <i class="ti ti-logout text-lg"></i>
         </button>
       </div>

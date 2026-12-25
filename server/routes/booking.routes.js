@@ -395,6 +395,8 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
               c.course_id, c.course_name, c.course_code, r.teacher_id, u.full_name AS teacher_name,
               lu.full_name AS leader_name,
               ps.submission_id, ps.is_draft, COALESCE(ps.video_url, ps.video_link) AS video_url, ps.video_platform, ps.notes, ps.submitted_at, ps.updated_at,
+              ps.marks, ps.marks_status,
+              (SELECT MAX(rb.total_marks) FROM rubrics rb WHERE rb.course_id = c.course_id AND rb.is_active = 1) AS rubric_total_marks,
               att.status AS attendance_status, att.marked_at AS attendance_marked_at
          FROM bookings b
          JOIN slots s ON s.slot_id = b.slot_id
@@ -481,25 +483,28 @@ router.get('/api/bookings/mine', handle(async (req, res) => {
         videoUrl: r.VIDEO_URL || '',
         videoPlatform: r.VIDEO_PLATFORM || '',
         notes: r.NOTES || '',
+        marks: r.MARKS !== null && r.MARKS !== undefined ? Number(r.MARKS) : null,
+        marksStatus: r.MARKS_STATUS || null,
+        totalMarks: r.RUBRIC_TOTAL_MARKS !== null && r.RUBRIC_TOTAL_MARKS !== undefined ? Number(r.RUBRIC_TOTAL_MARKS) : 100,
         submittedAt: r.SUBMITTED_AT ? new Date(r.SUBMITTED_AT).toISOString() : null,
         updatedAt: r.UPDATED_AT ? new Date(r.UPDATED_AT).toISOString() : null,
       };
     });
 
     if (scope === 'history') {
-      // History: list ended and finished bookings (completed, cancelled, no_show, past-deadline, submitted)
+      // History: list ended/finished bookings (cancelled, no_show, past-deadline, or submitted)
       return mapped.filter((b) =>
-        b.status === 'completed' ||
         b.status === 'cancelled' ||
         b.status === 'no_show' ||
         b.isDeadlinePassed ||
-        b.submissionStatus === 'Submitted'
+        b.submissionStatus === 'Submitted' ||
+        (b.status === 'completed' && b.isDeadlinePassed)
       );
     } else if (scope === 'active') {
-      // My Bookings: keep a booking in this list until its submission deadline has passed
-      // (a student whose slot ended but who has not submitted or wants to edit before deadline must still see it)
+      // My Bookings: keep any non-cancelled/non-no_show booking until its submission deadline has passed
       return mapped.filter((b) =>
-        (b.status === 'confirmed' || b.status === 'attended') && !b.isDeadlinePassed
+        ['confirmed', 'attended', 'completed', 'pending'].includes(String(b.status || '').toLowerCase()) &&
+        (!b.isDeadlinePassed || !b.isSlotEnded)
       );
     }
 

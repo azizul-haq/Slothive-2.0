@@ -58,6 +58,7 @@ if (user) {
   });
   const esc = (s) => (s == null ? '' : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
 
+  const fmtHumanDate = (val) => { if (!val) return '—'; const m = String(val).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/); const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(val); return isNaN(d.getTime()) ? String(val) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
   const slotInfo = (r) => {
     const slots = r.slots || [];
     const total = slots.length;
@@ -66,8 +67,8 @@ if (user) {
     return { total, booked, pct };
   };
 
-  const TAB_ACTIVE = 'tab-btn active flex items-center gap-1.5 text-xs font-semibold';
-  const TAB_IDLE = 'tab-btn flex items-center gap-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B]';
+  const TAB_ACTIVE = 'flex items-center gap-1.5 text-xs font-semibold text-[#09090B] border-b-2 border-[#18181B] px-3 pb-2.5 cursor-pointer transition-colors';
+  const TAB_IDLE = 'flex items-center gap-1.5 text-xs font-medium text-[#52525B] hover:text-[#09090B] border-b-2 border-transparent px-3 pb-2.5 cursor-pointer transition-colors';
 
   content.innerHTML = `
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -76,10 +77,10 @@ if (user) {
         <p class="mt-1 text-xs text-[#52525B]">Faculty ID ${esc(teacherCode)} · ${esc(department)} · ${esc(dateLabel)}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <a href="create-room.html" class="btn btn-primary text-xs py-2 px-3">
+        <a href="create-room.html" class="btn btn-primary">
           <i class="ti ti-plus"></i> Create Room Slots
         </a>
-        <a href="bookings.html" class="btn btn-secondary text-xs py-2 px-3">
+        <a href="bookings.html" class="btn btn-secondary">
           <i class="ti ti-qr-code"></i> Attendance Check-in
         </a>
       </div>
@@ -118,7 +119,7 @@ if (user) {
           </span>
         </div>
         <p id="kpi-office-hours" class="text-2xl font-semibold tabular-nums text-[#09090B]">${scheduledConsultations}</p>
-        <p class="text-xs text-[#52525B]">scheduled consultations</p>
+        <p class="text-xs text-[#52525B]">scheduled counseling sessions</p>
       </div>
 
       <div class="card flex flex-col gap-2 p-5">
@@ -181,10 +182,10 @@ if (user) {
                         <p class="text-xs text-[#52525B]">${esc(b.courseName)} · <span class="tabular-nums font-medium text-[#3F3F46]">${esc(b.startTime)}-${esc(b.endTime)}</span> · Topic: <span class="font-medium text-[#09090B]">${esc(b.topic || 'General')}</span></p>
                       </div>
                       <div class="flex items-center gap-2">
-                        <a href="bookings.html" class="btn btn-secondary text-xs py-1 px-2.5">
+                        <a href="bookings.html" class="btn btn-sm btn-info">
                           <i class="ti ti-calendar-event"></i> Manage
                         </a>
-                        <button data-complete="${b.id}" class="btn btn-primary text-xs py-1 px-2.5">
+                        <button data-complete="${b.id}" class="btn btn-sm btn-success">
                           Complete
                         </button>
                       </div>
@@ -219,7 +220,7 @@ if (user) {
                         <div class="h-2 overflow-hidden rounded-full bg-[#E4E4E7]">
                           <div class="h-full rounded-full bg-[#18181B] transition-all duration-300" style="width:${pct}%"></div>
                         </div>
-                        <p class="text-[11px] text-[#52525B]">${esc(r.date)} · ${esc(r.startTime)}-${esc(r.endTime)}</p>
+                        <p class="text-[11px] text-[#52525B]">${esc(fmtHumanDate(r.date))} · ${esc(r.startTime)}-${esc(r.endTime)}</p>
                       </div>
                     `;
                   }).join('')}

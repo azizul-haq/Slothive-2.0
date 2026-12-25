@@ -1,0 +1,135 @@
+<mxfile host="app.diagrams.net" modified="2026-12-25T00:46:00.000Z" agent="Antigravity" version="24.0.0" type="device">
+  <diagram id="use-case-02" name="Use Case Diagram">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="900" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- SYSTEM BOUNDARY -->
+        <mxCell id="sys_boundary" value="&lt;b&gt;SlotHive 2.0&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=16;fontColor=#000000;verticalAlign=top;spacingTop=14;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="300" y="40" width="1000" height="820" as="geometry"/>
+        </mxCell>
+
+        <!-- ACTORS -->
+        <mxCell id="act_student" value="Student" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontStyle=1;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="120" y="370" width="45" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="act_teacher" value="Teacher" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontStyle=1;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1435" y="210" width="45" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="act_admin" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=13;fontStyle=1;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="1435" y="610" width="45" height="90" as="geometry"/>
+        </mxCell>
+
+        <!-- LEFT COLUMN USE CASES (Student) -->
+        <mxCell id="uc_browse" value="Browse &amp;amp; Book Slot" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="110" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_qr" value="View QR Entry Pass" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="205" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_waitlist" value="Join &amp;amp; Accept Waitlist" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="300" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_upload" value="Upload Slides / Video Link" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="395" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_marks" value="View Marks &amp;amp; History" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="490" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_book_counsel" value="Book Counseling Session" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="585" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_cancel" value="Cancel Booking" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="410" y="680" width="260" height="58" as="geometry"/>
+        </mxCell>
+
+        <!-- RIGHT COLUMN USE CASES (Teacher & Admin) -->
+        <mxCell id="uc_create_room" value="Create Presentation Room&lt;br/&gt;(In-Person / Video)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="110" width="270" height="62" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_slots_att" value="Manage Slots &amp;amp; Attendance" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="205" width="270" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_grade" value="Review &amp;amp; Grade Submissions" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="298" width="270" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_run_counsel" value="Run Counseling Session" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="391" width="270" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_users" value="Manage Users &amp;amp; Courses" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="535" width="270" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_catalog" value="Manage Room Catalog" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="630" width="270" height="58" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc_reports" value="View Reports &amp;amp; Settings" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=1.5;fontFamily=Helvetica;fontSize=12;fontColor=#000000;shadow=0;" vertex="1" parent="1">
+          <mxGeometry x="920" y="725" width="270" height="58" as="geometry"/>
+        </mxCell>
+
+        <!-- ASSOCIATIONS (Student) -->
+        <mxCell id="l_s1" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_browse">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_s2" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_qr">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_s3" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_waitlist">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_s4" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_upload">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_s5" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_marks">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_s6" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_book_counsel">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_s7" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_student" target="uc_cancel">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ASSOCIATIONS (Teacher) -->
+        <mxCell id="l_t1" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_teacher" target="uc_create_room">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_t2" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_teacher" target="uc_slots_att">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_t3" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_teacher" target="uc_grade">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_t4" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_teacher" target="uc_run_counsel">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ASSOCIATIONS (Admin) -->
+        <mxCell id="l_a1" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_admin" target="uc_users">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_a2" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_admin" target="uc_catalog">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="l_a3" style="endArrow=none;strokeColor=#000000;strokeWidth=1.5;" edge="1" parent="1" source="act_admin" target="uc_reports">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

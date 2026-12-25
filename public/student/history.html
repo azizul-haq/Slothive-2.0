@@ -10,16 +10,50 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2/tabler-icons.min.css">
 <link rel="stylesheet" href="../css/base.css">
+<style>
+@media print {
+  #app-sidebar,
+  #app-topbar,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+  #page-content {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-card {
+    border: 1px solid #D4D4D8 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  body.print-midterm-only #card-final,
+  body.print-midterm-only #card-other {
+    display: none !important;
+  }
+  body.print-final-only #card-midterm,
+  body.print-final-only #card-other {
+    display: none !important;
+  }
+  body.print-midterm-only #results-grid,
+  body.print-final-only #results-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
 </head>
 <body class="flex">
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 min-w-0 p-6 space-y-6"></main>
+    <main id="page-content" class="flex-1 min-w-0 p-6 max-w-7xl w-full mx-auto"></main>
   </div>
 
-  <!-- Read-Only View Submission Modal -->
-  <div id="view-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4">
+  <!-- Read-Only View Submission / Rubric Modal -->
+  <div id="view-modal" class="fixed inset-0 bg-[#1E293B]/40 z-50 hidden flex items-center justify-center p-4 no-print">
     <div class="bg-s1 border border-bord rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
       <div class="flex items-center justify-between px-6 py-4 border-b border-bord bg-s2/40">
         <div class="flex items-center gap-3">
@@ -27,11 +61,11 @@
             <i class="ti ti-file-text text-xl"></i>
           </div>
           <div>
-            <h3 class="font-semibold text-tx">Submission Details</h3>
-            <p id="view-modal-subtitle" class="text-xs text-tx3">Read-only presentation submission record</p>
+            <h3 class="font-semibold text-tx">Submission &amp; Marks Breakdown</h3>
+            <p id="view-modal-subtitle" class="text-xs text-tx3">Read-only presentation record</p>
           </div>
         </div>
-        <button id="close-view-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+        <button id="close-view-modal-btn" class="btn btn-sm btn-secondary" aria-label="Close modal"><i class="ti ti-x text-lg"></i></button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-5 text-sm">
@@ -51,7 +85,7 @@
 import { guard } from '../shared/auth-guard.js';
 import { mountSidebar } from '../shared/sidebar.js';
 import { mountTopbar } from '../shared/topbar.js';
-import { api, escapeHtml, appendTermParams } from '../shared/api.js';
+import { api, escapeHtml } from '../shared/api.js';
 import { showToast } from '../shared/toast.js';
 import { openTokenModal } from '../shared/modals.js';
 
@@ -60,35 +94,10 @@ if (user) {
   mountSidebar('student');
   await mountTopbar(user, { title: 'History' });
   const content = document.getElementById('page-content');
-
-  content.innerHTML = `
-    <!-- Top Filter & Search Bar -->
-    <div class="card p-4 space-y-3 min-w-0">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h2 class="text-base font-semibold text-[#09090B] flex items-center gap-2">
-            <i class="ti ti-history text-accent2"></i> Presentation History
-          </h2>
-          <p class="text-xs text-tx3">Ended presentations, completed bookings, and past-deadline submissions (read-only).</p>
-        </div>
-        <div class="relative w-full sm:w-72 min-w-0">
-          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-tx3">
-            <i class="ti ti-search"></i>
-          </span>
-          <input type="text" id="history-search" placeholder="Search course, teacher, topic..."
-                 aria-label="Search presentation history"
-                 class="w-full bg-s2 border border-bord rounded-lg pl-9 pr-3 py-1.5 text-xs text-tx focus:outline-none focus:border-accent2">
-        </div>
-      </div>
-    </div>
-
-    <!-- History Table -->
-    <div id="history-table" class="bg-white rounded-xl border border-[#D4D4D8] overflow-x-auto w-full min-w-0">
-      <p class="text-center text-[#52525B] py-10">Loading presentation history...</p>
-    </div>
-  `;
+  const esc = escapeHtml;
 
   const COPY_ICON = `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>`;
+  const ORACLE_MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 
   const SUB_BADGES = {
     'Submitted': 'badge-ok',
@@ -97,6 +106,41 @@ if (user) {
     'Draft': 'badge-neutral',
     'Late': 'badge-warn',
   };
+
+  function parseAnyDate(val) {
+    if (val === null || val === undefined || val === '') return null;
+    if (val instanceof Date) return isNaN(val.getTime()) ? null : new Date(val.getTime());
+    const s = String(val).trim();
+    if (!s) return null;
+
+    const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+
+    const oracle = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})(?:\s.*)?$/);
+    if (oracle) {
+      const mo = ORACLE_MONTHS[oracle[2].toLowerCase()];
+      if (mo != null) {
+        let yr = Number(oracle[3]);
+        if (yr >= 0 && yr <= 99) yr += 2000;
+        return new Date(yr, mo, Number(oracle[1]));
+      }
+    }
+
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function formatHumanDate(val) {
+    const d = parseAnyDate(val);
+    if (!d) return '—';
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function formatShortDate(val) {
+    const d = parseAnyDate(val);
+    if (!d) return '—';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
 
   function formatSlotTime(val) {
     if (val === null || val === undefined || val === '') return '—';
@@ -134,18 +178,53 @@ if (user) {
     return s;
   }
 
-  function formatDate(val) {
-    if (val === null || val === undefined || val === '') return '—';
-    if (val instanceof Date) return isNaN(val.getTime()) ? '—' : val.toISOString().slice(0, 10);
-    const s = String(val).trim();
-    if (!s) return '—';
-    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-    const d = new Date(s);
-    return isNaN(d.getTime()) ? '—' : d.toISOString().slice(0, 10);
+  function fmtNumber(n) {
+    if (!Number.isFinite(n)) return '0';
+    return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+  }
+
+  function extractMarks(b) {
+    if (!b) return { isGraded: false, score: null, total: null };
+    if (String(b.marksStatus || b.marks_status || '').toLowerCase() === 'unpublished') {
+      return { isGraded: false, score: null, total: null };
+    }
+    const raw = b.marks ?? b.marksObtained ?? b.score ?? b.totalScore ?? b.submissionMarks;
+    if (raw === null || raw === undefined || raw === '') {
+      return { isGraded: false, score: null, total: null };
+    }
+    const score = Number(raw);
+    if (!Number.isFinite(score)) return { isGraded: false, score: null, total: null };
+
+    const totalRaw = b.totalMarks ?? b.total_marks ?? b.maxMarks ?? b.maximumMarks ?? b.marksTotal;
+    const totalNum = totalRaw !== null && totalRaw !== undefined && totalRaw !== '' ? Number(totalRaw) : null;
+    const total = totalNum !== null && Number.isFinite(totalNum) && totalNum > 0 ? totalNum : null;
+    return { isGraded: true, score, total };
+  }
+
+  function examBucket(b) {
+    const raw = String(b.examType || b.exam_type || '').trim().toLowerCase();
+    if (raw === 'mid' || raw === 'midterm' || raw.includes('mid')) return 'midterm';
+    if (raw === 'final' || raw.includes('final')) return 'final';
+    return 'other';
+  }
+
+  function examLabel(val) {
+    const raw = String(val || '').trim().toLowerCase();
+    if (!raw) return '—';
+    if (raw === 'mid' || raw === 'midterm') return 'Midterm';
+    if (raw === 'final') return 'Final';
+    return String(val);
+  }
+
+  function semesterSortKey(sem) {
+    const m = String(sem || '').match(/(spring|summer|fall|autumn|winter)\s*(\d{4})/i);
+    if (!m) return 0;
+    const termOrder = { spring: 1, summer: 2, fall: 3, autumn: 3, winter: 4 };
+    return Number(m[2]) * 10 + (termOrder[m[1].toLowerCase()] || 0);
   }
 
   function pill(text, variant) {
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap border ${variant}">${escapeHtml(text)}</span>`;
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap border ${variant}">${esc(text)}</span>`;
   }
 
   const STATUS_STYLES = {
@@ -200,206 +279,462 @@ if (user) {
     return pill('Not Submitted', SUBMISSION_STYLES['not submitted']);
   }
 
-  function marksInfo(b) {
-    const raw = b.marks ?? b.marksObtained ?? b.score ?? b.totalScore ?? b.submissionMarks;
-    const totalRaw = b.totalMarks ?? b.maxMarks ?? b.maximumMarks ?? b.marksTotal;
-    const total = totalRaw === null || totalRaw === undefined ? 20 : Number(totalRaw);
-    const safeTotal = Number.isFinite(total) && total > 0 ? total : 20;
-    if (raw === null || raw === undefined || raw === '') return '—';
-    const n = Number(raw);
-    if (!Number.isFinite(n)) return '—';
-    return `${n} / ${safeTotal}`;
+  function cleanupPrintClasses() {
+    document.body.classList.remove('print-midterm-only', 'print-final-only');
   }
 
-  function showErrorCard(wrap, err, retry) {
-    if (!wrap) return;
-    wrap.innerHTML = `
-      <div class="p-4 sm:p-6">
-        <div class="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-5 text-center">
-          <p class="text-sm font-semibold text-[#991B1B]">Unable to load presentation history.</p>
-          <p class="mt-1 text-xs text-[#991B1B]/80 break-words">${escapeHtml((err && err.message) || 'Something went wrong while loading.')}</p>
-          <button type="button" data-retry class="mt-4 inline-flex items-center justify-center h-8 px-3 text-xs font-medium text-[#09090B] bg-white border border-[#D4D4D8] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5]">Retry</button>
-        </div>
-      </div>
-    `;
-    const btn = wrap.querySelector('[data-retry]');
-    if (btn) {
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        btn.textContent = 'Retrying...';
-        try {
-          await retry();
-        } finally {
-          btn.disabled = false;
-          btn.textContent = 'Retry';
-        }
-      });
-    }
+  function printSection(modeClass = '') {
+    cleanupPrintClasses();
+    if (modeClass) document.body.classList.add(modeClass);
+    const onAfter = () => {
+      cleanupPrintClasses();
+      window.removeEventListener('afterprint', onAfter);
+    };
+    window.addEventListener('afterprint', onAfter);
+    setTimeout(cleanupPrintClasses, 1000);
+    if (typeof window.print === 'function') window.print();
   }
 
-  const { profile } = await api.get('/profile/me').catch(() => ({ profile: {} }));
-  const studentInfo = { fullName: profile.fullName, studentCode: profile.studentCode };
-
+  let profile = {};
+  let studentInfo = {};
   let allHistory = [];
+  let activeTab = 'results'; // 'results' | 'history'
+  let selectedSemester = '';
+  let searchQuery = '';
+  let semestersInitialized = false;
 
-  async function loadHistory() {
-    const wrap = document.getElementById('history-table');
-    try {
-      const { bookings } = await api.get(appendTermParams('/bookings/mine?scope=history'));
-      allHistory = Array.isArray(bookings) ? bookings : [];
-      renderTable();
-    } catch (err) {
-      showErrorCard(wrap, err, loadHistory);
-    }
+  content.innerHTML = `
+    <!-- Clean Top Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-[#E4E4E7] no-print">
+      <div class="flex items-center gap-5">
+        <button id="tab-results" type="button" class="pb-2 text-xs font-medium border-b-2 text-[#09090B] border-[#09090B] whitespace-nowrap">Results</button>
+        <button id="tab-history" type="button" class="pb-2 text-xs font-medium border-b-2 text-[#71717A] border-transparent hover:text-[#09090B] whitespace-nowrap">Booking History</button>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <select id="result-semester-filter" aria-label="Semester" class="h-9 px-2.5 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md cursor-pointer focus:outline-none focus:border-[#18181B]">
+          <option value="">All Semesters</option>
+        </select>
+        <button id="print-report-btn" type="button" class="btn btn-sm btn-secondary">Print Report</button>
+      </div>
+    </div>
+
+    <div id="history-body">
+      <p class="py-12 text-center text-sm text-[#4B5563]">Loading presentation results...</p>
+    </div>
+  `;
+
+  function syncToolbar() {
+    const resBtn = document.getElementById('tab-results');
+    const histBtn = document.getElementById('tab-history');
+    const printBtn = document.getElementById('print-report-btn');
+
+    const activeCls = 'pb-2 text-xs font-medium border-b-2 text-[#09090B] border-[#09090B] whitespace-nowrap';
+    const inactiveCls = 'pb-2 text-xs font-medium border-b-2 text-[#71717A] border-transparent hover:text-[#09090B] whitespace-nowrap';
+
+    if (resBtn) resBtn.className = activeTab === 'results' ? activeCls : inactiveCls;
+    if (histBtn) histBtn.className = activeTab === 'history' ? activeCls : inactiveCls;
+    if (printBtn) printBtn.classList.toggle('hidden', activeTab !== 'results');
   }
 
-  function renderTable() {
-    const wrap = document.getElementById('history-table');
-    if (!wrap) return;
+  function populateSemesterFilter() {
+    const sel = document.getElementById('result-semester-filter');
+    if (!sel) return;
 
-    try {
-      const q = (document.getElementById('history-search')?.value || '').toLowerCase().trim();
+    const distinct = [...new Set(allHistory.map((b) => String(b.semester || '').trim()).filter(Boolean))]
+      .sort((a, b) => semesterSortKey(b) - semesterSortKey(a) || b.localeCompare(a));
 
-      const filtered = allHistory.filter((b) => {
-        if (!q) return true;
-        const haystack = [
-          b.courseName,
-          b.courseCode,
-          b.teacherName,
-          b.topic,
-          b.token,
-          b.roomNumber,
-          b.date,
-          b.startTime,
-          b.endTime,
-          b.type,
-        ].map((v) => String(v ?? '')).join(' ').toLowerCase();
-        return haystack.includes(q);
-      });
+    if (!semestersInitialized) {
+      selectedSemester = distinct.length > 0 ? distinct[0] : '';
+      semestersInitialized = true;
+    } else if (selectedSemester && !distinct.includes(selectedSemester)) {
+      selectedSemester = distinct.length > 0 ? distinct[0] : '';
+    }
 
-      if (filtered.length === 0) {
-        wrap.innerHTML = `
-          <div class="px-4 py-12 text-center">
-            <p class="text-sm font-medium text-[#09090B]">${q ? 'No results found' : 'No presentation history yet'}</p>
-            <p class="mt-1 text-xs text-[#52525B]">${q ? 'Try a different course, teacher, topic, token, or room.' : 'Ended or completed presentations will appear here.'}</p>
-          </div>
-        `;
-        return;
+    sel.innerHTML = `<option value="">All Semesters</option>` +
+      distinct.map((sem) => `<option value="${esc(sem)}"${sem === selectedSemester ? ' selected' : ''}>${esc(sem)}</option>`).join('');
+  }
+
+  function renderResultCard(cardId, title, rows, emptyMessage, printModeClass) {
+    let gradedCount = 0;
+    let pendingCount = 0;
+    let scoreSum = 0;
+    const totalsSeen = new Set();
+
+    const bodyRows = rows.map((b) => {
+      const m = extractMarks(b);
+      if (m.isGraded) {
+        gradedCount++;
+        scoreSum += m.score;
+        if (m.total !== null) totalsSeen.add(m.total);
+      } else {
+        pendingCount++;
       }
 
-      wrap.innerHTML = `
-        <table class="w-full min-w-[900px] text-[13px]">
-          <thead>
-            <tr class="bg-[#FAFAFA] border-b border-[#D4D4D8]">
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">SL</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Token</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Course</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Room &amp; Schedule</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Topic</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Status</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Marks</th>
-              <th class="bg-[#FAFAFA] border-b border-[#D4D4D8] px-4 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#52525B] whitespace-nowrap">Actions</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[#E4E4E7]">
-            ${filtered.map((b, idx) => {
-              const isGroup = String(b.type || '').toLowerCase() === 'group';
-              const typeLabel = isGroup ? 'Group' : 'Individual';
-              const hasSubmission = b.submissionId || b.submissionStatus === 'Submitted';
-              const isVideo = String(b.presentationMode || '').toUpperCase() === 'VIDEO_ONLY' || (b.videoUrl && !b.roomNumber);
-              const roomLabel = isVideo ? 'Video Only' : (b.roomNumber ? `Room ${b.roomNumber}` : '—');
-              const date = formatDate(b.date || b.sessionDate || b.session_date);
-              const start = formatSlotTime(b.startTime || b.start_time);
-              const end = formatSlotTime(b.endTime || b.end_time);
-              const schedule = `${date} · ${start} – ${end}`;
-              const topic = b.topic || '—';
-              const courseCode = b.courseCode || '—';
-              const teacherName = b.teacherName || '—';
+      const courseCode = b.courseCode || b.course_code || '—';
+      const courseTitle = b.courseName || b.courseTitle || b.course_title || 'Presentation';
+      const subParts = [b.topic, formatShortDate(b.date || b.sessionDate || b.session_date)].filter((v) => v && v !== '—');
+      const showDetails = m.isGraded || b.submissionId || b.submissionStatus === 'Submitted';
 
-              return `
-                <tr class="hover:bg-[#F4F4F5]/60 transition">
-                  <td class="px-4 py-3.5 align-middle text-center whitespace-nowrap w-12 font-mono text-xs text-[#71717A]">${String(idx + 1).padStart(2, '0')}</td>
-                  <td class="px-4 py-3.5 align-middle whitespace-nowrap text-[13px]">
-                    <div class="flex items-center gap-1.5 min-w-0">
-                      <span class="font-mono font-semibold text-[#09090B] whitespace-nowrap">#${escapeHtml(b.token || '—')}</span>
-                      <button type="button" data-copy-token="${escapeHtml(b.token || '')}" class="p-0.5 -m-0.5 text-[#71717A] hover:text-[#09090B] rounded-md hover:bg-[#F4F4F5] shrink-0" title="Copy token" aria-label="Copy token">${COPY_ICON}</button>
-                    </div>
-                  </td>
-                  <td class="px-4 py-3.5 align-middle min-w-[180px] text-[13px]">
-                    <div class="font-semibold text-[#09090B] break-words">${escapeHtml(b.courseName || '—')}</div>
-                    <div class="mt-1 text-[11px] text-[#52525B] break-words">${escapeHtml(courseCode)} · ${escapeHtml(teacherName)}</div>
-                  </td>
-                  <td class="px-4 py-3.5 align-middle whitespace-nowrap text-[13px]">
-                    <div class="font-semibold text-[#09090B]">${roomLabel}</div>
-                    <div class="mt-1 text-[11px] text-[#52525B] whitespace-nowrap">${schedule}</div>
-                  </td>
-                  <td class="px-4 py-3.5 align-middle text-[13px]">
-                    <div class="max-w-[200px] truncate font-medium text-[#09090B]" title="${escapeHtml(topic)}">${escapeHtml(topic)}</div>
-                    <div class="mt-1 text-[11px] text-[#52525B] capitalize">${typeLabel}</div>
-                  </td>
-                  <td class="px-4 py-3.5 align-middle text-[13px]">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      ${statusPill(b)}
-                      ${submissionPill(b)}
-                    </div>
-                  </td>
-                  <td class="px-4 py-3.5 align-middle whitespace-nowrap text-[13px]">
-                    <div class="font-mono tabular-nums font-semibold text-[#09090B]">${marksInfo(b)}</div>
-                  </td>
-                  <td class="px-4 py-3.5 align-middle text-right text-[13px]">
-                    <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-                      <button type="button" data-pass="${escapeHtml(String(b.id))}" class="inline-flex items-center h-8 px-3 text-xs font-medium text-[#09090B] bg-white border border-[#D4D4D8] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Pass</button>
-                      ${hasSubmission ? `<button type="button" data-view="${escapeHtml(String(b.id))}" class="inline-flex items-center h-8 px-3 text-xs font-medium text-[#09090B] bg-white border border-[#D4D4D8] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">View</button>` : ''}
-                    </div>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
+      const marksCell = m.isGraded
+        ? `<span class="tabular-nums font-semibold text-[#09090B]">${esc(fmtNumber(m.score))}${m.total !== null ? ` / ${esc(fmtNumber(m.total))}` : ''}</span>`
+        : `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80 whitespace-nowrap">Pending</span>`;
+
+      const detailsCell = showDetails
+        ? `<button type="button" data-rubric="${esc(String(b.id))}" class="btn btn-sm btn-info no-print">Breakdown</button>`
+        : `<span class="text-[#71717A]">—</span>`;
+
+      return `
+        <tr>
+          <td class="px-3 py-2.5 whitespace-nowrap font-medium text-[#18181B]">${esc(courseCode)}</td>
+          <td class="px-3 py-2.5 min-w-0">
+            <div class="font-medium text-[#09090B] break-words">${esc(courseTitle)}</div>
+            ${subParts.length ? `<div class="text-xs text-[#4B5563] break-words mt-0.5">${esc(subParts.join(' · '))}</div>` : ''}
+          </td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">${marksCell}</td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">${detailsCell}</td>
+        </tr>
       `;
+    }).join('');
 
-      wrap.querySelectorAll('[data-copy-token]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(btn.dataset.copyToken);
-              showToast('Token copied.', 'ok');
-            } else {
-              showToast('Copy failed.', 'danger');
-            }
-          } catch {
+    let avgText = '—';
+    if (gradedCount > 0) {
+      const avg = fmtNumber(scoreSum / gradedCount);
+      if (totalsSeen.size === 1) {
+        avgText = `${avg} / ${fmtNumber([...totalsSeen][0])}`;
+      } else {
+        avgText = avg;
+      }
+    }
+
+    return `
+      <section id="${esc(cardId)}" class="bg-white border border-[#E4E4E7] rounded-xl overflow-hidden min-w-0 print-card">
+        <div class="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-[15px] font-semibold text-[#09090B] truncate">${esc(title)}</h2>
+            <span class="text-xs text-[#4B5563] tabular-nums shrink-0">(${rows.length})</span>
+          </div>
+          ${printModeClass
+            ? `<button type="button" data-print-section="${esc(printModeClass)}" class="btn btn-sm btn-secondary no-print shrink-0">Print</button>`
+            : ''}
+        </div>
+
+        <div class="overflow-x-auto">
+          ${rows.length === 0
+            ? `<p class="px-5 py-8 text-center text-xs text-[#4B5563]">${esc(emptyMessage)}</p>`
+            : `<table class="w-full">
+                <thead>
+                  <tr>
+                    <th class="px-3 py-2.5">Course Code</th>
+                    <th class="px-3 py-2.5">Course Title</th>
+                    <th class="px-3 py-2.5 text-right">Marks</th>
+                    <th class="px-3 py-2.5 text-right no-print">Details</th>
+                  </tr>
+                </thead>
+                <tbody>${bodyRows}</tbody>
+              </table>`}
+        </div>
+
+        <div class="px-5 py-3 bg-[#FAFAFA] border-t border-[#E4E4E7] flex flex-wrap items-center justify-between gap-2 text-[13px] font-medium text-[#18181B] tabular-nums">
+          <span>Courses: ${rows.length} · Graded: ${gradedCount} · Pending: ${pendingCount}</span>
+          <span>Average: ${esc(avgText)}</span>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderResultsTab() {
+    const body = document.getElementById('history-body');
+    if (!body) return;
+
+    const semesterRows = selectedSemester
+      ? allHistory.filter((b) => String(b.semester || '').trim() === selectedSemester)
+      : allHistory;
+
+    const midtermRows = semesterRows.filter((b) => examBucket(b) === 'midterm');
+    const finalRows = semesterRows.filter((b) => examBucket(b) === 'final');
+    const otherRows = semesterRows.filter((b) => examBucket(b) === 'other');
+
+    const hasPendingMarks = semesterRows.some((b) => !extractMarks(b).isGraded);
+
+    const dept = profile.department || user.department || '';
+    const stuCode = profile.studentCode || user.studentCode || '';
+    const stuName = profile.fullName || user.fullName || '';
+    const batch = profile.batch || user.batch || '';
+
+    const metaItems = [
+      stuCode ? `<span><span class="text-[#4B5563]">Student ID:</span> <span class="font-medium text-[#09090B] tabular-nums">${esc(stuCode)}</span></span>` : '',
+      stuName ? `<span><span class="text-[#4B5563]">Name:</span> <span class="font-medium text-[#09090B]">${esc(stuName)}</span></span>` : '',
+      batch ? `<span><span class="text-[#4B5563]">Batch:</span> <span class="font-medium text-[#09090B] tabular-nums">${esc(batch)}</span></span>` : '',
+      dept ? `<span><span class="text-[#4B5563]">Department:</span> <span class="font-medium text-[#09090B]">${esc(dept)}</span></span>` : '',
+    ].filter(Boolean);
+
+    body.innerHTML = `
+      <!-- Zone 1: Academic Header Card -->
+      <div class="bg-white border border-[#E4E4E7] rounded-xl overflow-hidden mb-5 print-card">
+        <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-[18px] font-semibold text-[#09090B]">Presentation Results</h2>
+            ${dept ? `<p class="text-xs text-[#4B5563] mt-0.5">Department of ${esc(dept)}</p>` : ''}
+          </div>
+          <div class="text-[13px] font-medium text-[#3F3F46]">
+            ${selectedSemester ? `Semester: ${esc(selectedSemester)}` : 'All Semesters'}
+          </div>
+        </div>
+
+        ${metaItems.length ? `
+          <div class="px-5 py-2.5 bg-[#FAFAFA] border-t border-[#E4E4E7] flex flex-wrap items-center gap-x-6 gap-y-1 text-[13px] text-[#3F3F46]">
+            ${metaItems.join('')}
+          </div>
+        ` : ''}
+
+        ${hasPendingMarks ? `
+          <div class="px-5 py-2.5 bg-amber-50/70 border-t border-amber-200/80 text-[13px] text-amber-900">
+            Marks shown as Pending have not been published by your course teacher yet.
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Zone 2: Side-by-Side Midterm & Final Cards -->
+      <div id="results-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+        ${renderResultCard('card-midterm', 'Midterm Presentations', midtermRows, 'No midterm presentations recorded for this semester.', 'print-midterm-only')}
+        ${renderResultCard('card-final', 'Final Presentations', finalRows, 'No final presentations recorded for this semester.', 'print-final-only')}
+      </div>
+
+      ${otherRows.length > 0 ? `
+        <div class="mt-5">
+          ${renderResultCard('card-other', 'Other Presentations', otherRows, 'No other presentations recorded.', '')}
+        </div>
+      ` : ''}
+    `;
+
+    body.querySelectorAll('[data-print-section]').forEach((btn) => {
+      btn.addEventListener('click', () => printSection(btn.dataset.printSection));
+    });
+
+    body.querySelectorAll('[data-rubric]').forEach((btn) => {
+      btn.addEventListener('click', () => openViewModal(btn.dataset.rubric));
+    });
+  }
+
+  function renderBookingHistoryTab() {
+    const body = document.getElementById('history-body');
+    if (!body) return;
+
+    const semesterRows = selectedSemester
+      ? allHistory.filter((b) => String(b.semester || '').trim() === selectedSemester)
+      : allHistory;
+
+    const q = searchQuery.toLowerCase().trim();
+    const filtered = semesterRows.filter((b) => {
+      if (!q) return true;
+      const haystack = [
+        b.courseName,
+        b.courseCode,
+        b.teacherName,
+        b.topic,
+        b.token,
+        b.roomNumber,
+        b.semester,
+        b.examType,
+      ].map((v) => String(v ?? '')).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+
+    body.innerHTML = `
+      <div class="bg-white border border-[#E4E4E7] rounded-xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[#E4E4E7] flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-[#4B5563]">Past presentations, completed bookings, and closed submissions.</p>
+          <input id="history-search" type="text" value="${esc(searchQuery)}" placeholder="Search course, token, or teacher..."
+            class="h-9 w-full sm:w-64 bg-white border border-[#D4D4D8] rounded-md px-3 text-xs text-[#09090B] placeholder-[#71717A] focus:outline-none focus:border-[#18181B]" />
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div class="px-5 py-12 text-center">
+            <p class="text-sm font-medium text-[#09090B]">${q ? 'No matching bookings found' : 'No presentation history yet'}</p>
+            <p class="text-xs text-[#4B5563] mt-1">${q ? 'Try a different course, token, or teacher.' : 'Ended or completed presentations will appear here.'}</p>
+          </div>
+        ` : `
+          <div class="overflow-x-auto">
+            <table class="min-w-[920px]">
+              <thead>
+                <tr>
+                  <th class="text-center">SL</th>
+                  <th>Token</th>
+                  <th>Course</th>
+                  <th>Room &amp; Schedule</th>
+                  <th>Exam / Semester</th>
+                  <th>Status</th>
+                  <th class="text-right">Marks</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map((b, idx) => {
+                  const hasSubmission = b.submissionId || b.submissionStatus === 'Submitted';
+                  const isVideo = String(b.presentationMode || '').toUpperCase() === 'VIDEO_ONLY' || (b.videoUrl && !b.roomNumber);
+                  const roomLabel = isVideo ? 'Video Only' : (b.roomNumber ? `Room ${b.roomNumber}` : '—');
+                  const date = formatHumanDate(b.date || b.sessionDate || b.session_date);
+                  const start = formatSlotTime(b.startTime || b.start_time);
+                  const end = formatSlotTime(b.endTime || b.end_time);
+                  const schedule = start !== '—' && end !== '—' ? `${date} · ${start} – ${end}` : date;
+                  const m = extractMarks(b);
+                  const marksStr = m.isGraded
+                    ? `${fmtNumber(m.score)}${m.total !== null ? ` / ${fmtNumber(m.total)}` : ''}`
+                    : '—';
+
+                  return `
+                    <tr>
+                      <td class="text-center font-mono text-xs text-[#4B5563]">${String(idx + 1).padStart(2, '0')}</td>
+                      <td class="whitespace-nowrap">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-mono font-semibold text-[#09090B]">#${esc(b.token || '—')}</span>
+                          <button type="button" data-copy-token="${esc(b.token || '')}" class="p-1 text-[#4B5563] hover:text-[#09090B] rounded hover:bg-[#F4F4F5]" title="Copy token" aria-label="Copy token">${COPY_ICON}</button>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="font-semibold text-[#09090B]">${esc(b.courseName || '—')}</div>
+                        <div class="text-xs text-[#4B5563] mt-0.5">${esc([b.courseCode, b.teacherName].filter(Boolean).join(' · ') || '—')}</div>
+                      </td>
+                      <td class="whitespace-nowrap">
+                        <div class="font-medium text-[#09090B]">${esc(roomLabel)}</div>
+                        <div class="text-xs text-[#4B5563] tabular-nums mt-0.5">${esc(schedule)}</div>
+                      </td>
+                      <td class="whitespace-nowrap">
+                        <div class="text-xs font-medium text-[#09090B]">${esc(examLabel(b.examType || b.exam_type))}</div>
+                        <div class="text-xs text-[#4B5563] mt-0.5">${esc(b.semester || '—')}</div>
+                      </td>
+                      <td>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          ${statusPill(b)}
+                          ${submissionPill(b)}
+                        </div>
+                      </td>
+                      <td class="text-right whitespace-nowrap font-semibold tabular-nums text-[#09090B]">${esc(marksStr)}</td>
+                      <td class="text-right whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                          <button type="button" data-pass="${esc(String(b.id))}" class="btn btn-sm btn-info">Pass</button>
+                          ${hasSubmission ? `<button type="button" data-view="${esc(String(b.id))}" class="btn btn-sm btn-info">View</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+
+    const searchInput = document.getElementById('history-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderBookingHistoryTab();
+      });
+    }
+
+    body.querySelectorAll('[data-copy-token]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(btn.dataset.copyToken);
+            showToast('Token copied.', 'ok');
+          } else {
             showToast('Copy failed.', 'danger');
           }
-        });
+        } catch {
+          showToast('Copy failed.', 'danger');
+        }
       });
+    });
 
-      wrap.querySelectorAll('[data-pass]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const booking = allHistory.find((b) => String(b.id) === btn.dataset.pass);
-          if (booking) openTokenModal(booking, studentInfo);
-        });
+    body.querySelectorAll('[data-pass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const booking = allHistory.find((b) => String(b.id) === btn.dataset.pass);
+        if (booking) openTokenModal(booking, studentInfo);
       });
+    });
 
-      wrap.querySelectorAll('[data-view]').forEach((btn) => {
-        btn.addEventListener('click', () => openViewModal(btn.dataset.view));
-      });
-    } catch (err) {
-      showErrorCard(wrap, err, () => renderTable());
+    body.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => openViewModal(btn.dataset.view));
+    });
+  }
+
+  function renderCurrentTab() {
+    syncToolbar();
+    if (activeTab === 'results') {
+      renderResultsTab();
+    } else {
+      renderBookingHistoryTab();
     }
   }
 
-  document.getElementById('history-search').addEventListener('input', renderTable);
-  window.addEventListener('slothive:term-change', loadHistory);
+  function showErrorCard(err) {
+    const body = document.getElementById('history-body');
+    if (!body) return;
+    body.innerHTML = `
+      <div class="bg-white border border-[#FECACA] rounded-xl p-6 text-center">
+        <p class="text-sm font-semibold text-[#09090B]">Unable to load presentation history</p>
+        <p class="mt-1 text-xs text-[#4B5563]">${esc((err && err.message) || 'Something went wrong while loading.')}</p>
+        <button id="history-retry-btn" type="button" class="mt-4 btn btn-sm btn-primary">Retry</button>
+      </div>
+    `;
+    document.getElementById('history-retry-btn')?.addEventListener('click', loadHistory);
+  }
 
-  // Read-only View Modal
+  async function loadHistory() {
+    const body = document.getElementById('history-body');
+    if (body) {
+      body.innerHTML = `<p class="py-12 text-center text-sm text-[#4B5563]">Loading presentation results...</p>`;
+    }
+
+    try {
+      const [profileRes, bookingsRes, presRes] = await Promise.all([
+        api.get('/profile/me').catch(() => ({ profile: {} })),
+        api.get('/bookings/mine?scope=history'),
+        api.get('/api/student/presentations').catch(() => ({ presentations: [] })),
+      ]);
+
+      profile = (profileRes && profileRes.profile) || {};
+      studentInfo = { fullName: profile.fullName || user.fullName, studentCode: profile.studentCode || user.studentCode };
+
+      const presMap = new Map();
+      for (const p of (presRes && presRes.presentations) || []) {
+        presMap.set(String(p.bookingId), p);
+      }
+
+      const rawBookings = Array.isArray(bookingsRes && bookingsRes.bookings) ? bookingsRes.bookings : [];
+      allHistory = rawBookings.map((b) => {
+        const p = presMap.get(String(b.id));
+        if (!p) return b;
+        return {
+          ...b,
+          marks: b.marks ?? p.marks,
+          totalMarks: b.totalMarks ?? p.totalMarks,
+          marksStatus: b.marksStatus ?? p.marksStatus,
+        };
+      });
+
+      populateSemesterFilter();
+      renderCurrentTab();
+    } catch (err) {
+      showErrorCard(err);
+    }
+  }
+
+  // Read-only View & Rubric Modal
   const viewModal = document.getElementById('view-modal');
   document.getElementById('close-view-modal-btn').onclick = () => viewModal.classList.add('hidden');
   document.getElementById('view-close-btn').onclick = () => viewModal.classList.add('hidden');
 
   async function openViewModal(bookingId) {
     try {
-      const data = await api.get(`/submissions/booking/${bookingId}`);
+      const [data, evalRes] = await Promise.all([
+        api.get(`/submissions/booking/${bookingId}`),
+        api.get(`/submissions/booking/${bookingId}/rubric-evaluation`).catch(() => null),
+      ]);
       const b = data.booking;
       const s = data.submission;
       const st = data.status;
@@ -409,12 +744,12 @@ if (user) {
       const isGroup = b.type === 'group';
       document.getElementById('view-booking-info').innerHTML = `
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-          <div><span class="text-tx3 block">Room & Date:</span><span class="text-tx font-medium">Room ${escapeHtml(b.roomNumber)} · ${escapeHtml(b.date || b.sessionDate || b.session_date || '—')}</span></div>
-          <div><span class="text-tx3 block">Teacher:</span><span class="text-tx font-medium">${escapeHtml(b.teacherName)}</span></div>
-          <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium">${escapeHtml(b.startTime)}-${escapeHtml(b.endTime)}</span></div>
-          <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${escapeHtml(b.topic)}</span></div>
-          <div><span class="text-tx3 block">Type:</span><span class="text-tx font-medium capitalize">${escapeHtml(b.type)}</span></div>
-          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGES[st.submissionStatus] || 'badge-neutral'}">${escapeHtml(st.submissionStatus)}</span></div>
+          <div><span class="text-tx3 block">Room &amp; Date:</span><span class="text-tx font-medium">${b.roomNumber ? `Room ${esc(b.roomNumber)}` : 'Video Only'} · ${esc(formatShortDate(b.date || b.sessionDate || b.session_date))}</span></div>
+          <div><span class="text-tx3 block">Teacher:</span><span class="text-tx font-medium">${esc(b.teacherName)}</span></div>
+          <div><span class="text-tx3 block">Time:</span><span class="text-tx font-medium tabular-nums">${esc(formatSlotTime(b.startTime))} – ${esc(formatSlotTime(b.endTime))}</span></div>
+          <div><span class="text-tx3 block">Topic:</span><span class="text-tx font-medium">${esc(b.topic)}</span></div>
+          <div><span class="text-tx3 block">Type:</span><span class="text-tx font-medium capitalize">${esc(b.type)}</span></div>
+          <div><span class="text-tx3 block">Submission Status:</span><span class="badge ${SUB_BADGES[st.submissionStatus] || 'badge-neutral'}">${esc(st.submissionStatus)}</span></div>
         </div>
       `;
 
@@ -425,13 +760,13 @@ if (user) {
           <div class="font-medium text-tx mb-1.5 flex items-center gap-1.5"><i class="ti ti-users text-accent2"></i> Group Members</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
-              <span class="text-tx font-medium">${escapeHtml(b.leaderName)}</span>
-              <span class="tabular-nums text-tx3">${escapeHtml(b.leaderStudentCode)} (Leader)</span>
+              <span class="text-tx font-medium">${esc(b.leaderName)}</span>
+              <span class="tabular-nums text-tx3">${esc(b.leaderStudentCode)} (Leader)</span>
             </div>
-            ${b.groupMembers.map((m) => `
+            ${(b.groupMembers || []).map((m) => `
               <div class="flex items-center justify-between p-1.5 bg-s2 rounded border border-bord/50">
-                <span class="text-tx font-medium">${escapeHtml(m.name)}</span>
-                <span class="tabular-nums text-tx3">${escapeHtml(m.code)}</span>
+                <span class="text-tx font-medium">${esc(m.name)}</span>
+                <span class="tabular-nums text-tx3">${esc(m.code)}</span>
               </div>
             `).join('')}
           </div>
@@ -442,53 +777,87 @@ if (user) {
       }
 
       const matDiv = document.getElementById('view-materials');
-      if (!s) {
-        matDiv.innerHTML = `<p class="text-center text-tx3 py-6">No materials submitted.</p>`;
-      } else {
-        matDiv.innerHTML = `
-          <div>
-            <h4 class="font-medium text-tx text-xs mb-2 flex items-center gap-1.5"><i class="ti ti-files text-accent2"></i> Submitted Files (${(s.files || []).length})</h4>
-            ${(s.files && s.files.length > 0) ? `
-              <div class="space-y-1.5">
-                ${s.files.map((f) => `
-                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
-                    <div class="flex items-center gap-2 truncate">
-                      <i class="ti ti-file-text text-accent2 text-base shrink-0"></i>
-                      <span class="text-tx font-medium truncate">${escapeHtml(f.name)}</span>
-                      <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
-                    </div>
-                    <a href="/api/submissions/files/${f.fileId}/download" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" download>
-                      <i class="ti ti-download"></i> Download
-                    </a>
-                  </div>
-                `).join('')}
-              </div>
-            ` : '<p class="text-xs text-tx3">No files uploaded.</p>'}
-          </div>
+      matDiv.innerHTML = '';
 
-          ${s.videoLink ? `
-            <div>
-              <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video</h4>
-              <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
-                <span class="text-accent2 truncate max-w-[400px]">${escapeHtml(s.videoLink)}</span>
-                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">
-                  <i class="ti ti-external-link"></i> Open Link
-                </a>
-              </div>
+      if (evalRes && evalRes.isPublished) {
+        const evalDiv = document.createElement('div');
+        evalDiv.className = 'p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] space-y-3';
+        evalDiv.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <i class="ti ti-certificate text-[#166534] text-lg"></i>
+              <span class="font-semibold text-[#09090B]">Marks Breakdown (Published)</span>
             </div>
-          ` : ''}
-
-          ${s.notes ? `
-            <div>
-              <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-notes text-accent2"></i> Student Notes</h4>
-              <div class="p-3 rounded-lg bg-s2 border border-bord text-xs text-tx2 whitespace-pre-wrap">${escapeHtml(s.notes)}</div>
+            <span class="badge badge-ok text-xs tabular-nums font-bold">${esc(String(evalRes.totalScore))} / ${esc(String((evalRes.rubric && evalRes.rubric.totalMarks) || 100))} Marks</span>
+          </div>
+          ${evalRes.evaluation && evalRes.evaluation.length > 0 ? `
+            <div class="divide-y divide-[#BBF7D0]/60 text-xs">
+              ${evalRes.evaluation.map((c) => `
+                <div class="py-2 flex items-start justify-between gap-3">
+                  <div class="font-medium text-[#09090B]">${esc(c.title)}</div>
+                  <span class="tabular-nums font-semibold text-[#166534] shrink-0">${c.awardedScore !== null ? esc(String(c.awardedScore)) : '—'} / ${esc(String(c.maxScore))}</span>
+                </div>
+              `).join('')}
             </div>
           ` : ''}
         `;
+        matDiv.appendChild(evalDiv);
+      }
+
+      if (!s) {
+        const emptyMsg = document.createElement('p');
+        emptyMsg.className = 'text-center text-tx3 py-4 text-xs';
+        emptyMsg.textContent = 'No materials submitted.';
+        matDiv.appendChild(emptyMsg);
+      } else {
+        const filesDiv = document.createElement('div');
+        filesDiv.innerHTML = `
+          <h4 class="font-medium text-tx text-xs mb-2 flex items-center gap-1.5"><i class="ti ti-files text-accent2"></i> Submitted Files (${(s.files || []).length})</h4>
+          ${(s.files && s.files.length > 0) ? `
+            <div class="space-y-1.5">
+              ${s.files.map((f) => `
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
+                  <div class="flex items-center gap-2 truncate">
+                    <i class="ti ti-file-text text-accent2 text-base shrink-0"></i>
+                    <span class="text-tx font-medium truncate">${esc(f.name)}</span>
+                    <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                  </div>
+                  <a href="/api/submissions/files/${f.fileId}/download" class="btn btn-primary btn-sm shrink-0" download>
+                    <i class="ti ti-download"></i> Download
+                  </a>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<p class="text-xs text-tx3">No files uploaded.</p>'}
+        `;
+        matDiv.appendChild(filesDiv);
+
+        if (s.videoLink) {
+          const videoDiv = document.createElement('div');
+          videoDiv.innerHTML = `
+            <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video</h4>
+            <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
+              <span class="text-accent2 truncate max-w-[400px]">${esc(s.videoLink)}</span>
+              <a href="${esc(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm shrink-0">
+                <i class="ti ti-external-link"></i> Open Link
+              </a>
+            </div>
+          `;
+          matDiv.appendChild(videoDiv);
+        }
+
+        if (s.notes) {
+          const notesDiv = document.createElement('div');
+          notesDiv.innerHTML = `
+            <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-notes text-accent2"></i> Student Notes</h4>
+            <div class="p-3 rounded-lg bg-s2 border border-bord text-xs text-tx2 whitespace-pre-wrap">${esc(s.notes)}</div>
+          `;
+          matDiv.appendChild(notesDiv);
+        }
       }
 
       document.getElementById('view-timestamps').textContent = s
- ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
+        ? `Submitted: ${s.submittedAt || 'N/A'}${s.updatedAt ? ` · Updated: ${s.updatedAt}` : ''}`
         : '';
 
       viewModal.classList.remove('hidden');
@@ -497,12 +866,22 @@ if (user) {
     }
   }
 
-  loadHistory();
+  document.getElementById('tab-results').addEventListener('click', () => {
+    activeTab = 'results';
+    renderCurrentTab();
+  });
+  document.getElementById('tab-history').addEventListener('click', () => {
+    activeTab = 'history';
+    renderCurrentTab();
+  });
+  document.getElementById('result-semester-filter').addEventListener('change', (e) => {
+    selectedSemester = e.target.value;
+    renderCurrentTab();
+  });
+  document.getElementById('print-report-btn').addEventListener('click', () => printSection(''));
+
+  await loadHistory();
 }
 </script>
 </body>
 </html>
-
-
-
-

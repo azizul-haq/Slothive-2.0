@@ -15,33 +15,22 @@
   <div class="flex-1 flex flex-col min-h-screen">
     <div id="topbar-slot"></div>
     <main class="flex-1 p-6 max-w-5xl w-full mx-auto">
-      <h1 class="text-xl font-semibold text-[#09090B]">Timeline</h1>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-3 border-b border-[#E4E4E7]">
-        <div class="inline-flex items-center gap-1">
+      <div class="flex items-center justify-between gap-4 mb-3">
+        <div class="inline-flex items-center gap-0.5 rounded-md border border-[#E4E4E7] bg-white p-0.5">
           <button id="toggle-upcoming" type="button" class="inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal bg-[#18181B] text-white">Upcoming</button>
           <button id="toggle-past" type="button" class="inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal text-[#52525B] hover:text-[#09090B]">Past</button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" class="type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-[#18181B] text-white border-[#18181B]" data-type="all">All</button>
-          <button type="button" class="type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]" data-type="presentation">Presentations</button>
-          <button type="button" class="type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]" data-type="submission_deadline">Deadlines</button>
-          <button type="button" class="type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]" data-type="counselling">Counselling</button>
-          <button type="button" class="type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]" data-type="follow_up">Follow-ups</button>
-          <button type="button" class="type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]" data-type="marks_published">Marks</button>
-        </div>
+        <select id="timeframe-filter" aria-label="Timeframe" class="h-9 px-3 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md focus:outline-none focus:border-[#18181B] cursor-pointer shrink-0"></select>
+      </div>
 
-        <div class="flex flex-col items-end gap-2">
-          <button id="date-filter-toggle" type="button" class="inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal border border-[#E4E4E7] bg-white text-[#52525B] hover:bg-[#F4F4F5]">Date filter</button>
-          <div id="date-filter-row" class="hidden items-center gap-2">
-            <span class="text-xs text-[#52525B]">From</span>
-            <input type="date" id="filter-from" class="border border-[#E4E4E7] bg-white text-xs text-[#09090B] rounded-md px-2 py-1.5" />
-            <span class="text-xs text-[#52525B]">To</span>
-            <input type="date" id="filter-to" class="border border-[#E4E4E7] bg-white text-xs text-[#09090B] rounded-md px-2 py-1.5" />
-            <button id="clear-dates-btn" type="button" class="inline-flex items-center justify-center px-2 py-1.5 min-h-[32px] text-xs font-medium text-[#52525B] hover:text-[#09090B] underline whitespace-nowrap leading-normal">Clear</button>
-          </div>
-        </div>
+      <div class="flex items-center gap-5 border-b border-[#E4E4E7] overflow-x-auto mb-5">
+        <button type="button" class="type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#09090B] border-[#09090B]" data-type="all">All</button>
+        <button type="button" class="type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#71717A] border-transparent hover:text-[#09090B]" data-type="presentation">Presentations</button>
+        <button type="button" class="type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#71717A] border-transparent hover:text-[#09090B]" data-type="submission_deadline">Deadlines</button>
+        <button type="button" class="type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#71717A] border-transparent hover:text-[#09090B]" data-type="counselling">Counseling</button>
+        <button type="button" class="type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#71717A] border-transparent hover:text-[#09090B]" data-type="follow_up">Follow-ups</button>
+        <button type="button" class="type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#71717A] border-transparent hover:text-[#09090B]" data-type="marks_published">Marks</button>
       </div>
 
       <div id="timeline-stream" class="space-y-6">
@@ -60,11 +49,26 @@ let currentUser = null;
 let allEvents = [];
 let currentFilterScope = 'upcoming'; // 'upcoming' | 'past'
 let currentTypeFilter = 'all';
+let currentTimeframe = 'all';
+
+const TIMEFRAME_OPTIONS = {
+  upcoming: [
+    { value: 'all', label: 'Any time' },
+    { value: 'today', label: 'Today' },
+    { value: 'next_7', label: 'Next 7 days' },
+    { value: 'next_30', label: 'Next 30 days' },
+  ],
+  past: [
+    { value: 'all', label: 'Any time' },
+    { value: 'last_7', label: 'Last 7 days' },
+    { value: 'last_30', label: 'Last 30 days' },
+  ],
+};
 
 const TYPE_LABELS = {
   presentation: 'Presentation',
   submission_deadline: 'Deadline',
-  counselling: 'Counselling',
+  counselling: 'Counseling',
   marks_published: 'Marks',
   follow_up: 'Follow-up',
 };
@@ -75,6 +79,12 @@ function parseTimelineDate(value) {
   if (value == null) return null;
   const s = String(value).trim();
   if (!s) return null;
+
+  const dateOnly = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    const parsed = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
 
   const d = new Date(s);
   if (!isNaN(d.getTime())) return d;
@@ -97,6 +107,45 @@ function parseTimelineDate(value) {
   }
 
   return null;
+}
+
+function startOfDay(value) {
+  const d = value instanceof Date ? new Date(value) : new Date(value);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function addDays(value, amount) {
+  const d = value instanceof Date ? new Date(value) : new Date(value);
+  d.setDate(d.getDate() + amount);
+  return d;
+}
+
+function syncTimeframeSelect() {
+  const sel = document.getElementById('timeframe-filter');
+  if (!sel) return;
+  const opts = TIMEFRAME_OPTIONS[currentFilterScope] || TIMEFRAME_OPTIONS.upcoming;
+  if (!opts.some((o) => o.value === currentTimeframe)) {
+    currentTimeframe = 'all';
+  }
+  sel.innerHTML = opts
+    .map((o) => `<option value="${escapeHtml(o.value)}"${o.value === currentTimeframe ? ' selected' : ''}>${escapeHtml(o.label)}</option>`)
+    .join('');
+}
+
+function matchesTimeframe(e) {
+  if (currentTimeframe === 'all') return true;
+  const d = parseTimelineDate(e.date || e.datetime);
+  if (!d) return false;
+  const eventDay = startOfDay(d);
+  const today = startOfDay(new Date());
+
+  if (currentTimeframe === 'today') return eventDay.getTime() === today.getTime();
+  if (currentTimeframe === 'next_7') return eventDay >= today && eventDay <= addDays(today, 7);
+  if (currentTimeframe === 'next_30') return eventDay >= today && eventDay <= addDays(today, 30);
+  if (currentTimeframe === 'last_7') return eventDay >= addDays(today, -7) && eventDay <= today;
+  if (currentTimeframe === 'last_30') return eventDay >= addDays(today, -30) && eventDay <= today;
+  return true;
 }
 
 function formatTime(timeVal) {
@@ -149,25 +198,50 @@ function dateKey(e) {
   return String(raw).slice(0, 10);
 }
 
+function eventTimestamp(e) {
+  const d = parseTimelineDate(e.datetime) || parseTimelineDate(e.date);
+  return d ? d.getTime() : 0;
+}
+
 function formatDayLabel(dateStr) {
   const d = parseTimelineDate(dateStr);
   if (!d) return String(dateStr);
   return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function dayCountdown(dayKeyStr) {
+const COMPLETED_STATUSES = new Set(['submitted', 'completed', 'graded', 'published', 'reviewed', 'confirmed']);
+const CANCELLED_STATUSES = new Set(['cancelled', 'declined']);
+
+function normalizeStatus(status) {
+  return String(status == null ? 'pending' : status).replace(/_/g, ' ').trim().toLowerCase();
+}
+
+function groupHasOverdue(dayEvents) {
+  return dayEvents.some((e) => {
+    const status = normalizeStatus(e.status);
+    if (['overdue', 'missed', 'no_show'].includes(status)) return true;
+    if (CANCELLED_STATUSES.has(status)) return false;
+    if (e.type === 'submission_deadline') return !COMPLETED_STATUSES.has(status);
+    if (e.type === 'follow_up') return ['overdue', 'missed', 'no_show'].includes(status);
+    return false;
+  });
+}
+
+function dayCountdown(dayKeyStr, dayEvents = []) {
   const d = parseTimelineDate(dayKeyStr);
   if (!d) return { text: '', cls: 'text-[#71717A]' };
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const target = new Date(d);
-  target.setHours(0, 0, 0, 0);
+  const today = startOfDay(new Date());
+  const target = startOfDay(d);
   const diffDays = Math.round((target - today) / 86400000);
 
   if (diffDays === 0) return { text: 'Today', cls: 'text-emerald-700' };
   if (diffDays === 1) return { text: 'Tomorrow', cls: 'text-[#52525B]' };
-  if (diffDays < 0) return { text: 'Overdue', cls: 'text-rose-700' };
+  if (diffDays < 0) {
+    if (groupHasOverdue(dayEvents)) return { text: 'Overdue', cls: 'text-rose-700' };
+    const days = Math.abs(diffDays);
+    return { text: days === 1 ? 'Yesterday' : `${days} days ago`, cls: 'text-[#71717A]' };
+  }
   if (diffDays <= 7) return { text: `In ${diffDays} day${diffDays > 1 ? 's' : ''}`, cls: 'text-[#71717A]' };
   return { text: `In ${diffDays} days`, cls: 'text-[#71717A]' };
 }
@@ -186,37 +260,32 @@ function statusInfo(status) {
 
 function formatEventTitle(e) {
   const raw = String(e.title || '').trim();
-  const type = TYPE_LABELS[e.type] || 'Event';
   const body = raw.replace(/^\s*(?:Submission\s+Deadline|Presentation|Marks\s+Published|Counselling|Follow-up\s+Due)\s*:\s*/i, '').trim();
 
   if (e.type === 'submission_deadline') {
     const parts = body.split(/\s+[—–-]\s+/);
     const cleaned = parts.length > 1 && /\d/.test(parts[0]) && parts[0].length <= 32 ? parts.slice(1).join(' — ') : body;
-    return `${escapeHtml(cleaned)} <span class="text-[#71717A]">— Deadline</span>`;
+    return cleaned;
   }
 
   if (e.type === 'marks_published') {
     const name = e.details && e.details.courseName;
     const score = e.details && e.details.marks != null ? `${Number(e.details.marks)}/100` : '';
     const label = name ? String(name) : body.replace(/\s*\([^)]*\)\s*$/, '').trim();
-    return `${escapeHtml(label)}${score ? ` <span class="text-[#71717A]">· ${escapeHtml(score)}</span>` : ''} <span class="text-[#71717A]">— Marks</span>`;
+    return `${label}${score ? ` · ${score}` : ''}`;
   }
 
   if (e.type === 'presentation') {
     const parts = body.split(/\s+[—–-]\s+/);
     const cleaned = parts.length > 1 && /\d/.test(parts[0]) && parts[0].length <= 32 ? parts.slice(1).join(' — ') : body;
-    return `${escapeHtml(cleaned)} <span class="text-[#71717A]">— Presentation</span>`;
+    return cleaned;
   }
 
-  if (e.type === 'follow_up') {
-    return `${escapeHtml(body)} <span class="text-[#71717A]">— Follow-up</span>`;
-  }
+  return body;
+}
 
-  if (e.type === 'counselling') {
-    return `${escapeHtml(body)} <span class="text-[#71717A]">— Counselling</span>`;
-  }
-
-  return `${escapeHtml(body)} <span class="text-[#71717A]">— ${escapeHtml(type)}</span>`;
+function eventLabel(e) {
+  return TYPE_LABELS[e.type] || 'Event';
 }
 
 function eventMeta(e) {
@@ -242,59 +311,61 @@ function eventMeta(e) {
 function renderEventItem(e) {
   const info = statusInfo(e.status);
   const timeText = eventTimeText(e);
+  const topic = formatEventTitle(e);
+  const label = eventLabel(e);
 
   return `
-    <div class="px-4 py-3 flex items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors min-w-0">
-      <div class="w-28 shrink-0 text-xs font-medium text-[#52525B] tabular-nums whitespace-nowrap">${escapeHtml(timeText || '—')}</div>
+    <div class="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#FAFAFA] transition-colors min-w-0">
+      <div class="w-32 shrink-0 text-xs font-medium text-[#52525B] tabular-nums whitespace-nowrap">${escapeHtml(timeText || '—')}</div>
       <div class="flex-1 min-w-0">
-        <div class="text-sm font-medium text-[#09090B] leading-snug min-w-0">${formatEventTitle(e)}</div>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="min-w-0 truncate text-[14px] font-semibold text-[#09090B] leading-snug" title="${escapeHtml(topic)}">${escapeHtml(topic)}</span>
+          <span class="shrink-0 px-1.5 py-0.5 text-[11px] font-medium rounded bg-[#F4F4F5] text-[#52525B] whitespace-nowrap">${escapeHtml(label)}</span>
+        </div>
         <div class="text-xs text-[#71717A] mt-0.5 truncate min-w-0">${eventMeta(e)}</div>
       </div>
-      <div class="flex items-center gap-4 shrink-0">
+      <div class="flex items-center gap-3.5 shrink-0">
         <div class="inline-flex items-center gap-1.5 min-w-0">
           <span class="w-1.5 h-1.5 rounded-full ${info.dot} shrink-0"></span>
           <span class="text-xs text-[#52525B] whitespace-nowrap">${escapeHtml(info.label)}</span>
         </div>
-        ${e.link_url ? `<a href="${escapeHtml(e.link_url)}" class="inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md hover:bg-[#F4F4F5] whitespace-nowrap leading-normal">View</a>` : ''}
+        ${(e.type === 'marks_published' ? '/student/history.html' : e.link_url) ? `<a href="${escapeHtml(e.type === 'marks_published' ? '/student/history.html' : e.link_url)}" class="btn btn-sm btn-info whitespace-nowrap">View</a>` : ''}
       </div>
     </div>`;
 }
 
 function setTypeFilter(type) {
   currentTypeFilter = type;
-  document.querySelectorAll('.type-chip').forEach((chip) => {
-    const active = chip.getAttribute('data-type') === type;
-    chip.className = active
-      ? 'type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-[#18181B] text-white border-[#18181B]'
-      : 'type-chip inline-flex items-center justify-center px-2.5 py-1.5 min-h-[32px] text-xs font-medium rounded-md border whitespace-nowrap leading-normal bg-white text-[#52525B] border-[#E4E4E7] hover:bg-[#F4F4F5]';
+  document.querySelectorAll('.type-tab').forEach((tab) => {
+    const active = tab.getAttribute('data-type') === type;
+    tab.className = active
+      ? 'type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#09090B] border-[#09090B]'
+      : 'type-tab shrink-0 whitespace-nowrap pb-2.5 text-xs font-medium border-b-2 transition-colors text-[#71717A] border-transparent hover:text-[#09090B]';
   });
 }
 
-function syncDateFilterUI() {
-  const from = document.getElementById('filter-from').value;
-  const to = document.getElementById('filter-to').value;
-  const row = document.getElementById('date-filter-row');
-  const toggle = document.getElementById('date-filter-toggle');
-  const active = Boolean(from || to);
-
-  if (active) {
-    row.classList.remove('hidden');
-    row.classList.add('flex');
-    toggle.classList.remove('text-[#52525B]');
-    toggle.classList.add('text-[#09090B]');
-  } else {
-    row.classList.add('hidden');
-    row.classList.remove('flex');
-    toggle.classList.add('text-[#52525B]');
-    toggle.classList.remove('text-[#09090B]');
-  }
-}
-
-function renderEmpty() {
+function renderEmpty(hasScopeOrTypeEvents = false) {
   const container = document.getElementById('timeline-stream');
-  const fromVal = document.getElementById('filter-from').value;
-  const toVal = document.getElementById('filter-to').value;
-  const filtersActive = currentTypeFilter !== 'all' || Boolean(fromVal || toVal);
+  const timeframeActive = currentTimeframe !== 'all';
+  const filtersActive = currentTypeFilter !== 'all' || timeframeActive;
+
+  if (timeframeActive && hasScopeOrTypeEvents) {
+    container.innerHTML = `
+      <div class="bg-white border border-[#E4E4E7] rounded-xl p-10 text-center">
+        <h3 class="text-sm font-semibold text-[#09090B]">No events in this timeframe.</h3>
+        <p class="text-xs text-[#71717A] mt-1">Try expanding your timeframe to see scheduled events.</p>
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+          <button id="show-all-timeframe-btn" type="button" class="btn btn-sm btn-secondary">Show all</button>
+        </div>
+      </div>`;
+
+    document.getElementById('show-all-timeframe-btn')?.addEventListener('click', () => {
+      currentTimeframe = 'all';
+      syncTimeframeSelect();
+      renderStream();
+    });
+    return;
+  }
 
   const title = currentFilterScope === 'upcoming' ? 'No upcoming events' : 'No past events found';
   const message = filtersActive
@@ -310,7 +381,7 @@ function renderEmpty() {
       <h3 class="text-sm font-semibold text-[#09090B]">${title}</h3>
       <p class="text-xs text-[#71717A] mt-1">${message}</p>
       <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
-        ${filtersActive ? `<button id="clear-filters-btn" type="button" class="${buttonClass}">Clear filters</button>` : ''}
+        ${filtersActive ? `<button id="clear-filters-btn" type="button" class="btn btn-sm btn-secondary whitespace-nowrap">Show all</button>` : ''}
         ${currentFilterScope === 'upcoming'
           ? `<button id="switch-to-past-btn" type="button" class="${buttonClass}">View Past &amp; Concluded</button>`
           : `<button id="switch-to-upcoming-btn" type="button" class="${buttonClass}">View Upcoming</button>`}
@@ -319,11 +390,10 @@ function renderEmpty() {
 
   if (filtersActive) {
     document.getElementById('clear-filters-btn')?.addEventListener('click', () => {
-      document.getElementById('filter-from').value = '';
-      document.getElementById('filter-to').value = '';
+      currentTimeframe = 'all';
+      syncTimeframeSelect();
       setTypeFilter('all');
-      syncDateFilterUI();
-      render();
+      renderStream();
     });
   }
 
@@ -368,32 +438,27 @@ function renderStream() {
   if (!container) return;
 
   const now = Date.now();
-  const fromVal = document.getElementById('filter-from').value;
-  const toVal = document.getElementById('filter-to').value;
 
-  let filtered = allEvents.filter((e) => {
+  const scopeAndTypeFiltered = allEvents.filter((e) => {
     const t = parseTimelineDate(e.datetime);
     const eTime = t ? t.getTime() : new Date(e.datetime || 0).getTime();
     if (currentFilterScope === 'upcoming' && eTime < now) return false;
     if (currentFilterScope === 'past' && eTime >= now) return false;
-
     if (currentTypeFilter !== 'all' && e.type !== currentTypeFilter) return false;
-
-    if (fromVal && dateKey(e) < fromVal) return false;
-    if (toVal && dateKey(e) > toVal) return false;
-
     return true;
   });
 
+  const filtered = scopeAndTypeFiltered.filter(matchesTimeframe);
+
   if (filtered.length === 0) {
-    renderEmpty();
+    renderEmpty(scopeAndTypeFiltered.length > 0);
     return;
   }
 
   if (currentFilterScope === 'upcoming') {
-    filtered.sort((a, b) => (parseTimelineDate(a.datetime) ?? new Date(a.datetime)).getTime() - (parseTimelineDate(b.datetime) ?? new Date(b.datetime)).getTime());
+    filtered.sort((a, b) => eventTimestamp(a) - eventTimestamp(b));
   } else {
-    filtered.sort((a, b) => (parseTimelineDate(b.datetime) ?? new Date(b.datetime)).getTime() - (parseTimelineDate(a.datetime) ?? new Date(a.datetime)).getTime());
+    filtered.sort((a, b) => eventTimestamp(b) - eventTimestamp(a));
   }
 
   const grouped = new Map();
@@ -405,7 +470,7 @@ function renderStream() {
 
   let html = '';
   for (const [dayKeyStr, dayEvents] of grouped.entries()) {
-    const countdown = dayCountdown(dayKeyStr);
+    const countdown = dayCountdown(dayKeyStr, dayEvents);
     html += `
       <div>
         <div class="text-xs font-semibold text-[#52525B] mb-2 mt-5">
@@ -430,7 +495,7 @@ function showError(message) {
     <div class="bg-white border border-[#FECACA] rounded-xl p-5">
       <p class="text-sm font-semibold text-[#09090B]">Unable to load timeline</p>
       <p class="text-xs text-[#52525B] mt-1">${escapeHtml(message)}</p>
-      <button id="retry-btn" type="button" class="inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] mt-3 text-xs font-medium text-[#18181B] bg-white border border-[#D4D4D8] rounded-md hover:bg-[#F4F4F5] whitespace-nowrap leading-normal">Retry</button>
+      <button id="retry-btn" type="button" class="inline-flex items-center justify-center btn btn-sm btn-primary text-xs font-medium mt-3 whitespace-nowrap">Retry</button>
     </div>`;
 
   document.getElementById('retry-btn')?.addEventListener('click', loadTimeline);
@@ -452,11 +517,16 @@ async function loadTimeline() {
 }
 
 function bindEvents() {
+  syncTimeframeSelect();
+
   const btnUpcoming = document.getElementById('toggle-upcoming');
   const btnPast = document.getElementById('toggle-past');
+  const timeframeSelect = document.getElementById('timeframe-filter');
 
   btnUpcoming.addEventListener('click', () => {
     currentFilterScope = 'upcoming';
+    currentTimeframe = 'all';
+    syncTimeframeSelect();
     btnUpcoming.className = 'inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal bg-[#18181B] text-white';
     btnPast.className = 'inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal text-[#52525B] hover:text-[#09090B]';
     renderStream();
@@ -464,52 +534,23 @@ function bindEvents() {
 
   btnPast.addEventListener('click', () => {
     currentFilterScope = 'past';
+    currentTimeframe = 'all';
+    syncTimeframeSelect();
     btnPast.className = 'inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal bg-[#18181B] text-white';
     btnUpcoming.className = 'inline-flex items-center justify-center px-3 py-1.5 min-h-[32px] text-xs font-medium rounded-md whitespace-nowrap leading-normal text-[#52525B] hover:text-[#09090B]';
     renderStream();
   });
 
-  document.querySelectorAll('.type-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      setTypeFilter(chip.getAttribute('data-type'));
+  timeframeSelect.addEventListener('change', () => {
+    currentTimeframe = timeframeSelect.value || 'all';
+    renderStream();
+  });
+
+  document.querySelectorAll('.type-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      setTypeFilter(tab.getAttribute('data-type'));
       renderStream();
     });
-  });
-
-  document.getElementById('filter-from').addEventListener('change', () => {
-    syncDateFilterUI();
-    renderStream();
-  });
-  document.getElementById('filter-to').addEventListener('change', () => {
-    syncDateFilterUI();
-    renderStream();
-  });
-
-  document.getElementById('clear-dates-btn').addEventListener('click', () => {
-    document.getElementById('filter-from').value = '';
-    document.getElementById('filter-to').value = '';
-    syncDateFilterUI();
-    renderStream();
-  });
-
-  document.getElementById('date-filter-toggle').addEventListener('click', () => {
-    const row = document.getElementById('date-filter-row');
-    const from = document.getElementById('filter-from').value;
-    const to = document.getElementById('filter-to').value;
-
-    if (row.classList.contains('hidden')) {
-      row.classList.remove('hidden');
-      row.classList.add('flex');
-      if (!from && !to && document.getElementById('filter-from').focus) document.getElementById('filter-from').focus();
-    } else if (from || to) {
-      document.getElementById('filter-from').value = '';
-      document.getElementById('filter-to').value = '';
-      syncDateFilterUI();
-      renderStream();
-    } else {
-      row.classList.add('hidden');
-      row.classList.remove('flex');
-    }
   });
 
   window.addEventListener('slothive:term-change', loadTimeline);

@@ -31,7 +31,7 @@
             <p id="m-subtitle" class="text-xs text-tx3">Read-only student presentation submission</p>
           </div>
         </div>
-        <button id="close-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+        <button id="close-modal-btn" class="btn btn-sm btn-secondary"><i class="ti ti-x text-lg"></i></button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-5 text-sm">
@@ -44,9 +44,9 @@
       <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-between">
         <span id="m-timestamps" class="text-xs text-tx3"></span>
         <div class="flex items-center gap-2">
-          <button id="m-btn-revision" class="btn btn-secondary text-xs hidden text-amber-400 hover:text-amber-300"><i class="ti ti-rotate-clockwise-2"></i> Request Revision</button>
-          <button id="m-btn-complete" class="btn btn-secondary text-xs hidden text-emerald-400 hover:text-emerald-300"><i class="ti ti-circle-check"></i> Mark Completed</button>
-          <button id="close-modal-footer-btn" class="btn btn-secondary text-xs">Close</button>
+          <button id="m-btn-revision" class="btn btn-warning hidden"><i class="ti ti-rotate-clockwise-2"></i> Request Revision</button>
+          <button id="m-btn-complete" class="btn btn-success hidden"><i class="ti ti-circle-check"></i> Mark Completed</button>
+          <button id="close-modal-footer-btn" class="btn btn-secondary">Close</button>
         </div>
       </div>
     </div>
@@ -59,7 +59,7 @@
         <h3 class="font-semibold text-tx text-base flex items-center gap-2">
           <i class="ti ti-calendar-time text-accent2"></i> Update Course Deadline
         </h3>
-        <button id="close-deadline-modal-btn" class="text-tx3 hover:text-tx"><i class="ti ti-x"></i></button>
+        <button id="close-deadline-modal-btn" class="btn btn-sm btn-secondary"><i class="ti ti-x"></i></button>
       </div>
       <p class="text-xs text-tx3">Updates the submission deadline for all active rooms in this course.</p>
       <div>
@@ -67,8 +67,8 @@
         <input type="datetime-local" id="new-deadline-input" class="w-full bg-s2 border border-bord rounded-lg p-2.5 text-tx text-sm focus:outline-none focus:border-accent2">
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button id="cancel-deadline-btn" class="btn btn-secondary text-xs">Cancel</button>
-        <button id="save-deadline-btn" class="btn btn-primary text-xs">Update Deadline</button>
+        <button id="cancel-deadline-btn" class="btn btn-secondary">Cancel</button>
+        <button id="save-deadline-btn" class="btn btn-primary">Update Deadline</button>
       </div>
     </div>
   </div>
@@ -82,24 +82,24 @@
             <i class="ti ti-layout-list text-xl"></i>
           </div>
           <div>
-            <h3 class="font-semibold text-tx">Manage Course Rubric</h3>
-            <p id="rubric-subtitle" class="text-xs text-tx3">Define assessment criteria and maximum marks</p>
+            <h3 class="font-semibold text-tx">Manage Mark Distribution</h3>
+            <p id="rubric-subtitle" class="text-xs text-tx3">Define distribution criteria and maximum marks</p>
           </div>
         </div>
-        <button id="close-rubric-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+        <button id="close-rubric-modal-btn" class="btn btn-sm btn-secondary"><i class="ti ti-x text-lg"></i></button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-4 text-sm">
         <div>
-          <label class="block text-xs font-medium text-tx mb-1">Rubric Title</label>
+          <label class="block text-xs font-medium text-tx mb-1">Distribution Title</label>
           <input type="text" id="rubric-title-input" placeholder="e.g. Final Presentation Assessment"
                  class="w-full bg-s2 border border-bord rounded-lg p-2.5 text-tx text-xs focus:outline-none focus:border-accent2">
         </div>
 
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-tx uppercase tracking-wider">Criteria Breakdown</span>
-            <button id="add-criterion-btn" type="button" class="btn btn-secondary text-xs py-1 px-2.5">
+            <span class="text-xs font-semibold text-tx uppercase tracking-wider">Distribution Criteria</span>
+            <button id="add-criterion-btn" type="button" class="btn btn-secondary">
               <i class="ti ti-plus"></i> Add Criterion
             </button>
           </div>
@@ -113,8 +113,8 @@
       </div>
 
       <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-end gap-2">
-        <button id="cancel-rubric-btn" class="btn btn-secondary text-xs">Cancel</button>
-        <button id="save-rubric-btn" class="btn btn-primary text-xs">Save Rubric</button>
+        <button id="cancel-rubric-btn" class="btn btn-secondary">Cancel</button>
+        <button id="save-rubric-btn" class="btn btn-success">Save Distribution</button>
       </div>
     </div>
   </div>
@@ -129,10 +129,10 @@
           </div>
           <div>
             <h3 class="font-semibold text-tx">Grade Presentation</h3>
-            <p id="grade-subtitle" class="text-xs text-tx3">Evaluate submission against course rubric</p>
+            <p id="grade-subtitle" class="text-xs text-tx3">Evaluate submission against mark distribution</p>
           </div>
         </div>
-        <button id="close-grade-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+        <button id="close-grade-modal-btn" class="btn btn-sm btn-secondary"><i class="ti ti-x text-lg"></i></button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-4 text-sm" id="grade-modal-body">
@@ -145,9 +145,9 @@
           <span id="grade-total-display" class="text-tx font-bold text-sm">0 / 0</span>
         </div>
         <div class="flex items-center gap-2">
-          <button id="cancel-grade-btn" class="btn btn-secondary text-xs">Cancel</button>
-          <button id="save-draft-marks-btn" class="btn btn-secondary text-xs">Save Draft</button>
-          <button id="publish-marks-btn" class="btn btn-primary text-xs">Publish Marks</button>
+          <button id="cancel-grade-btn" class="btn btn-secondary">Cancel</button>
+          <button id="save-draft-marks-btn" class="btn btn-warning">Save Draft</button>
+          <button id="publish-marks-btn" class="btn btn-primary">Publish Marks</button>
         </div>
       </div>
     </div>
@@ -175,7 +175,7 @@ if (user) {
     <!-- Top Bar with Back & Course Info -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <a href="bookings.html" class="btn btn-secondary text-xs p-2.5 rounded-xl"><i class="ti ti-arrow-left text-base"></i></a>
+        <a href="bookings.html" class="btn btn-sm btn-secondary"><i class="ti ti-arrow-left text-base"></i></a>
         <div>
           <div class="flex items-center gap-2">
             <h1 id="course-title" class="text-xl font-bold text-tx">Loading Course...</h1>
@@ -185,13 +185,13 @@ if (user) {
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <button id="manage-rubric-btn" class="btn btn-secondary text-xs">
-          <i class="ti ti-layout-list"></i> Manage Rubric
+        <button id="manage-rubric-btn" class="btn btn-secondary">
+          <i class="ti ti-layout-list"></i> Mark Distribution
         </button>
-        <button id="edit-deadline-btn" class="btn btn-secondary text-xs">
+        <button id="edit-deadline-btn" class="btn btn-primary">
           <i class="ti ti-calendar-time"></i> Set Deadline
         </button>
-        <button id="download-excel-btn" class="btn btn-primary text-xs flex items-center gap-1.5-accent/20">
+        <button id="download-excel-btn" class="btn btn-primary flex items-center gap-1.5">
           <i class="ti ti-file-spreadsheet text-base"></i> Download Excel (.xlsx)
         </button>
       </div>
@@ -384,10 +384,10 @@ if (user) {
                   </td>
                   <td class="py-3 pr-4 text-right">
                     <div class="flex items-center justify-end gap-1.5">
-                      <button data-view-booking="${i.bookingId}" class="btn btn-secondary text-xs py-1 px-2.5">
+                      <button data-view-booking="${i.bookingId}" class="btn btn-sm btn-info">
                         <i class="ti ti-eye"></i> View
                       </button>
-                      <button data-grade-booking="${i.bookingId}" class="btn btn-primary text-xs py-1 px-2.5">
+                      <button data-grade-booking="${i.bookingId}" class="btn btn-sm btn-primary">
                         <i class="ti ti-checklist"></i> Grade
                       </button>
                     </div>
@@ -404,11 +404,11 @@ if (user) {
       document.getElementById('pagination').innerHTML = `
         <span>Showing ${(p.page - 1) * p.limit + 1}-${Math.min(p.page * p.limit, p.totalCount)} of ${p.totalCount} presentations</span>
         <div class="flex items-center gap-2">
-          <button id="prev-page" class="btn btn-secondary text-xs py-1 px-2.5" ${p.page <= 1 ? 'disabled' : ''}>
+          <button id="prev-page" class="btn btn-sm btn-secondary" ${p.page <= 1 ? 'disabled' : ''}>
             <i class="ti ti-chevron-left"></i> Previous
           </button>
           <span class="font-medium text-tx">Page ${p.page} of ${p.totalPages}</span>
-          <button id="next-page" class="btn btn-secondary text-xs py-1 px-2.5" ${p.page >= p.totalPages ? 'disabled' : ''}>
+          <button id="next-page" class="btn btn-sm btn-secondary" ${p.page >= p.totalPages ? 'disabled' : ''}>
             Next <i class="ti ti-chevron-right"></i>
           </button>
         </div>
@@ -533,7 +533,7 @@ if (user) {
                       <span class="text-tx font-medium truncate">${escapeHtml(f.name)}</span>
                       <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
                     </div>
-                    <a href="/api/submissions/files/${encodeURIComponent(f.fileId)}/download" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" download>
+                    <a href="/api/submissions/files/${encodeURIComponent(f.fileId)}/download" class="btn btn-primary" download>
                       <i class="ti ti-download"></i> Download
                     </a>
                   </div>
@@ -548,7 +548,7 @@ if (user) {
               <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video Link</h4>
               <div class="flex items-center justify-between p-2.5 rounded-lg bg-s2 border border-bord text-xs">
                 <span class="text-accent2 truncate max-w-[400px]">${escapeHtml(s.videoLink)}</span>
-                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">
+                <a href="${escapeHtml(s.videoLink)}" target="_blank" rel="noopener noreferrer" class="btn btn-info">
                   <i class="ti ti-external-link"></i> Open Link
                 </a>
               </div>
@@ -712,7 +712,7 @@ if (user) {
         </div>
       </div>
       <div class="col-span-4 sm:col-span-2 text-right">
-        <button type="button" class="btn btn-secondary text-xs p-1.5 text-danger hover:bg-danger/10 delete-crit-btn" title="Remove">
+        <button type="button" class="btn btn-sm btn-danger delete-crit-btn" title="Remove">
           <i class="ti ti-trash"></i>
         </button>
       </div>
@@ -738,7 +738,7 @@ if (user) {
         (data.rubric.criteria || []).forEach((c) => addCriterionRow(c));
       } else {
         currentRubricId = null;
-        document.getElementById('rubric-title-input').value = 'Presentation Assessment Rubric';
+        document.getElementById('rubric-title-input').value = 'Presentation Mark Distribution';
         addCriterionRow({ title: 'Presentation & Delivery', maxScore: 25, description: 'Clarity, pacing, speech delivery, engagement' });
         addCriterionRow({ title: 'Technical Content & Depth', maxScore: 40, description: 'Methodology, implementation, accuracy, rigor' });
         addCriterionRow({ title: 'Q&A & Defence', maxScore: 25, description: 'Handling questions, problem solving, mastery of material' });
@@ -747,7 +747,7 @@ if (user) {
       updateRubricTotal();
       rubricModal.classList.remove('hidden');
     } catch (err) {
-      showToast(err.message || 'Failed to load rubric.', 'danger');
+      showToast(err.message || 'Failed to load mark distribution.', 'danger');
     }
   });
 
@@ -756,7 +756,7 @@ if (user) {
 
   document.getElementById('save-rubric-btn').addEventListener('click', async () => {
     const title = document.getElementById('rubric-title-input').value.trim();
-    if (!title) return showToast('Please enter a rubric title.', 'warn');
+    if (!title) return showToast('Please enter a distribution title.', 'warn');
 
     const rows = rubricList.querySelectorAll('.grid');
     if (rows.length === 0) return showToast('Please add at least one criterion.', 'warn');
@@ -777,10 +777,10 @@ if (user) {
       } else {
         await api.post(`/courses/${courseId}/rubric`, { title, criteria });
       }
-      showToast('Course rubric saved successfully!', 'ok');
+      showToast('Mark distribution saved.', 'ok');
       rubricModal.classList.add('hidden');
     } catch (err) {
-      showToast(err.message || 'Failed to save rubric.', 'danger');
+      showToast(err.message || 'Failed to save mark distribution.', 'danger');
     }
   });
 
@@ -813,10 +813,10 @@ if (user) {
             <div class="w-12 h-12 rounded-2xl bg-warn/15 text-warn grid place-items-center mx-auto text-2xl">
               <i class="ti ti-alert-triangle"></i>
             </div>
-            <h4 class="font-semibold text-tx">No Rubric Configured</h4>
-            <p class="text-xs text-tx3 max-w-sm mx-auto">This course does not have an active rubric yet. Configure one using "Manage Rubric" in the top bar before grading.</p>
+            <h4 class="font-semibold text-tx">No Mark Distribution Configured</h4>
+            <p class="text-xs text-tx3 max-w-sm mx-auto">This course does not have an active mark distribution yet. Configure one using "Mark Distribution" in the top bar before evaluating.</p>
             <button id="goto-rubric-btn" class="btn btn-secondary text-xs">
-              <i class="ti ti-layout-list"></i> Open Manage Rubric
+              <i class="ti ti-layout-list"></i> Open Mark Distribution
             </button>
           </div>
         `;
@@ -878,7 +878,7 @@ if (user) {
 
       gradeModal.classList.remove('hidden');
     } catch (err) {
-      showToast(err.message || 'Failed to load rubric evaluation.', 'danger');
+      showToast(err.message || 'Failed to load marks evaluation.', 'danger');
     }
   }
 

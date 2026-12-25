@@ -13,19 +13,18 @@
 </head>
 <body class="flex">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full"></main>
+    <main id="page-content" class="flex-1 p-6 max-w-7xl mx-auto w-full min-w-0"></main>
   </div>
 
 <script type="module">
 import { guard } from "../shared/auth-guard.js";
 import { mountSidebar } from "../shared/sidebar.js";
 import { mountTopbar } from "../shared/topbar.js";
-import { api, appendTermParams, getSelectedTerm } from "../shared/api.js";
+import { api, escapeHtml, appendTermParams, getSelectedTerm } from "../shared/api.js";
 import { openTokenModal, generateBookingPassPng } from "../shared/modals.js";
 import { mountLiveTracker } from "../shared/live-tracker.js";
-
 
 const user = await guard("student");
 if (user) {
@@ -33,558 +32,432 @@ if (user) {
   await mountTopbar(user, { title: "Dashboard" });
   const content = document.getElementById("page-content");
 
-  const [bookingsRes, roomsRes, notifRes, counselingRes, timelineRes, followupsRes] = await Promise.all([
-    api.get(appendTermParams("/bookings/mine")).catch(() => ({ bookings: [] })),
-    api.get(appendTermParams("/rooms")).catch(() => ({ rooms: [] })),
-    api.get("/notifications").catch(() => ({ notifications: [] })),
-    api.get("/counseling/threads").catch(() => ({ threads: [] })),
-    api.get("/student/timeline").catch(() => ({ events: [] })),
-    api.get("/student/follow-ups").catch(() => ({ followUps: [] })),
-  ]);
-
-  const allBookings = bookingsRes.bookings || [];
-  const confirmed = allBookings.filter((b) => b.status === "confirmed");
-  const attendedCount = allBookings.filter((b) => b.status === "attended" || b.status === "completed").length;
-  const pendingDeliverables = allBookings.filter((b) => b.submissionStatus === "Not Submitted" || b.submissionStatus === "Revision Required").length;
-  const evaluatedCount = allBookings.filter((b) => b.submissionStatus === "Reviewed" || b.submissionStatus === "Completed").length;
-
-  const followUps = followupsRes.followUps || [];
-  const overdueFollowups = followUps.filter((f) => f.status === "overdue" || f.isOverdue).length;
-
-  const openSlotsCount = (roomsRes.rooms || []).reduce((sum, r) => sum + (r.slots || []).filter((s) => s.status === "open").length, 0);
-  const unreadNotifs = (notifRes.notifications || []).filter((n) => !n.isRead).length;
-
-  const upcoming = confirmed[0] || allBookings[0] || null;
-  const nextConfirmed = confirmed[0] || null;
-  const timelineEvents = (timelineRes?.events || []).slice(0, 5);
-
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
-  const studentName = user.fullName || "Student";
-  const studentCode = user.studentCode || "212010096";
-  const esc = (value) => (value == null ? "" : String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+  const esc = escapeHtml;
+  const ORACLE_MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
   const EXAM_LABEL = { MID: "Mid", FINAL: "Final" };
-  function examLabel2(v) { return v ? (EXAM_LABEL[v] || v) : "—"; }
-  function fmtDue2(iso) {
-    if (!iso) return "";
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return "";
-    return d.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(", ", " · ");
+
+  function examLabel(v) {
+    return v ? (EXAM_LABEL[v] || v) : "";
   }
-  function dueBadgeCls(iso) {
-    if (!iso) return "badge-neutral";
-    const left = new Date(iso).getTime() - Date.now();
-    if (left <= 0) return "badge bg-rose-50 text-rose-900 border-rose-200";
-    if (left < 24 * 60 * 60 * 1000) return "badge bg-amber-50 text-amber-900 border-amber-200";
-    return "badge-ok";
+
+  function parseAnyDate(value) {
+    if (value == null) return null;
+    if (value instanceof Date) return isNaN(value.getTime()) ? null : new Date(value.getTime());
+    const s = String(value).trim();
+    if (!s) return null;
+
+    const ymd = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (ymd) {
+      const d = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    const oracle = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{2,4})(?:\s.*)?$/);
+    if (oracle) {
+      const mo = ORACLE_MONTHS[oracle[2].toLowerCase()];
+      if (mo != null) {
+        let yr = Number(oracle[3]);
+        if (yr >= 0 && yr <= 99) yr += 2000;
+        const d = new Date(yr, mo, Number(oracle[1]));
+        return isNaN(d.getTime()) ? null : d;
+      }
+    }
+
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
   }
-const batch = user.batch || "55";
-const department = user.department || "Computer Science & Engineering";
-const sel = getSelectedTerm();
-  content.innerHTML = `
 
-    <div id="live-tracker-root" class="hidden mb-6"></div>
+  function startOfDay(d) {
+    const copy = new Date(d.getTime());
+    copy.setHours(0, 0, 0, 0);
+    return copy;
+  }
 
-    <!-- 1. Hero Greeting Banner (Inspired by Image 1) -->
-    <div class="card p-6">
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-        <!-- Student Identity -->
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-lg bg-accent grid place-items-center text-white text-xl font-semibold shrink-0">
-            ${user.avatarUrl ? `<img src="${user.avatarUrl}" class="w-full h-full object-cover rounded-2xl" alt="avatar" />` : studentName.charAt(0)}
-          </div>
-          <div class="space-y-1">
-            <div class="text-xs font-semibold text-tx3 tracking-wide uppercase">${greeting},</div>
-            <h1 class="text-2xl font-bold text-tx leading-tight tracking-tight">${studentName}</h1>
-            <div class="flex flex-wrap items-center gap-2 pt-0.5">
-              <span class="badge bg-accent/15 text-accent2 border border-accent/30 tabular-nums font-semibold text-[11px] px-2.5 py-0.5">
-                <i class="ti ti-id"></i> Student ID: ${studentCode}
+  function formatHumanDate(value) {
+    const d = parseAnyDate(value);
+    if (!d) return "";
+    return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  }
+
+  function formatClockTime(timeVal) {
+    if (timeVal == null) return "";
+    const s = String(timeVal).trim();
+    if (!s) return "";
+
+    const parts = s.split(/\s*[-–—]\s*/);
+    if (parts.length > 1) return parts.map(formatClockTime).filter(Boolean).join(" – ");
+
+    const ampmMatch = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)$/i);
+    if (ampmMatch) {
+      return `${Number(ampmMatch[1])}:${ampmMatch[2]} ${ampmMatch[3].toUpperCase()}`;
+    }
+
+    const hmsMatch = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (hmsMatch) {
+      let h = Number(hmsMatch[1]);
+      const ampm = h >= 12 ? "PM" : "AM";
+      h = ((h + 11) % 12) + 1;
+      return `${h}:${hmsMatch[2]} ${ampm}`;
+    }
+
+    const d = parseAnyDate(s);
+    if (d) return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+    return "";
+  }
+
+  function formatSessionSchedule(booking) {
+    const datePart = formatHumanDate(booking.date);
+    const startPart = formatClockTime(booking.startTime);
+    const endPart = formatClockTime(booking.endTime);
+    const rangePart = startPart && endPart ? `${startPart} – ${endPart}` : (startPart || endPart);
+    if (datePart && rangePart) return `${datePart} · ${rangePart}`;
+    return datePart || rangePart || "";
+  }
+
+  function formatDueDateTime(iso) {
+    const d = parseAnyDate(iso);
+    if (!d) return "";
+    const datePart = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    const timePart = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
+    return `${datePart}, ${timePart}`;
+  }
+
+  function formatShortNotificationDate(iso) {
+    const d = parseAnyDate(iso);
+    if (!d) return "";
+    const diffMs = Date.now() - d.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin >= 0 && diffMin < 1) return "Just now";
+    if (diffMin >= 1 && diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr >= 1 && diffHr < 24) return `${diffHr}h ago`;
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+
+  function isPendingSubmissionStatus(status) {
+    const s = String(status || "").trim().toLowerCase();
+    return !s || s === "not submitted" || s === "revision required" || s === "pending";
+  }
+
+  function isRoomOpen(room, today) {
+    if (!room || room.isMaintenance || room.isBlackout) return false;
+    const d = parseAnyDate(room.date);
+    if (d && startOfDay(d) < today) return false;
+    if (room.presentationMode === "VIDEO_ONLY") return true;
+    return (room.slots || []).some((s) => s.status === "open");
+  }
+
+  function matchesTerm(item) {
+    const { semester, examType } = getSelectedTerm();
+    if (semester && item?.semester && item.semester !== semester) return false;
+    if (examType && item?.examType && item.examType !== examType) return false;
+    return true;
+  }
+
+  function openSlotsCount(room) {
+    if (!room) return 0;
+    if (room.presentationMode === "VIDEO_ONLY") return 1;
+    return (room.slots || []).filter((s) => s.status === "open").length;
+  }
+
+  function timelineDotClass(status) {
+    const s = String(status || "pending").replace(/_/g, " ").trim().toLowerCase();
+    if (["submitted", "completed", "graded", "published", "reviewed"].includes(s)) return "bg-emerald-500";
+    if (["missed", "overdue", "cancelled", "no show", "declined"].includes(s)) return "bg-rose-500";
+    if (["confirmed", "scheduled", "in progress", "under review"].includes(s)) return "bg-blue-500";
+    return "bg-amber-500";
+  }
+
+  const studentName = user.fullName || "Student";
+  const firstName = String(studentName).trim().split(/\s+/)[0] || "Student";
+  const studentCode = user.studentCode || "—";
+  const batch = user.batch || "—";
+  const department = user.department || "—";
+  const metaLine = [studentCode, batch !== "—" ? `Batch ${batch}` : null, department !== "—" ? department : null].filter(Boolean).join(" · ");
+
+  let loadSeq = 0;
+  let cleanupLiveTracker = null;
+
+  async function loadDashboard() {
+    const seq = ++loadSeq;
+    content.innerHTML = `<div class="py-12 text-center text-xs text-[#71717A]">Loading dashboard...</div>`;
+
+    try {
+      const [bookingsRes, roomsRes, notifRes, counselingRes, timelineRes] = await Promise.all([
+        api.get(appendTermParams("/bookings/mine")),
+        api.get(appendTermParams("/rooms")).catch(() => ({ rooms: [] })),
+        api.get("/notifications").catch(() => ({ notifications: [] })),
+        api.get("/student/counseling/notes").catch(() => ({ notes: [] })),
+        api.get(appendTermParams("/student/timeline")).catch(() => ({ events: [] })),
+      ]);
+
+      if (seq !== loadSeq) return;
+
+      const allBookings = (bookingsRes.bookings || []).filter(matchesTerm);
+      const activeBookings = allBookings.filter((b) =>
+        ["confirmed", "attended", "completed", "pending"].includes(String(b.status || "").toLowerCase()) &&
+        (!b.isDeadlinePassed || !b.isSlotEnded)
+      );
+      const pendingDeliverables = activeBookings.filter((b) => isPendingSubmissionStatus(b.submissionStatus)).length;
+      const evaluatedCount = allBookings.filter((b) =>
+        b.marks !== null && b.marks !== undefined && String(b.marksStatus || "").toLowerCase() !== "unpublished"
+      ).length;
+
+      const today = startOfDay(new Date());
+      const openRooms = (roomsRes.rooms || []).filter((r) => matchesTerm(r) && isRoomOpen(r, today));
+      const openRoomsCount = openRooms.length;
+      const previewOpenRooms = openRooms.slice(0, 4);
+      const notifications = notifRes.notifications || [];
+      const unreadNotifs = notifRes.unreadCount != null ? notifRes.unreadCount : notifications.filter((n) => !n.isRead).length;
+      const noteCount = (counselingRes.notes || []).length;
+
+      const featuredBooking = activeBookings[0] || allBookings[0] || null;
+
+      // Pick up to 4 upcoming timeline items (today or later)
+      const upcomingTimeline = (timelineRes.events || [])
+        .filter((e) => matchesTerm(e))
+        .map((e) => ({ event: e, dateObj: parseAnyDate(e.datetime || e.date) }))
+        .filter((item) => item.dateObj && startOfDay(item.dateObj) >= today)
+        .sort((a, b) => a.dateObj - b.dateObj)
+        .slice(0, 4);
+
+      const hour = new Date().getHours();
+      const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+      // Featured booking state & copy
+      let featuredHtml = "";
+      if (featuredBooking) {
+        const sessionDateObj = parseAnyDate(featuredBooking.date);
+        const isPastSession = featuredBooking.isSlotEnded || (sessionDateObj ? startOfDay(sessionDateObj) < today : false);
+        const isSubPending = isPendingSubmissionStatus(featuredBooking.submissionStatus);
+        const headingLabel = isPastSession
+          ? (isSubPending ? "Recent Booking · Submission Pending" : "Recent Booking")
+          : "Next Presentation";
+        const statusLabel = (isPastSession && isSubPending)
+          ? "Submission Pending"
+          : (featuredBooking.status === "confirmed" ? "Confirmed" : String(featuredBooking.status || "Booked").replace(/^./, (c) => c.toUpperCase()));
+        const statusDotCls = (isPastSession && isSubPending)
+          ? "bg-amber-500"
+          : (featuredBooking.status === "confirmed" ? "bg-emerald-500" : "bg-[#71717A]");
+
+        const scheduleLine = formatSessionSchedule(featuredBooking);
+        const isVideo = featuredBooking.presentationMode === "VIDEO_ONLY";
+        const modeText = isVideo ? "Video" : "In-Person";
+        const termPart = [featuredBooking.semester, examLabel(featuredBooking.examType)].filter(Boolean).join(" · ");
+        const roomPart = !isVideo && featuredBooking.roomNumber ? `Room ${featuredBooking.roomNumber}` : null;
+        const detailLine = [termPart, modeText, roomPart, featuredBooking.teacherName].filter(Boolean).join(" · ");
+        const dueFormatted = featuredBooking.submissionDeadline ? formatDueDateTime(featuredBooking.submissionDeadline) : "";
+
+        featuredHtml = `
+          <div class="bg-white border border-[#E4E4E7] rounded-xl p-5 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-medium text-[#71717A]">${esc(headingLabel)}</span>
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F3F46]">
+                <span class="w-1.5 h-1.5 rounded-full ${statusDotCls}"></span>
+                ${esc(statusLabel)}
               </span>
-              <span class="badge bg-s3 text-tx2 font-medium text-[11px] px-2.5 py-0.5 border border-bord/60">
-                Batch ${batch}
-              </span>
-              <span class="badge bg-s3 text-tx2 font-medium text-[11px] px-2.5 py-0.5 border border-bord/60">
-                ${department}
-              </span>
+            </div>
+            <h2 class="text-base font-semibold text-[#09090B]">
+              ${esc(featuredBooking.courseName || "Presentation")}
+              ${featuredBooking.courseCode ? `<span class="text-sm font-normal text-[#71717A] ml-1">${esc(featuredBooking.courseCode)}</span>` : ""}
+            </h2>
+            ${scheduleLine ? `<p class="text-sm text-[#18181B] mt-1 tabular-nums">${esc(scheduleLine)}</p>` : ""}
+            ${detailLine ? `<p class="text-xs text-[#71717A] mt-1">${esc(detailLine)}</p>` : ""}
+            ${dueFormatted ? `<p class="text-xs text-amber-700 mt-2">Due ${esc(dueFormatted)}</p>` : ""}
+            <div class="flex flex-wrap items-center gap-2.5 pt-4 mt-4 border-t border-[#E4E4E7]">
+              <button id="hero-view-pass" type="button" class="btn btn-sm btn-info">View QR Pass</button>
+              <button id="hero-download-pass" type="button" class="btn btn-sm btn-primary">Download QR Pass</button>
+              <a href="/student/bookings.html" class="btn btn-sm ${isSubPending ? "btn-success" : "btn-secondary"}">${isSubPending ? "Submit Slides" : "Open Booking"}</a>
             </div>
           </div>
+        `;
+      } else {
+        featuredHtml = `
+          <div class="bg-white border border-[#E4E4E7] rounded-xl p-5 text-center py-8 min-w-0">
+            <p class="text-sm text-[#52525B]">No presentation booked yet.</p>
+            <a href="/student/browse.html" class="btn btn-sm btn-primary mt-3">Browse open rooms</a>
+          </div>
+        `;
+      }
+
+      content.innerHTML = `
+        <div id="live-tracker-root" class="hidden mb-5"></div>
+
+        <!-- Header -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+          <div class="flex items-center gap-3.5 min-w-0">
+            ${user.avatarUrl
+              ? `<img src="${esc(user.avatarUrl)}" class="w-11 h-11 rounded-full object-cover border border-[#E4E4E7] shrink-0" alt="${esc(studentName)}" />`
+              : `<div class="w-11 h-11 rounded-full border border-[#E4E4E7] bg-[#F4F4F5] text-[#09090B] text-sm font-semibold grid place-items-center shrink-0">${esc(firstName.charAt(0).toUpperCase())}</div>`}
+            <div class="min-w-0">
+              <h1 class="text-xl font-semibold text-[#09090B] truncate">${esc(greeting)}, ${esc(firstName)}</h1>
+              <p class="text-xs text-[#71717A] tabular-nums truncate mt-0.5">${esc(metaLine)}</p>
+            </div>
+          </div>
+          <a href="/student/browse.html" class="btn btn-primary shrink-0">Book a Slot</a>
         </div>
 
-        <!-- Next Confirmed Booking & Primary Action -->
-        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-          <a href="browse.html" class="btn btn-primary whitespace-nowrap px-4 py-2.5 text-sm">
-            <i class="ti ti-calendar-plus"></i> Book a Presentation Slot
+        <!-- 4-Stat Summary Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+          <a href="/student/browse.html" class="block bg-white border border-[#E4E4E7] rounded-xl px-4 py-3 hover:border-[#D4D4D8] transition-colors min-w-0">
+            <div class="text-xs font-medium text-[#71717A]">Open Rooms</div>
+            <div class="text-2xl font-semibold text-[#09090B] tabular-nums mt-1">${openRoomsCount}</div>
           </a>
-
-          <div class="flex-1 min-w-[260px] rounded-xl border ${nextConfirmed ? 'border-ok/30 bg-ok/5' : 'border-bord bg-s2/40'} p-4">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-start gap-3">
-                <div class="w-9 h-9 rounded-lg ${nextConfirmed ? 'bg-ok/15 text-ok' : 'bg-s3 text-tx3'} grid place-items-center shrink-0">
-                  <i class="ti ${nextConfirmed ? 'ti-calendar-event' : 'ti-calendar-plus'}"></i>
-                </div>
-                <div class="space-y-0.5">
-                  <div class="text-[10px] font-semibold uppercase tracking-wider ${nextConfirmed ? 'text-ok' : 'text-tx3'}">
-                    ${nextConfirmed ? 'Next Confirmed Booking' : 'No Confirmed Booking Yet'}
-                  </div>
-                  <div class="text-sm font-bold text-tx leading-tight">
-                    ${nextConfirmed ? `${esc(nextConfirmed.courseName)}${nextConfirmed.courseCode ? ` <span class="text-xs font-medium text-tx3">(${esc(nextConfirmed.courseCode)})</span>` : ''}` : 'Book a slot to see your next presentation'}
-                  </div>
-                  <p class="text-[11px] text-tx3">
-                    ${nextConfirmed
-                      ? `${esc(nextConfirmed.date)} · ${esc(nextConfirmed.startTime)}-${esc(nextConfirmed.endTime)} · Room ${esc(nextConfirmed.roomNumber)} · ${esc(nextConfirmed.teacherName || 'Instructor')}`
-                      : 'Reserve an open slot to unlock your QR pass.'}
-                  </p>
-                </div>
-              </div>
-            </div>
-            ${nextConfirmed ? `
-              <div class="mt-3 flex flex-wrap items-center gap-2">
-                <span class="badge bg-s2 text-tx2 border border-bord/60 text-[10px] px-2.5 py-0.5">${esc(nextConfirmed.semester || "—")} · ${esc(examLabel2(nextConfirmed.examType))}</span>
-                <span class="badge ${nextConfirmed.presentationMode === "VIDEO_ONLY" ? "bg-[#F4F4F5] text-[#18181B] border border-[#E4E4E7]" : "badge-ok"} text-[10px] px-2.5 py-0.5">${nextConfirmed.presentationMode === "VIDEO_ONLY" ? "Video" : "In-Person"}</span>
-                ${nextConfirmed.submissionDeadline ? `<span class="badge ${dueBadgeCls(nextConfirmed.submissionDeadline)} text-[10px] px-2.5 py-0.5">Due: ${esc(fmtDue2(nextConfirmed.submissionDeadline))}</span>` : ""}
-                <button id="hero-view-pass" class="btn btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5">
-                  <i class="ti ti-id"></i> View QR Pass
-                </button>
-                <button id="hero-download-pass" class="btn btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5">
-                  <i class="ti ti-download"></i> Download QR Pass
-                </button>
-                <span class="text-[10px] text-tx3">Show this pass at the room entrance</span>
-              </div>
-            ` : ''}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. Quick Action Service Cards (8 Cards with Top Color Bars, Inspired by Image 1) -->
-    <div>
-      <div class="flex items-center justify-between mb-3 px-1">
-        <h2 class="text-sm font-semibold text-tx uppercase tracking-wider flex items-center gap-2">
-          <i class="ti ti-apps text-accent2"></i> Core Services & Actions
-        </h2>
-        <span class="text-xs text-tx3">Quick access to presentations, submissions & notes</span>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <!-- Card 1: Browse & Book (Green top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-ok hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-ok/15 text-ok grid place-items-center text-lg">
-                <i class="ti ti-calendar-plus"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">${openSlotsCount} Open</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Browse & Book</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Explore presentation rooms, open dates, and reserve slots.</p>
-            </div>
-          </div>
-          <a href="browse.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-ok hover:bg-ok/10 border-ok/30">
-            <span>Book Slot</span>
-            <i class="ti ti-arrow-right"></i>
+          <a href="/student/bookings.html" class="block bg-white border border-[#E4E4E7] rounded-xl px-4 py-3 hover:border-[#D4D4D8] transition-colors min-w-0">
+            <div class="text-xs font-medium text-[#71717A]">Active Bookings</div>
+            <div class="text-2xl font-semibold text-[#09090B] tabular-nums mt-1">${activeBookings.length}</div>
+          </a>
+          <a href="/student/bookings.html" class="block bg-white border border-[#E4E4E7] rounded-xl px-4 py-3 hover:border-[#D4D4D8] transition-colors min-w-0">
+            <div class="text-xs font-medium text-[#71717A]">Pending Submissions</div>
+            <div class="text-2xl font-semibold ${pendingDeliverables > 0 ? "text-amber-700" : "text-[#09090B]"} tabular-nums mt-1">${pendingDeliverables}</div>
+          </a>
+          <a href="/student/notifications.html" class="block bg-white border border-[#E4E4E7] rounded-xl px-4 py-3 hover:border-[#D4D4D8] transition-colors min-w-0">
+            <div class="text-xs font-medium text-[#71717A]">Unread Alerts</div>
+            <div class="text-2xl font-semibold ${unreadNotifs > 0 ? "text-rose-700" : "text-[#09090B]"} tabular-nums mt-1">${unreadNotifs}</div>
           </a>
         </div>
 
-        <!-- Card 2: My Presentations (Pink top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#ec4899] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#ec4899]/15 text-[#ec4899] grid place-items-center text-lg">
-                <i class="ti ti-presentation"></i>
+        <!-- 2-Column Workspace -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 min-w-0 space-y-5">
+            ${featuredHtml}
+
+            <!-- Available Presentation Rooms -->
+            <div class="bg-white border border-[#E4E4E7] rounded-xl p-5 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-semibold text-[#09090B]">Available Presentation Rooms</h2>
+                <a href="/student/browse.html" class="text-xs font-medium text-[#52525B] hover:text-[#09090B]">Browse all</a>
               </div>
-              ${confirmed.length > 0 ? `<span class="badge bg-[#ec4899]/20 text-[#ec4899] text-[10px] font-bold">Active (${confirmed.length})</span>` : ''}
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">My Presentations</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Manage your booked sessions, topics, and group members.</p>
+              ${previewOpenRooms.length ? `
+                <div class="divide-y divide-[#E4E4E7]">
+                  ${previewOpenRooms.map((r) => {
+                    const isVideo = r.presentationMode === "VIDEO_ONLY";
+                    const slotCount = openSlotsCount(r);
+                    const slotBadgeText = isVideo ? "Video open" : `${slotCount} ${slotCount === 1 ? "slot" : "slots"} open`;
+                    const whenText = formatSessionSchedule(r);
+                    const roomText = isVideo ? "Video Only" : (r.roomNumber ? `Room ${r.roomNumber}` : "");
+                    const metaText = [roomText, r.teacherName, whenText].filter(Boolean).join(" · ");
+                    const bookHref = r.roomNumber
+                      ? `/student/browse.html?room=${encodeURIComponent(r.roomNumber)}`
+                      : "/student/browse.html";
+                    return `
+                      <div class="py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 min-w-0">
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <p class="text-sm font-semibold text-[#09090B] truncate">${esc(r.courseName || "Presentation")}</p>
+                            ${r.courseCode ? `<span class="text-xs text-[#71717A] shrink-0">${esc(r.courseCode)}</span>` : ""}
+                          </div>
+                          ${metaText ? `<p class="text-xs text-[#71717A] tabular-nums truncate mt-0.5">${esc(metaText)}</p>` : ""}
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                          <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-medium text-[#166534] tabular-nums whitespace-nowrap">${esc(slotBadgeText)}</span>
+                          <a href="${bookHref}" class="btn btn-sm btn-primary whitespace-nowrap">Book Slot</a>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              ` : `<p class="text-xs text-[#71717A] py-2">No open presentation rooms available for this filter.</p>`}
             </div>
           </div>
-          <a href="bookings.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#ec4899] hover:bg-[#ec4899]/10 border-[#ec4899]/30">
-            <span>View Bookings</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
 
-        <!-- Card 3: Submissions & Files (Amber top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-warn hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-warn/15 text-warn grid place-items-center text-lg">
-                <i class="ti ti-file-upload"></i>
+          <div class="lg:col-span-1 min-w-0 space-y-5">
+            <!-- Up Next & Deadlines -->
+            <div class="bg-white border border-[#E4E4E7] rounded-xl p-5 min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-semibold text-[#09090B]">Up Next &amp; Deadlines</h2>
+                <a href="/student/timeline.html" class="text-xs font-medium text-[#52525B] hover:text-[#09090B]">View all</a>
               </div>
-              ${pendingDeliverables > 0 ? `<span class="badge badge-warn text-[10px] font-bold">Pending (${pendingDeliverables})</span>` : ''}
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Submissions & Files</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Upload immutable slides, project deliverables, and video links.</p>
-            </div>
-          </div>
-          <a href="bookings.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-warn hover:bg-warn/10 border-warn/30">
-            <span>Submit Work</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 4: Booking Pass (Lilac / Accent top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-accent2 hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-accent/15 text-accent2 grid place-items-center text-lg">
-                <i class="ti ti-id"></i>
-              </div>
-              <span class="badge badge-ok text-[10px]">ID Valid</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Booking Pass</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Verified Student ID pass and room details for session validation.</p>
-            </div>
-          </div>
-          <button id="card-token-btn" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-accent2 hover:bg-accent/10 border-accent/30">
-            <span>View Pass</span>
-            <i class="ti ti-arrow-right"></i>
-          </button>
-        </div>
-
-        <!-- Card 5: Unified Timeline (Violet top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#a855f7] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#a855f7]/15 text-[#a855f7] grid place-items-center text-lg">
-                <i class="ti ti-timeline"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">Unified Feed</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Academic Timeline</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Chronological stream of slots, deadlines, notes, and marks.</p>
-            </div>
-          </div>
-          <a href="timeline.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#a855f7] hover:bg-[#a855f7]/10 border-[#a855f7]/30">
-            <span>Open Timeline</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 6: Counselling & Advice (Sky Blue top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#38bdf8] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#38bdf8]/15 text-[#38bdf8] grid place-items-center text-lg">
-                <i class="ti ti-message-2"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">${counselingRes.threads.length} Threads</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Counselling & Advice</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">1-on-1 teacher appointments and academic advice.</p>
-            </div>
-          </div>
-          <a href="counseling.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#38bdf8] hover:bg-[#38bdf8]/10 border-[#38bdf8]/30">
-            <span>Counselling</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 7: Rubrics & Evaluations (Teal top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#14b8a6] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#14b8a6]/15 text-[#14b8a6] grid place-items-center text-lg">
-                <i class="ti ti-award"></i>
-              </div>
-              <span class="badge badge-neutral text-[10px]">${evaluatedCount} Graded</span>
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Rubrics & Marks</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">View published scores and criteria breakdown.</p>
-            </div>
-          </div>
-          <a href="history.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#14b8a6] hover:bg-[#14b8a6]/10 border-[#14b8a6]/30">
-            <span>View Marks</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-        <!-- Card 8: Notifications & Alerts (Indigo top accent) -->
-        <div class="card p-4 border border-bord/80 border-t-2 border-t-[#6366f1] hover:border-bordlt hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-[#6366f1]/15 text-[#6366f1] grid place-items-center text-lg">
-                <i class="ti ti-bell"></i>
-              </div>
-              ${unreadNotifs > 0 ? `<span class="badge badge-danger text-[10px] font-bold">${unreadNotifs} Unread</span>` : `<span class="badge badge-neutral text-[10px]">All Read</span>`}
-            </div>
-            <div>
-              <h3 class="text-sm font-semibold text-tx">Notifications</h3>
-              <p class="text-xs text-tx3 mt-1 leading-relaxed">Session updates, submission warnings, and reminders.</p>
-            </div>
-          </div>
-          <a href="notifications.html" class="mt-4 btn btn-secondary text-xs w-full justify-between py-1.5 px-3 text-[#6366f1] hover:bg-[#6366f1]/10 border-[#6366f1]/30">
-            <span>Notifications</span>
-            <i class="ti ti-arrow-right"></i>
-          </a>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- 3. Two-Column Detailed Breakdown & Academic Summary (Inspired by Image 2) -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      
-      <!-- Left Column: Presentation & Session Details -->
-      <div class="space-y-4">
-        <div class="card space-y-4">
-          <!-- Segmented Tab Header (Image 2 Style) -->
-          <div class="flex items-center justify-between border-b border-bord pb-3">
-            <div class="flex items-center gap-2">
-              <button id="tab-presentation" class="tab-btn active text-xs font-semibold px-2 py-1 border-b-2 border-accent text-tx">
-                <i class="ti ti-presentation mr-1"></i> Active Presentation
-              </button>
-              <button id="tab-timeline" class="tab-btn text-xs font-medium px-2 py-1 border-b-2 border-transparent text-tx3 hover:text-tx">
-                <i class="ti ti-timeline mr-1"></i> Recent Timeline
-              </button>
-              <button id="tab-followups" class="tab-btn text-xs font-medium px-2 py-1 border-b-2 border-transparent text-tx3 hover:text-tx">
-                <i class="ti ti-checklist mr-1"></i> Follow-ups ${overdueFollowups > 0 ? `<span class="badge badge-danger text-[9px] ml-1">${overdueFollowups}</span>` : ''}
-              </button>
-            </div>
-            <span class="text-[11px] text-tx3 tabular-nums hidden sm:inline">${esc(sel.semester || "Spring 2026")}</span>
-          </div>
-
-          <!-- Tab Content 1: Active Presentation Breakdown -->
-          <div id="panel-presentation" class="space-y-4">
-            ${upcoming ? `
-              <div class="flex flex-wrap items-start justify-between gap-3 bg-s2/40 border border-bord/60 rounded-xl p-4">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-base font-bold text-tx">${upcoming.courseName}</span>
-                    <span class="badge bg-accent/15 text-accent2 tabular-nums text-[10px]">${upcoming.courseCode || 'CSE'}</span>
-                  </div>
-                  <p class="text-xs text-tx3 mt-1">Instructor: <span class="text-tx font-medium">${upcoming.teacherName}</span> · Topic: <span class="text-tx font-medium">${upcoming.topic || 'General Presentation'}</span></p>
+              ${upcomingTimeline.length ? `
+                <div class="divide-y divide-[#E4E4E7]">
+                  ${upcomingTimeline.map(({ event }) => {
+                    const when = [formatHumanDate(event.date || event.datetime), formatClockTime(event.time)].filter(Boolean).join(" · ");
+                    return `
+                      <a href="/student/timeline.html" class="flex items-center justify-between gap-3 py-2.5 hover:bg-[#FAFAFA] -mx-2 px-2 rounded-md transition-colors min-w-0">
+                        <div class="min-w-0">
+                          <p class="text-xs font-medium text-[#09090B] truncate">${esc(event.title || "Event")}</p>
+                          ${when ? `<p class="text-[11px] text-[#71717A] tabular-nums mt-0.5">${esc(when)}</p>` : ""}
+                        </div>
+                        <span class="w-1.5 h-1.5 rounded-full ${timelineDotClass(event.status)} shrink-0" title="${esc(event.status || "")}"></span>
+                      </a>
+                    `;
+                  }).join("")}
                 </div>
-                <span class="badge ${upcoming.status === 'confirmed' ? 'badge-ok' : 'badge-neutral'} uppercase text-[10px] font-bold">
-                  ${upcoming.status}
-                </span>
-              </div>
+              ` : `<p class="text-xs text-[#71717A] py-2">You're all caught up.</p>`}
+            </div>
 
-              <!-- Two-Column Key-Value Rows (Like Payment Breakdown in Image 2) -->
-              <div class="divide-y divide-bord/50 text-xs tabular-nums">
-                <div class="flex items-center justify-between py-2 px-1">
-                  <span class="text-tx2 font-sans font-medium">Session Date:</span>
-                  <span class="text-tx font-semibold">${upcoming.date}</span>
-                </div>
-                <div class="flex items-center justify-between py-2 px-1">
-                  <span class="text-tx2 font-sans font-medium">Presentation Slot Time:</span>
-                  <span class="text-accent2 font-bold">${upcoming.startTime} - ${upcoming.endTime}</span>
-                </div>
-                <div class="flex items-center justify-between py-2 px-1">
-                  <span class="text-tx2 font-sans font-medium">Allocated Room:</span>
-                  <span class="text-tx font-bold">Room ${upcoming.roomNumber}</span>
-                </div>
-                <div class="flex items-center justify-between py-2 px-1">
-                  <span class="text-tx2 font-sans font-medium">Submission Deliverable:</span>
-                  <span class="badge ${upcoming.submissionStatus === 'Submitted' || upcoming.submissionStatus === 'Completed' ? 'badge-ok' : 'badge-warn'} text-[10px]">
-                    ${upcoming.submissionStatus || 'Not Submitted'}
-                  </span>
-                </div>
-                <div class="flex items-center justify-between py-2 px-1">
-                  <span class="text-tx2 font-sans font-medium">Attendance Verification:</span>
-                  <span class="text-ok font-semibold">
-                    <i class="ti ti-check"></i> Validated by Student ID (${studentCode})
-                  </span>
-                </div>
-              </div>
-
-              <!-- Action Bar -->
-              <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <button id="breakdown-token-btn" class="btn btn-primary text-xs flex items-center gap-1.5">
-                  <i class="ti ti-id"></i> View Booking Pass
-                </button>
-                <div class="flex items-center gap-2">
-                  <a href="bookings.html" class="btn btn-secondary text-xs flex items-center gap-1.5">
-                    <i class="ti ti-upload"></i> Manage / Submit
-                  </a>
-                  <a href="browse.html" class="btn btn-ghost text-xs text-tx3 hover:text-tx">
-                    Browse Other Slots
-                  </a>
-                </div>
-              </div>
-            ` : `
-              <div class="text-center py-10 space-y-3">
-                <div class="w-12 h-12 rounded-2xl bg-s2 border border-bord grid place-items-center mx-auto text-tx3 text-2xl">
-                  <i class="ti ti-calendar-off"></i>
-                </div>
-                <div>
-                  <h3 class="text-sm font-semibold text-tx">No Upcoming Presentation Bookings</h3>
-                  <p class="text-xs text-tx3 mt-1">You have no active slot booked for this week.</p>
-                </div>
-                <a href="browse.html" class="btn btn-primary text-xs inline-flex items-center gap-1.5">
-                  <i class="ti ti-calendar-plus"></i> Browse Available Rooms
+            <!-- Quick Links -->
+            <div class="bg-white border border-[#E4E4E7] rounded-xl p-5 min-w-0">
+              <h2 class="text-sm font-semibold text-[#09090B] mb-3">Quick Links</h2>
+              <div class="divide-y divide-[#E4E4E7]">
+                <a href="/student/timeline.html" class="flex items-center justify-between py-2.5 text-xs hover:bg-[#FAFAFA] -mx-2 px-2 rounded-md transition-colors">
+                  <span class="font-medium text-[#18181B]">Academic Timeline</span>
+                  <span class="text-[#71717A] tabular-nums">View</span>
+                </a>
+                <a href="/student/counseling.html" class="flex items-center justify-between py-2.5 text-xs hover:bg-[#FAFAFA] -mx-2 px-2 rounded-md transition-colors">
+                  <span class="font-medium text-[#18181B]">Counseling</span>
+                  <span class="text-[#71717A] tabular-nums">${esc(`${noteCount} ${noteCount === 1 ? "note" : "notes"}`)}</span>
+                </a>
+                <a href="/student/history.html" class="flex items-center justify-between py-2.5 text-xs hover:bg-[#FAFAFA] -mx-2 px-2 rounded-md transition-colors">
+                  <span class="font-medium text-[#18181B]">Marks &amp; History</span>
+                  <span class="text-[#71717A] tabular-nums">${evaluatedCount} graded</span>
+                </a>
+                <a href="/student/bookings.html" class="flex items-center justify-between py-2.5 text-xs hover:bg-[#FAFAFA] -mx-2 px-2 rounded-md transition-colors">
+                  <span class="font-medium text-[#18181B]">My Bookings</span>
+                  <span class="text-[#71717A] tabular-nums">${esc(`${allBookings.length} ${allBookings.length === 1 ? "booking" : "bookings"}`)}</span>
                 </a>
               </div>
-            `}
-          </div>
-
-          <!-- Tab Content 2: Timeline Feed -->
-          <div id="panel-timeline" class="space-y-3 hidden">
-            ${timelineEvents.length ? timelineEvents.map((e) => {
-              const icon = e.type === "presentation" ? "ti-presentation" : e.type === "submission_deadline" ? "ti-file-upload" : "ti-message-circle-2";
-              const tint = e.type === "presentation" ? "bg-accent/15 text-accent2" : e.type === "submission_deadline" ? "bg-warn/15 text-warn" : "bg-ok/15 text-ok";
-              return `
-                <div class="flex items-center justify-between border border-bord/60 rounded-lg px-3 py-2.5 hover:bg-s2/30 transition">
-                  <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg ${tint} grid place-items-center shrink-0 text-sm">
-                      <i class="ti ${icon}"></i>
-                    </div>
-                    <div>
-                      <div class="text-xs font-medium text-tx">${e.title}</div>
-                      <div class="text-[11px] text-tx3">${e.subtitle ? e.subtitle + " · " : ""}${e.date} ${e.time ? "· " + e.time : ""}</div>
-                    </div>
-                  </div>
-                  ${e.status ? `<span class="badge text-[10px] capitalize">${e.status.replace("_", " ")}</span>` : ""}
-                </div>`;
-            }).join("") : `<p class="text-xs text-tx3 text-center py-6">No recent timeline events.</p>`}
-            <div class="pt-2 text-right">
-              <a href="timeline.html" class="text-xs text-accent2 hover:underline">Open Full Timeline -></a>
             </div>
-          </div>
-
-          <!-- Tab Content 3: Follow-ups -->
-          <div id="panel-followups" class="space-y-3 hidden">
-            ${followUps.length ? followUps.map((f) => `
-              <div class="flex items-center justify-between border border-bord/60 rounded-lg px-3 py-2.5">
-                <div class="space-y-0.5">
-                  <div class="text-xs font-semibold text-tx">${f.subject || 'Counselling Action Item'}</div>
-                  <div class="text-[11px] text-tx3">Instructor: ${f.teacherName || 'Faculty'} · Due: ${f.dueDate ? String(f.dueDate).substring(0, 10) : 'Open'}</div>
-                </div>
-                <span class="badge ${f.status === 'completed' ? 'badge-ok' : (f.status === 'overdue' || f.isOverdue ? 'badge-danger' : 'badge-warn')} text-[10px] uppercase font-bold">
-                  ${f.status}
-                </span>
-              </div>
-            `).join("") : `<p class="text-xs text-tx3 text-center py-6">No active counselling follow-ups pending.</p>`}
-          </div>
-
-        </div>
-      </div>
-
-      <!-- Right Column: Overall Academic Summary (Image 2 Right Style) -->
-      <div class="space-y-4">
-        <div class="card space-y-4">
-          <div class="flex items-center justify-between border-b border-bord pb-3">
-            <h2 class="text-sm font-semibold text-tx flex items-center gap-2">
-              <i class="ti ti-chart-pie text-accent2"></i> Overall Academic Summary
-            </h2>
-            <span class="badge bg-s2 text-tx3 text-[10px] tabular-nums">Current Standing</span>
-          </div>
-
-          <!-- Clean Two-Column Metric Breakdown Table (Image 2 Style) -->
-          <div class="divide-y divide-bord/50 text-xs">
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Total Presentations Booked:</span>
-              <span class="text-tx tabular-nums font-bold text-sm">${allBookings.length}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Completed / Attended:</span>
-              <span class="text-ok tabular-nums font-bold text-sm">${attendedCount}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Pending Deliverables:</span>
-              <span class="tabular-nums font-bold text-sm ${pendingDeliverables > 0 ? 'text-warn' : 'text-tx3'}">${pendingDeliverables}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Evaluated Presentations:</span>
-              <span class="text-tx tabular-nums font-bold text-sm">${evaluatedCount}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Active Counselling Threads:</span>
-              <span class="text-accent2 tabular-nums font-bold text-sm">${counselingRes.threads.length}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Action Items / Follow-ups Due:</span>
-              <span class="tabular-nums font-bold text-sm ${overdueFollowups > 0 ? 'text-danger' : 'text-tx3'}">${overdueFollowups}</span>
-            </div>
-            <div class="flex items-center justify-between py-2.5 px-1">
-              <span class="text-tx2">Unread Notifications:</span>
-              <span class="tabular-nums font-bold text-sm ${unreadNotifs > 0 ? 'text-danger' : 'text-tx3'}">${unreadNotifs}</span>
-            </div>
-          </div>
-
-          <!-- Bottom Direct Link Button -->
-          <div class="pt-2">
-            <a href="history.html" class="btn btn-secondary text-xs w-full justify-between py-2 px-3 hover:border-bordlt">
-              <span>View Full History & Rubrics</span>
-              <i class="ti ti-arrow-right"></i>
-            </a>
           </div>
         </div>
-      </div>
+      `;
 
-    </div>
-  `;
+      const heroViewPass = document.getElementById("hero-view-pass");
+      const heroDownloadPass = document.getElementById("hero-download-pass");
+      if (heroViewPass && featuredBooking) {
+        heroViewPass.addEventListener("click", () => {
+          openTokenModal({
+            token: featuredBooking.token,
+            status: featuredBooking.status,
+            attendanceStatus: featuredBooking.attendanceStatus,
+            date: featuredBooking.date,
+            startTime: featuredBooking.startTime,
+            endTime: featuredBooking.endTime,
+            courseName: featuredBooking.courseName,
+            courseCode: featuredBooking.courseCode,
+            roomNumber: featuredBooking.roomNumber,
+            teacherName: featuredBooking.teacherName,
+          }, {
+            fullName: studentName,
+            studentCode,
+          });
+        });
+      }
+      if (heroDownloadPass && featuredBooking) {
+        heroDownloadPass.addEventListener("click", () => {
+          generateBookingPassPng(featuredBooking, { fullName: studentName, studentCode });
+        });
+      }
 
-
-
-  // Wire up tabs for the detail card
-  const tabPres = content.querySelector("#tab-presentation");
-  const tabTime = content.querySelector("#tab-timeline");
-  const tabFoll = content.querySelector("#tab-followups");
-  const panelPres = content.querySelector("#panel-presentation");
-  const panelTime = content.querySelector("#panel-timeline");
-  const panelFoll = content.querySelector("#panel-followups");
-
-  function switchTab(activeBtn, activePanel) {
-    [tabPres, tabTime, tabFoll].forEach((btn) => {
-      btn.className = "tab-btn text-xs font-medium px-2 py-1 border-b-2 border-transparent text-tx3 hover:text-tx";
-    });
-    [panelPres, panelTime, panelFoll].forEach((panel) => panel.classList.add("hidden"));
-
-    activeBtn.className = "tab-btn active text-xs font-semibold px-2 py-1 border-b-2 border-accent text-tx";
-    activePanel.classList.remove("hidden");
+      if (typeof cleanupLiveTracker === "function") cleanupLiveTracker();
+      cleanupLiveTracker = mountLiveTracker("#live-tracker-root");
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      console.error("[dashboard] loadDashboard failed", err);
+      content.innerHTML = `
+        <div class="bg-white border border-[#E4E4E7] rounded-xl p-8 text-center">
+          <p class="text-sm font-medium text-[#09090B]">Couldn't load dashboard.</p>
+          <p class="text-xs text-[#71717A] mt-1">${esc((err && err.message) || "Something went wrong. Please try again.")}</p>
+          <button id="dashboard-retry" type="button" class="btn btn-sm btn-primary mt-3">Retry</button>
+        </div>
+      `;
+      document.getElementById("dashboard-retry")?.addEventListener("click", loadDashboard);
+    }
   }
 
-  tabPres.addEventListener("click", () => switchTab(tabPres, panelPres));
-  tabTime.addEventListener("click", () => switchTab(tabTime, panelTime));
-  tabFoll.addEventListener("click", () => switchTab(tabFoll, panelFoll));
-
-  // Wire up Token Pass Modals
-  function triggerPassModal() {
-    if (!upcoming) return;
-    openTokenModal({
-      token: upcoming.token,
-      status: upcoming.status,
-      attendanceStatus: upcoming.attendanceStatus,
-      date: upcoming.date,
-      startTime: upcoming.startTime,
-      endTime: upcoming.endTime,
-      courseName: upcoming.courseName,
-      courseCode: upcoming.courseCode,
-      roomNumber: upcoming.roomNumber,
-      teacherName: upcoming.teacherName,
-    }, {
-      fullName: studentName,
-      studentCode: studentCode,
-    });
-  }
-
-  const cardTokenBtn = content.querySelector("#card-token-btn");
-  const breakdownTokenBtn = content.querySelector("#breakdown-token-btn");
-  if (cardTokenBtn) cardTokenBtn.addEventListener("click", triggerPassModal);
-  if (breakdownTokenBtn) breakdownTokenBtn.addEventListener("click", triggerPassModal);
-
-  const heroViewPass = content.querySelector("#hero-view-pass");
-  const heroDownloadPass = content.querySelector("#hero-download-pass");
-  if (heroViewPass) heroViewPass.addEventListener("click", triggerPassModal);
-  if (heroDownloadPass) heroDownloadPass.addEventListener("click", () => {
-    if (!nextConfirmed) return;
-    generateBookingPassPng(nextConfirmed, { fullName: studentName, studentCode });
-  });
-
-  const cleanupLiveTracker = mountLiveTracker("#live-tracker-root");
-
-  window.addEventListener("slothive:term-change", () => location.reload());
+  await loadDashboard();
+  window.addEventListener("slothive:term-change", loadDashboard);
 }
 </script>
 </body>
 </html>
-

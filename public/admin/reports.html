@@ -13,9 +13,9 @@
 </head>
 <body class="flex bg-s0 text-tx">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full">
+    <main id="page-content" class="flex-1 p-6 space-y-5 max-w-7xl w-full mx-auto min-w-0">
       <div id="loading-spinner" class="flex items-center justify-center min-h-[350px]">
         <div class="flex flex-col items-center gap-3 text-tx3">
           <i class="ti ti-loader-2 animate-spin text-3xl text-accent"></i>
@@ -79,31 +79,25 @@ try {
     }
 
     content.innerHTML = `
-      <!-- Top Header & Export Buttons -->
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 class="text-base font-semibold text-tx">Reports</h2>
-          <p class="text-xs text-tx3">Generate and export system reports.</p>
+      <!-- Report Tab Bar & Export Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5 p-1 bg-s1 border border-bord rounded-xl max-w-full overflow-x-auto">
+          ${REPORT_TABS.map((r) => `
+            <button class="report-tab px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none whitespace-nowrap ${r.id === activeType ? 'bg-[#18181B] text-white font-semibold' : 'text-tx2 hover:text-tx hover:bg-s2'}" data-type="${r.id}">
+              ${r.name}
+            </button>
+          `).join('')}
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-export-csv" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5">
-            <i class="ti ti-file-text text-sm"></i>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-export-csv" class="btn btn-sm btn-secondary">
+            <i class="ti ti-file-text text-xs"></i>
             <span>Export CSV</span>
           </button>
-          <button id="btn-export-xlsx" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5 text-emerald-500">
-            <i class="ti ti-file-spreadsheet text-sm"></i>
+          <button id="btn-export-xlsx" class="btn btn-sm btn-success">
+            <i class="ti ti-file-spreadsheet text-xs"></i>
             <span>Export Excel</span>
           </button>
         </div>
-      </div>
-
-      <!-- Report Tab Bar (Compact Horizontal Segmented Tab Bar) -->
-      <div class="flex flex-wrap items-center gap-1.5 p-1 bg-s1 border border-bord rounded-xl w-fit">
-        ${REPORT_TABS.map((r) => `
-          <button class="report-tab px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer select-none ${r.id === activeType ? 'bg-primary text-white font-semibold' : 'text-tx2 hover:text-tx hover:bg-s2'}" data-type="${r.id}">
-            ${r.name}
-          </button>
-        `).join('')}
       </div>
 
       <!-- Filter Controls & Presets Bar -->
@@ -127,7 +121,7 @@ try {
               <option value="ENG">ENG</option>
             </select>
           </div>
-          <button id="btn-preview" class="btn btn-primary text-xs px-3.5 py-1.5 flex items-center gap-1.5">
+          <button id="btn-preview" class="btn btn-sm btn-primary">
             <i class="ti ti-filter text-xs"></i>
             <span>Apply</span>
           </button>
@@ -143,7 +137,7 @@ try {
       </div>
 
       <!-- Preview Results Card -->
-      <div class="card overflow-hidden space-y-3">
+      <div class="card p-0 overflow-hidden min-w-0 w-full">
         <!-- Preview Header -->
         <div class="p-4 border-b border-bord flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center gap-2">
@@ -187,11 +181,11 @@ try {
     document.querySelectorAll('.report-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.report-tab').forEach((t) => {
-          t.classList.remove('bg-primary', 'text-white', 'font-semibold');
+          t.classList.remove('bg-[#18181B]', 'text-white', 'font-semibold');
           t.classList.add('text-tx2', 'hover:text-tx', 'hover:bg-s2');
         });
         tab.classList.remove('text-tx2', 'hover:text-tx', 'hover:bg-s2');
-        tab.classList.add('bg-primary', 'text-white', 'font-semibold');
+        tab.classList.add('bg-[#18181B]', 'text-white', 'font-semibold');
 
         activeType = tab.getAttribute('data-type');
         currentPage = 1;
@@ -337,14 +331,14 @@ try {
       if (thead) {
         thead.innerHTML = `
           <tr>
-            ${columns.map((col) => {
+            ${columns.map((col, colIdx) => {
               const headerTitle = col.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
               let sortIcon = 'ti-arrows-sort text-tx3 opacity-40';
               if (sortCol === col) {
                 sortIcon = sortAsc ? 'ti-sort-ascending text-primary font-bold' : 'ti-sort-descending text-primary font-bold';
               }
               return `
-                <th class="py-3 px-4 cursor-pointer hover:bg-s1 transition-colors select-none column-header whitespace-nowrap" data-col="${escapeHtml(col)}">
+                <th class="py-2 px-2.5 text-xs cursor-pointer hover:bg-s1 transition-colors select-none column-header whitespace-nowrap ${colIdx === 0 ? 'sticky left-0 z-10 bg-[#F8FAFC]' : ''}" data-col="${escapeHtml(col)}">
                   <div class="flex items-center gap-1.5">
                     <span>${escapeHtml(headerTitle)}</span>
                     <i class="ti ${sortIcon} text-xs"></i>
@@ -388,7 +382,7 @@ try {
           tbody.innerHTML = pagedRows.map((row) => {
             return `
               <tr class="hover:bg-s2/60 transition-colors">
-                ${columns.map((col) => {
+                ${columns.map((col, colIdx) => {
                   const val = row[col] || '-';
                   const safeVal = escapeHtml(String(val));
                   let cellContent = safeVal;
@@ -407,7 +401,7 @@ try {
                     cellContent = `<span class="tabular-nums font-semibold text-tx">${safeVal}</span>`;
                   }
 
-                  return `<td class="py-2.5 px-4 whitespace-nowrap">${cellContent}</td>`;
+                  return `<td class="py-2 px-2.5 text-xs whitespace-nowrap ${colIdx === 0 ? 'sticky left-0 z-10 bg-white font-medium' : ''}">${cellContent}</td>`;
                 }).join('')}
               </tr>`;
           }).join('');

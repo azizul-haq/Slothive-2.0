@@ -15,7 +15,7 @@
   <div id="sidebar-slot"></div>
   <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full min-w-0"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-5 max-w-7xl w-full mx-auto min-w-0"></main>
   </div>
 
 <script type="module">
@@ -40,19 +40,7 @@ if (user) {
   let cachedDepartments = [];
 
   content.innerHTML = `
-    <!-- Top Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-base font-semibold text-tx">Submissions</h2>
-        <p class="text-xs text-tx3">Review student presentation deliverables and submission deadlines.</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="export-excel-btn" class="btn btn-secondary text-xs px-3.5 py-2 flex items-center gap-1.5">
-          <i class="ti ti-file-spreadsheet text-sm text-emerald-600"></i>
-          <span>Export Excel</span>
-        </button>
-      </div>
-    </div>
+
 
     <!-- Summary Metrics Cards -->
     <div class="hidden">
@@ -121,9 +109,12 @@ if (user) {
             <option value="not_submitted">Not Submitted</option>
           </select>
         </div>
-        <div class="w-full sm:w-auto sm:ml-auto">
-          <button id="toggle-more-filters" type="button" class="btn btn-secondary text-xs px-3 py-1.5 w-full sm:w-auto">
+        <div class="flex items-center gap-2 w-full sm:w-auto sm:ml-auto shrink-0">
+          <button id="toggle-more-filters" type="button" class="btn btn-sm btn-secondary">
             <i class="ti ti-adjustments-horizontal"></i> More filters
+          </button>
+          <button id="export-excel-btn" type="button" class="btn btn-sm btn-success">
+            <i class="ti ti-file-spreadsheet text-xs"></i> Export Excel
           </button>
         </div>
       </div>
@@ -157,19 +148,19 @@ if (user) {
     </div>
 
     <!-- Submissions Table Card -->
-    <div class="card p-0 overflow-hidden">
+    <div class="card p-0 overflow-hidden min-w-0 w-full">
       <div class="w-full overflow-x-auto">
-        <table class="table-compact w-full text-left text-xs min-w-[850px]">
+        <table class="w-full text-left text-[13px]">
           <thead class="bg-s2 border-b border-bord text-tx3 uppercase tracking-wider font-semibold text-[10px]">
             <tr>
-              <th class="py-3 px-4 whitespace-nowrap">Student / Group</th>
-              <th class="py-3 px-3 whitespace-nowrap">Course & Dept</th>
-              <th class="py-3 px-3 whitespace-nowrap">Room & Slot</th>
-              <th class="py-3 px-3 whitespace-nowrap">Deadline</th>
-              <th class="py-3 px-3 whitespace-nowrap">Submitted At</th>
-              <th class="py-3 px-3 whitespace-nowrap">Deliverables</th>
-              <th class="py-3 px-3 whitespace-nowrap text-center">Status</th>
-              <th class="py-3 px-4 whitespace-nowrap text-right">Action</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap">Student</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap">Course</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap">Room &amp; Slot</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap">Deadline</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap">Submitted</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap">Files</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap text-center">Status</th>
+              <th class="py-2.5 px-2.5 whitespace-nowrap text-right">Actions</th>
             </tr>
           </thead>
           <tbody id="submissions-tbody" class="divide-y divide-bord">
@@ -383,44 +374,45 @@ if (user) {
       }
 
       // Dates
-      const deadlineStr = item.deadline ? item.deadline.replace('T', ' ').substring(0, 16) : '-';
-      const submittedStr = item.submittedAt ? item.submittedAt.replace('T', ' ').substring(0, 16) : '-';
+      const fmtHumanDt = (val, withTime = false) => { if (!val) return '—'; const str = String(val).trim(); const m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/); const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(str); if (isNaN(d.getTime())) return str; return withTime ? d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+      const deadlineStr = fmtHumanDt(item.deadline, true);
+      const submittedStr = fmtHumanDt(item.submittedAt, true);
 
       return `
         <tr class="hover:bg-s2/60 transition-colors">
-          <td class="py-3 px-4">
+          <td class="py-2.5 px-2.5">
             <div class="font-semibold text-tx leading-snug">${escapeHtml(item.student.name)}</div>
             <div class="text-[11px] text-tx3 tabular-nums">${escapeHtml(item.student.code || item.student.email)}</div>
             <div class="mt-1">${groupChip}</div>
           </td>
-          <td class="py-3 px-3">
+          <td class="py-2.5 px-2.5">
             <div class="font-medium text-tx">${escapeHtml(item.course.code)}</div>
             <div class="text-[11px] text-tx3 truncate max-w-[150px]" title="${escapeHtml(item.course.name)}">${escapeHtml(item.course.name)}</div>
             <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider bg-s2 text-tx3 border border-bord">${escapeHtml(item.course.department || 'GEN')}</span>
           </td>
-          <td class="py-3 px-3">
+          <td class="py-2.5 px-2.5">
             <div class="font-medium text-tx">${escapeHtml(item.room.roomNumber)}</div>
-            <div class="text-[11px] text-tx3">${escapeHtml(item.room.sessionDate)}</div>
+            <div class="text-[11px] text-tx3 whitespace-nowrap">${escapeHtml(fmtHumanDt(item.room.sessionDate, false))}</div>
             <div class="text-[10px] text-tx3 tabular-nums">${escapeHtml(item.room.startTime)}-${escapeHtml(item.room.endTime)}</div>
           </td>
-          <td class="py-3 px-3 text-[11px]">
+          <td class="py-2.5 px-2.5 text-xs">
             <div class="tabular-nums text-tx">${escapeHtml(deadlineStr)}</div>
             ${item.isDeadlinePassed ? '<span class="text-[10px] text-rose-600 font-medium">Deadline passed</span>' : '<span class="text-[10px] text-emerald-600 font-medium">Open</span>'}
           </td>
-          <td class="py-3 px-3 text-[11px] tabular-nums text-tx">
+          <td class="py-2.5 px-2.5 text-xs tabular-nums text-tx">
             ${escapeHtml(submittedStr)}
           </td>
-          <td class="py-3 px-3">
+          <td class="py-2.5 px-2.5">
             ${deliverableHtml}
           </td>
-          <td class="py-3 px-3 text-center">
-            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${badgeCls}">
+          <td class="py-2.5 px-2.5 text-center">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${badgeCls}">
               <i class="ti ${badgeIcon}"></i>
               <span>${escapeHtml(item.complianceStatus)}</span>
             </span>
           </td>
-          <td class="py-3 px-4 text-right">
-            <button class="btn btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1 inspect-btn" data-id="${item.bookingId}">
+          <td class="py-2.5 px-2.5 text-right whitespace-nowrap">
+            <button class="btn btn-sm btn-info inspect-btn" data-id="${item.bookingId}">
               <i class="ti ti-eye text-xs"></i>
               <span>Inspect</span>
             </button>
@@ -476,10 +468,10 @@ if (user) {
                   <span class="text-[10px] text-tx3">(${sizeStr})</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button class="btn btn-secondary text-[11px] px-2 py-1 preview-file-btn" data-file-id="${f.fileId}" data-ext="${f.extension}" data-name="${f.originalName}">
+                  <button class="btn btn-sm btn-info preview-file-btn" data-file-id="${f.fileId}" data-ext="${f.extension}" data-name="${f.originalName}">
                     <i class="ti ti-eye"></i> View
                   </button>
-                  <a href="/api/admin/submissions/${f.fileId}/file?download=1" download class="btn btn-secondary text-[11px] px-2 py-1" title="Download original deliverable">
+                  <a href="/api/admin/submissions/${f.fileId}/file?download=1" download class="btn btn-sm btn-primary" title="Download original deliverable">
                     <i class="ti ti-download"></i>
                   </a>
                 </div>
@@ -499,7 +491,7 @@ if (user) {
             <i class="ti ti-video text-primary text-base"></i>
             <span class="font-medium text-tx truncate">${item.videoLink}</span>
           </div>
-          <a href="${item.videoLink}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-[11px] px-2 py-1 shrink-0 flex items-center gap-1">
+          <a href="${item.videoLink}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info shrink-0">
             <i class="ti ti-external-link"></i> Open Link
           </a>
         </div>`;

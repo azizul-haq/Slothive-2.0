@@ -31,7 +31,7 @@
             <p id="t-modal-subtitle" class="text-xs text-tx3">Read-only student submission details</p>
           </div>
         </div>
-        <button id="close-t-modal-btn" class="text-tx3 hover:text-tx text-lg p-1.5 rounded-lg hover:bg-s2"><i class="ti ti-x"></i></button>
+        <button id="close-t-modal-btn" class="btn btn-sm btn-secondary"><i class="ti ti-x text-lg"></i></button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-5 text-sm">
@@ -43,7 +43,7 @@
 
       <div class="px-6 py-4 border-t border-bord bg-s2/40 flex items-center justify-between">
         <span id="t-timestamps" class="text-xs text-tx3"></span>
-        <button id="close-t-modal-footer-btn" class="btn btn-secondary text-xs">Close</button>
+        <button id="close-t-modal-footer-btn" class="btn btn-secondary">Close</button>
       </div>
     </div>
   </div>
@@ -252,7 +252,7 @@ if (user) {
       <div class="bg-white rounded-xl border border-[#D4D4D8] p-6 text-center">
         <p class="text-sm font-semibold text-[#09090B]">Could not load data.</p>
         <p class="text-xs text-[#52525B] mt-1 break-words">${escapeHtml((err && err.message) || 'Something went wrong while loading.')}</p>
-        <button type="button" data-retry class="mt-4 btn btn-secondary text-xs">Retry</button>
+        <button type="button" data-retry class="mt-4 btn btn-sm btn-primary">Retry</button>
       </div>`;
     const btn = wrap.querySelector('[data-retry]');
     if (btn) btn.addEventListener('click', () => {
@@ -304,7 +304,7 @@ if (user) {
                   </div>
                 </td>
                 <td class="py-3 pr-4 text-right">
-                  <a href="course-submissions.html?courseId=${c.courseId}" class="btn btn-secondary text-xs py-1 px-3">
+                  <a href="course-submissions.html?courseId=${c.courseId}" class="btn btn-sm btn-info">
                     <i class="ti ti-arrow-right"></i> View Details
                   </a>
                 </td>
@@ -466,10 +466,10 @@ if (user) {
                     </td>
                     <td class="px-4 py-3.5 align-middle text-right">
                       <div class="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
-                        <button type="button" data-view-sub="${escapeHtml(String(b.id))}" class="border border-[#E4E4E7] bg-white h-8 px-3 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Details</button>
+                        <button type="button" data-view-sub="${escapeHtml(String(b.id))}" class="btn btn-sm btn-info">Details</button>
                         ${(b.status === 'confirmed' || b.status === 'attended') ? `
-                          <button type="button" data-complete="${escapeHtml(String(b.id))}" class="border border-[#E4E4E7] bg-white h-8 px-2.5 text-xs font-medium text-[#09090B] rounded-lg whitespace-nowrap hover:bg-[#F4F4F5] shrink-0">Complete</button>
-                          <button type="button" data-cancel="${escapeHtml(String(b.id))}" class="border border-[#FECACA] bg-[#FEF2F2] h-8 px-2.5 text-xs font-medium text-[#DC2626] rounded-lg whitespace-nowrap hover:bg-[#FEF2F2]/80 shrink-0">Cancel</button>
+                          <button type="button" data-complete="${escapeHtml(String(b.id))}" class="btn btn-sm btn-success">Complete</button>
+                          <button type="button" data-cancel="${escapeHtml(String(b.id))}" class="btn btn-sm btn-danger">Cancel</button>
                         ` : ''}
                       </div>
                     </td>
@@ -588,7 +588,7 @@ if (user) {
                       <span class="text-tx font-medium truncate">${escapeHtml(f.name)}</span>
                       <span class="text-tx3 shrink-0">(${(f.size / (1024 * 1024)).toFixed(2)} MB)</span>
                     </div>
-                    <a href="/api/submissions/files/${f.fileId}/download" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0" download>
+                    <a href="/api/submissions/files/${f.fileId}/download" class="btn btn-primary" download>
                       <i class="ti ti-download"></i> Download
                     </a>
                   </div>
@@ -612,7 +612,7 @@ if (user) {
             <div>
               <h4 class="font-medium text-tx text-xs mb-1.5 flex items-center gap-1.5"><i class="ti ti-video text-accent2"></i> Presentation Video</h4>
               ${embed}
-              <div class="mt-2"><a href="${escapeHtml(v)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary text-xs py-1 px-2.5"><i class="ti ti-external-link"></i> Open Video Link</a></div>
+              <div class="mt-2"><a href="${escapeHtml(v)}" target="_blank" rel="noopener noreferrer" class="btn btn-info"><i class="ti ti-external-link"></i> Open Video Link</a></div>
             </div>`;
           })()}
 
@@ -648,7 +648,7 @@ if (user) {
     try {
       const data = await api.get(`/submissions/booking/${bookingId}/rubric-evaluation`);
       if (!data || !data.hasRubric) {
-        box.innerHTML = `<div class="rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-3 text-xs text-[#52525B]">${escapeHtml((data && data.message) || 'No rubric defined for this course.')}</div>`;
+        box.innerHTML = `<div class="rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] p-3 text-xs text-[#52525B]">${escapeHtml((data && data.message) || 'No mark distribution set yet for this course.')}</div>`;
         return;
       }
       const criteria = Array.isArray(data.evaluation) ? data.evaluation : [];
@@ -675,8 +675,8 @@ if (user) {
           <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
             <span class="text-[11px] text-[#52525B]">Marks only — no feedback.</span>
             <div class="flex gap-2">
-              <button type="button" data-save-marks="draft" class="btn btn-secondary text-xs">Save Draft</button>
-              <button type="button" data-save-marks="published" class="btn btn-primary text-xs">Publish</button>
+              <button type="button" data-save-marks="draft" class="btn btn-warning">Save Draft</button>
+              <button type="button" data-save-marks="published" class="btn btn-primary">Publish</button>
             </div>
           </div>
         </div>

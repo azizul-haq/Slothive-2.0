@@ -69,35 +69,43 @@ export function escapeHtml(str) {
 }
 
 // ---------------------------------------------------------------------------
-// Global term (semester / exam type) switcher helpers.
-// Values are persisted in localStorage and appended to API URLs.
+// Global term (semester / exam type) helpers — kept as no-ops for backward
+// compatibility after removing the global topbar term dropdowns.
 // ---------------------------------------------------------------------------
+function clearStaleTermStorage() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('sh_semester');
+      localStorage.removeItem('sh_exam_type');
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem('sh_semester');
+      sessionStorage.removeItem('sh_exam_type');
+    }
+  } catch { /* ignore storage errors */ }
+}
+
+clearStaleTermStorage();
+
 export function getSelectedTerm() {
+  clearStaleTermStorage();
   return {
-    semester: localStorage.getItem('sh_semester') || '',
-    examType: localStorage.getItem('sh_exam_type') || '',
+    semester: '',
+    examType: '',
   };
 }
 
-export function setSelectedTerm({ semester = '', examType = '' } = {}) {
-  localStorage.setItem('sh_semester', semester);
-  localStorage.setItem('sh_exam_type', examType);
-  window.dispatchEvent(new CustomEvent('slothive:term-change', {
-    detail: { semester, examType },
-  }));
+export function setSelectedTerm() {
+  clearStaleTermStorage();
+  if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('slothive:term-change', {
+      detail: { semester: '', examType: '' },
+    }));
+  }
 }
 
 export function appendTermParams(path) {
-  const { semester, examType } = getSelectedTerm();
-  const params = [];
-  if (semester) params.push(`semester=${encodeURIComponent(semester)}`);
-  if (examType) params.push(`exam_type=${encodeURIComponent(examType)}`);
-  if (params.length === 0) return path;
-
-  const hashIndex = path.indexOf('#');
-  const hash = hashIndex === -1 ? '' : path.slice(hashIndex);
-  const base = hashIndex === -1 ? path : path.slice(0, hashIndex);
-  const separator = base.includes('?') ? '&' : '?';
-  return `${base}${separator}${params.join('&')}${hash}`;
+  clearStaleTermStorage();
+  return path;
 }
 

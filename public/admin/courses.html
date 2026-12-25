@@ -13,9 +13,9 @@
 </head>
 <body class="flex">
   <div id="sidebar-slot"></div>
-  <div class="flex-1 flex flex-col min-h-screen">
+  <div class="flex-1 flex flex-col min-h-screen min-w-0">
     <div id="topbar-slot"></div>
-    <main id="page-content" class="flex-1 p-6 space-y-6 max-w-7xl w-full"></main>
+    <main id="page-content" class="flex-1 p-6 space-y-5 max-w-7xl w-full mx-auto min-w-0"></main>
   </div>
 
 <script type="module">
@@ -43,17 +43,7 @@ if (user) {
   } catch (_) {}
 
   content.innerHTML = `
-    <!-- Top Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-base font-semibold text-tx">Course Catalog & Administration</h2>
-        <p class="text-xs text-tx3">Manage academic courses, submission deadlines, and faculty course assignments.</p>
-      </div>
-      <button id="toggle-add-btn" class="btn btn-primary text-xs px-3.5 py-2 flex items-center gap-1.5">
-        <i class="ti ti-plus text-sm"></i>
-        <span>Add New Course</span>
-      </button>
-    </div>
+
 
     <!-- Add Course Form (Collapsible Card) -->
     <div id="add-course-card" class="card space-y-4 hidden">
@@ -87,30 +77,36 @@ if (user) {
     </div>
 
     <!-- Courses Table Card -->
-    <div class="card p-0 overflow-hidden">
+    <div class="card p-0 overflow-hidden min-w-0 w-full">
       <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-bord bg-card/40">
         <h3 class="text-sm font-semibold text-tx flex items-center gap-2">
           <i class="ti ti-list text-accent2 text-base"></i>
           <span>All Courses</span>
         </h3>
-        <div class="w-full sm:w-64 relative">
-          <i class="ti ti-search absolute left-3 top-2.5 text-tx3 text-xs"></i>
-          <input id="course-search" type="text" placeholder="Search by code or name..." class="input pl-8 py-1.5 text-xs w-full" />
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="w-full sm:w-64 relative">
+            <i class="ti ti-search absolute left-3 top-2.5 text-tx3 text-xs"></i>
+            <input id="course-search" type="text" placeholder="Search by code or name..." class="input pl-8 py-1.5 text-xs w-full" />
+          </div>
+          <button id="toggle-add-btn" class="btn btn-sm btn-primary shrink-0">
+            <i class="ti ti-plus text-xs"></i>
+            <span>Add New Course</span>
+          </button>
         </div>
       </div>
 
-      <div class="overflow-x-auto">
+      <div class="w-full overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
           <thead>
             <tr class="border-b border-bord bg-card/60 text-tx3 font-medium">
-              <th class="py-3 px-4 w-28">Code</th>
-              <th class="py-3 px-4">Course Name</th>
-              <th class="py-3 px-4 w-24">Dept</th>
-              <th class="py-3 px-4 w-40">Assigned Teachers</th>
-              <th class="py-3 px-4 w-24 text-center">Active Rooms</th>
-              <th class="py-3 px-4 w-24 text-center">Bookings</th>
-              <th class="py-3 px-4 w-44">Active Deadline</th>
-              <th class="py-3 px-4 w-44 text-right">Actions</th>
+              <th class="py-2.5 px-3">Code</th>
+              <th class="py-2.5 px-3">Course Name</th>
+              <th class="py-2.5 px-3">Dept</th>
+              <th class="py-2.5 px-3">Teachers</th>
+              <th class="py-2.5 px-3 text-center">Rooms</th>
+              <th class="py-2.5 px-3 text-center">Bookings</th>
+              <th class="py-2.5 px-3">Deadline</th>
+              <th class="py-2.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody id="courses-tbody" class="divide-y divide-bord">
@@ -243,33 +239,33 @@ if (user) {
       const teacherCount = c.assignedTeachersCount || 0;
 
       tr.innerHTML = `
-        <td class="py-3 px-4 tabular-nums font-semibold text-accent2 whitespace-nowrap">${escapeHtml(c.code)}</td>
-        <td class="py-3 px-4 font-medium text-tx">${escapeHtml(c.name)}</td>
-        <td class="py-3 px-4 whitespace-nowrap">
+        <td class="py-2.5 px-3 tabular-nums font-semibold text-accent2 whitespace-nowrap text-[13px]">${escapeHtml(c.code)}</td>
+        <td class="py-2.5 px-3 font-medium text-tx min-w-0 break-words text-[13px]">${escapeHtml(c.name)}</td>
+        <td class="py-2.5 px-3 whitespace-nowrap">
           <span class="badge badge-neutral text-[10px] uppercase tabular-nums">${escapeHtml(c.department)}</span>
         </td>
-        <td class="py-3 px-4 whitespace-nowrap">
-          <button class="btn btn-secondary text-[11px] py-1 px-2 flex items-center gap-1 text-tx2 hover:text-tx border border-bord/80" data-expand="${c.id}" title="Toggle assigned faculty list">
+        <td class="py-2.5 px-3 whitespace-nowrap">
+          <button class="btn btn-sm btn-secondary" data-expand="${c.id}" title="Toggle assigned faculty list">
             <i class="ti ti-users text-xs"></i>
             <span>${teacherCount} Assigned</span>
             <i class="ti ti-chevron-down text-xs transition-transform" id="chevron-${c.id}"></i>
           </button>
         </td>
-        <td class="py-3 px-4 text-center tabular-nums text-tx2">${c.activeRooms || 0}</td>
-        <td class="py-3 px-4 text-center tabular-nums text-tx2">${c.totalBookings || 0}</td>
-        <td class="py-3 px-4">${deadlineHtml}</td>
-        <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-          <button class="btn btn-secondary text-xs px-2.5 py-1" data-edit="${c.id}" title="Edit Course Details">
+        <td class="py-2.5 px-3 text-center tabular-nums text-tx2 text-[13px]">${c.activeRooms || 0}</td>
+        <td class="py-2.5 px-3 text-center tabular-nums text-tx2 text-[13px]">${c.totalBookings || 0}</td>
+        <td class="py-2.5 px-3">${deadlineHtml}</td>
+        <td class="py-2.5 px-3 text-right whitespace-nowrap"><div class="inline-flex items-center justify-end gap-1.5">
+          <button class="btn btn-sm btn-warning" data-edit="${c.id}" title="Edit Course Details">
             <i class="ti ti-edit text-xs"></i>
             <span>Edit</span>
           </button>
-          <button class="btn btn-secondary text-xs px-2.5 py-1 text-accent2 border-accent2/30 hover:border-accent2" data-deadline="${c.id}" title="Set Submission Deadline">
+          <button class="btn btn-sm btn-info" data-deadline="${c.id}" title="Set Submission Deadline">
             <i class="ti ti-clock text-xs"></i>
             <span>Deadline</span>
           </button>
-          <button class="btn btn-danger text-xs px-2 py-1" data-archive="${c.id}" title="Archive Course">
+          <button class="btn btn-sm btn-danger" data-archive="${c.id}" title="Archive Course">
             <i class="ti ti-trash text-xs"></i>
-          </button>
+          </button></div>
         </td>
       `;
 
